@@ -270,7 +270,7 @@ const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
 const PERM={circ:["cx","farm","stock","ing","aj","ped","precios","libro"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]),dir:PERM_TXT.map(x=>x[0])};
 function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
 function can(p){return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"compra",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
+const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"compra",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -657,7 +657,7 @@ function shMov(id){ return ()=>{
   const t=movTxt(m);
   return `<div class="hd"><h2>${esc(t[0])}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">${fdate(m.fecha||m.ts)} · registró ${esc(m.por||"")} el ${fdate(m.ts)} ${esc((m.ts||"").slice(11,16))} UTC${t[1]?" · "+esc(t[1]):""}${m.pac?" · paciente "+esc(m.pac):""}</p>
-  ${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span></span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}`:""}
+  ${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span></span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
   ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])} × ${money(it[2])}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}</span></span><span class="q">${money(it[1]*it[2])}</span></div>`).join("")}</div><div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>${m.mod?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
   ${m.anul?`<div class="banner">Anulado por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}. Motivo: ${esc(m.anul.motivo)}</div>`:
   !(can("anultodo")||m.por===S.user)||(["oc","fac","pago"].includes(m.t)&&!can("admin"))?`<p class="note">Este registro lo cargó ${esc(m.por||"otra persona")}. Solo quien lo cargó o Paula pueden anularlo.</p>`:
@@ -671,6 +671,18 @@ function shCierre(id){ return ()=>{
   <div class="list">${ids.map(i=>{const esp=Math.max(0,(e[i]||0)-(u[i]||0));return `<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · usado ${num(u[i]||0)}${(u[i]||0)>(e[i]||0)?' · <span class="pill warn">Se usó más de lo entregado</span>':""}</span></span><span class="step"><label class="s" style="margin-right:6px" for="dev-${i}">Volvió</label><input id="dev-${i}" data-dev="${i}" inputmode="decimal" placeholder="${esp}" aria-label="Cantidad devuelta" style="width:64px"></span></div>`}).join("")}</div>
   <button class="btn pri" data-a="cierreok" data-id="${m.id}">Cerrar cirugía</button>
   <p class="note">Si dejás un casillero vacío se toma lo que debería haber vuelto. Lo que no volvió ni figura como usado queda como diferencia para Paula.</p>`;
+}}
+function corrTxt(m){ if(!m.corr||!m.corr.length) return "";
+  return `<div class="list">${m.corr.map(c=>{ const a=cxMap(c.antes),d=cxMap(c.despues), ch=[...new Set([...Object.keys(a),...Object.keys(d)])].filter(i=>(a[i]||0)!==(d[i]||0));
+    return `<div class="row"><span class="g"><span class="n">Corregido por ${esc(c.por)} el ${fdate(c.ts)} ${esc((c.ts||"").slice(11,16))} UTC</span><br><span class="s">Motivo: ${esc(c.motivo)}</span><br><span class="s">Volvió: ${ch.map(i=>esc(P[i]?.n)+" "+num(a[i]||0)+" → "+num(d[i]||0)).join("; ")}</span></span></div>` }).join("")}</div>` }
+function shCorr(id){ return ()=>{
+  const m=S.mov.find(x=>x.id===id); if(!m||m.estado!=="cerrada"||m.anul) return `<div class="hd"><h2>Corregir</h2><button class="btn sm" data-a="close">Cerrar</button></div><p class="note">Esta cirugía no está cerrada.</p>`;
+  const e=cxMap(m.ent),u=cxMap(m.items),d=cxMap(m.dev), ids=[...new Set([...Object.keys(e),...Object.keys(u)])].map(Number).filter(i=>P[i]);
+  return `<div class="hd"><h2>Corregir: ${esc(m.cirujano)} · quirófano ${esc(m.qx)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
+  <p class="note">${fdate(m.fecha)} · cerró ${esc(m.cierre?.por||"")}. Cambiá solo el renglón que está mal. El valor anterior queda guardado con tu nombre y el motivo.</p>
+  <div class="list">${ids.map(i=>`<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · usado ${num(u[i]||0)}</span></span><span class="step"><label class="s" style="margin-right:6px" for="cdev-${i}">Volvió</label><input id="cdev-${i}" data-cdev="${i}" inputmode="decimal" value="${num(d[i]||0)}" aria-label="Cantidad devuelta" style="width:64px"></span></div>`).join("")}</div>
+  <label class="f">Motivo de la corrección<input id="corr-mot" placeholder="Obligatorio. Ej.: cargué como devueltas agujas que se usaron"></label>
+  <button class="btn pri" data-a="corrok" data-id="${m.id}">Guardar corrección</button>`;
 }}
 function shOc(id){ return ()=>{
   const o=ocById(id); if(!o) return `<div class="hd"><h2>Orden</h2><button class="btn sm" data-a="close">Cerrar</button></div>`;
@@ -730,6 +742,14 @@ const A={
   cxcons(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
     S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1]}))};saveCx();render();window.scrollTo(0,0)},
   cxcerrar(b){openSheet(shCierre(b.dataset.id))},
+  cxcorr(b){openSheet(shCorr(b.dataset.id))},
+  async corrok(b){
+    if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.estado!=="cerrada"||m.anul)return;
+    const mot=($("#corr-mot")?.value||"").trim(); if(!mot){toast("Escribí el motivo de la corrección.");return}
+    const dev=[]; for(const i of document.querySelectorAll("[data-cdev]")){ const v=i.value.trim()===""?"0":i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades.");return} if(c>0)dev.push([+i.dataset.cdev,c]) }
+    const a=cxMap(m.dev),d=cxMap(dev); if(![...new Set([...Object.keys(a),...Object.keys(d)])].some(i=>(a[i]||0)!==(d[i]||0))){toast("No cambiaste ninguna cantidad.");return}
+    const corr=[...(m.corr||[]),{por:S.user,ts:new Date().toISOString(),motivo:mot,antes:m.dev||[],despues:dev}];
+    if(await updDoc("mov",m.id,{dev,corr})){ const n=cxDif({...m,dev}).length; openSheet(shMov(m.id)); toast(n?"Corregido. Quedan "+n+" diferencia(s).":"Corregido. Ahora todo coincide."); render() } },
   async cierreok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.estado!=="consumo")return; const dev=[];
     for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
