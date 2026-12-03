@@ -3,6 +3,7 @@ services:
     name: farmacia-quirofano
     runtime: node
     plan: free
+    region: virginia
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /healthz
