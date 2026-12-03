@@ -267,7 +267,7 @@ const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circ
 const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["compra","Armar, autorizar y anular órdenes de compra"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["anultodo","Anular registros de otra persona"]];
 const CTRL0={291:"E",325:"E",310:"E",308:"P",283:"P",277:"P",306:"P",347:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
-const PERM={circ:["cx","farm","stock","ing","aj","ped","precios","libro"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]),dir:PERM_TXT.map(x=>x[0])};
+const PERM={circ:["cx","farm","stock","ing","aj","ped","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]),dir:PERM_TXT.map(x=>x[0])};
 function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
 function can(p){return (PERM[rolDe(S.user)]||[]).includes(p)}
 const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"compra",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
@@ -621,8 +621,9 @@ function vLibro(){
   ${pend?`<button class="btn pri" data-a="libromark" data-id="${id}">Marcar todo como pasado al libro</button>`:""}</div>`;
 }
 function vKits(){
-  return `<div class="sec">${back}<h2>Kits</h2><p class="note">${can("kits")?'Para crear o cambiar un kit: armá la lista en Cirugía y tocá "Guardar como kit". Si usás un nombre que ya existe, lo reemplaza.':"Los kits los arma Paula. Desde Cirugía podés usarlos."}</p>
-  <div class="list">${kitsAll().map(k=>`<div class="row"><span class="g"><span class="n">${esc(k.nombre)}</span><br><span class="s">${esc(k.esp||"")} · ${k.items.map(it=>it[1]+" × "+esc(P[it[0]]?.n||"?")).join(", ")}${k.base?"":" · armó "+esc(k.por||"")}</span></span>${k.base?'<span class="pill mute">Inicial</span>':can("kits")?`<button class="btn sm danger" data-a="kitdel" data-id="${k.id}">Quitar</button>`:""}</div>`).join("")}</div></div>`;
+  return `<div class="sec">${back}<h2>Kits</h2><p class="note">${can("kits")?'Para crear o cambiar un kit: armá la lista en Cirugía y tocá "Guardar como kit". Si usás un nombre que ya existe, lo reemplaza.':"Los kits los arman Paula, Johana y Brenda. Desde Cirugía podés usarlos."}</p>
+  <div class="list">${kitsAll().map(k=>`<div class="row"><span class="g"><span class="n">${esc(k.nombre)}</span><br><span class="s">${esc(k.esp||"")} · ${k.items.map(it=>it[1]+" × "+esc(P[it[0]]?.n||"?")).join(", ")}${k.base?"":" · armó "+esc(k.por||"")+" el "+fdate(k.ts)}</span></span>${k.base?'<span class="pill mute">Inicial</span>':can("kits")?`<button class="btn sm danger" data-a="kitdel" data-id="${k.id}">Quitar</button>`:""}</div>`).join("")}</div>
+  ${(h=>h.length?`<details><summary class="note">Historial de cambios (${h.length})</summary><div class="list">${h.map(k=>`<div class="row"><span class="g"><span class="n">${esc(k.nombre)}</span><br><span class="s">Armó ${esc(k.por||"")} el ${fdate(k.ts)} · ${k.anul&&k.anul.por?(k.anul.motivo==="reemplazado"?"lo reemplazó ":"lo quitó ")+esc(k.anul.por)+" el "+fdate(k.anul.ts):"quitado"}</span><br><span class="s">${k.items.map(it=>it[1]+" × "+esc(P[it[0]]?.n||"?")).join(", ")}</span></span></div>`).join("")}</div></details>`:"")(S.kits.filter(k=>k.anul).sort((a,b)=>(a.anul.ts||a.ts||"")<(b.anul.ts||b.ts||"")?1:-1))}</div>`;
 }
 
 /* ---------- hojas ---------- */
@@ -777,10 +778,11 @@ const A={
   kitsave(){openSheet(shKit)},
   async kitok(){
     if(needUser())return; const n=$("#k-name").value.trim(); if(!n){toast("Poné un nombre.");return}
-    for(const k of S.kits.filter(k=>!k.anul&&k.nombre===n)) await updDoc("kits",k.id,{anul:true});
-    if(await addDoc("kits",{nombre:n,esp:S.cx.esp,items:S.cx.items.map(it=>[it.id,it.q])})){closeSheet();toast("Kit guardado.");render()}
+    const prev=S.kits.filter(k=>!k.anul&&k.nombre===n), ts=new Date().toISOString();
+    for(const k of prev) await updDoc("kits",k.id,{anul:{por:S.user,ts,motivo:"reemplazado"}});
+    if(await addDoc("kits",{nombre:n,esp:S.cx.esp,items:S.cx.items.map(it=>[it.id,it.q]),reemplaza:prev.map(k=>k.id)})){closeSheet();toast(prev.length?"Kit actualizado. La versión anterior queda en el historial.":"Kit guardado.");render()}
   },
-  async kitdel(b){ if(await updDoc("kits",b.dataset.id,{anul:true})){toast("Kit quitado.");render()} },
+  async kitdel(b){ if(await updDoc("kits",b.dataset.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:"quitado"}})){toast("Kit quitado. Queda en el historial.");render()} },
   ingx(){S.ing.prod=null;render()},
   ingfrom(b){S.ing.prod=+b.dataset.id;closeSheet();S.view="mas";S.sub="ing";render()},
   async ingsave(){
