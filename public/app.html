@@ -91,6 +91,8 @@ label.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:6
 [hidden]{display:none!important}
 #sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 #sheet .box{background:var(--bg);width:100%;max-width:780px;max-height:92%;overflow:auto;border-radius:16px 16px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+#sheet .box{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#sheet .box>*{flex-shrink:0} /* sin esto las listas largas se achicaban y cortaban en vez de scrollear la hoja */
 #sheet .hd{display:flex;gap:10px;align-items:flex-start}
 #sheet .hd h2{flex:1;min-width:0;overflow-wrap:anywhere}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;max-width:90%;text-align:center}
