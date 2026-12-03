@@ -2,15 +2,24 @@ services:
   - type: web
     name: farmacia-quirofano
     runtime: node
-    plan: free
+    plan: starter
     region: virginia
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: farmacia-db
+          property: connectionString
       - key: APP_PASSWORD
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+
+databases:
+  - name: farmacia-db
+    plan: 0.1c-256mb
+    region: virginia
+    databaseName: farmacia
+    diskSizeGB: 1

@@ -11,7 +11,7 @@ Prototipo de gestión de farmacia quirúrgica. Una página web (`public/app.html
 
 | Variable | Qué es |
 |---|---|
-| `DATABASE_URL` | Cadena de conexión de Postgres (por ejemplo, de Neon) |
+| `DATABASE_URL` | Cadena de conexión de Postgres (Render la completa sola con `render.yaml`) |
 | `APP_PASSWORD` | Clave del equipo para entrar |
 | `SESSION_SECRET` | Texto largo al azar (Render lo genera solo con `render.yaml`) |
 

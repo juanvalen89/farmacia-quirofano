@@ -20,7 +20,8 @@ if (!PASSWORD) { console.error("Falta la variable APP_PASSWORD"); process.exit(1
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL) ? false : { rejectUnauthorized: false },
+  // Render por red interna (host sin puntos, ej. dpg-xxxx-a) o local: sin SSL. Host externo: con SSL.
+  ssl: /^(localhost|127\.0\.0\.1|[^.]+)$/.test(new URL(process.env.DATABASE_URL).hostname) ? false : { rejectUnauthorized: false },
   max: 5,
 });
 
