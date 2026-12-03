@@ -1,0 +1,18 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farmacia de Quirófano</title>
+<style>
+:root{--bg:#f3f5f6;--surface:#fff;--line:#d5dde0;--fg:#16252b;--muted:#5a6b72;--accent:#0c6470;--crit:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#10191c;--surface:#18252a;--line:#2e444b;--fg:#e6eef0;--muted:#9db0b6;--accent:#5cc3cf;--crit:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
+form{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:19px;margin:0}p{margin:0;color:var(--muted);font-size:14px}.err{color:var(--crit);font-weight:600}
+input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;width:100%}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px;background:var(--accent);color:#fff;cursor:pointer}
+</style></head><body>
+<form method="post" action="/login">
+<h1>Farmacia de Quirófano</h1>
+<p>Ingresá la clave del equipo. Queda recordada en este celular.</p>
+<!--ERR-->
+<input type="password" name="clave" autocomplete="current-password" placeholder="Clave" required autofocus>
+<button>Entrar</button>
+</form></body></html>

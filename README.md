@@ -1,0 +1,27 @@
+# Farmacia de Quirófano
+
+Prototipo de gestión de farmacia quirúrgica. Una página web (`public/app.html`) servida por un servidor chico en Node (`server.js`) que guarda los datos en Postgres, para que todo el equipo vea lo mismo.
+
+- Entrada con una clave común del equipo (variable `APP_PASSWORD`). Después cada persona elige su usuario dentro de la app.
+- Si se corta el wifi, lo que se carga queda guardado en el celular y se envía solo al volver la conexión (aviso amarillo arriba a la derecha).
+- Los registros no se borran: se agregan o se marcan como anulados. Además, cada escritura queda en la tabla `doc_history`.
+- Copia de seguridad completa en JSON: entrar a `/api/backup` con la sesión iniciada.
+
+## Variables
+
+| Variable | Qué es |
+|---|---|
+| `DATABASE_URL` | Cadena de conexión de Postgres (por ejemplo, de Neon) |
+| `APP_PASSWORD` | Clave del equipo para entrar |
+| `SESSION_SECRET` | Texto largo al azar (Render lo genera solo con `render.yaml`) |
+
+## Correr en una computadora
+
+```
+npm install
+DATABASE_URL=postgres://... APP_PASSWORD=algo npm start
+```
+
+## Actualizar la app
+
+La página es la misma del prototipo en Claude. Para actualizarla, reemplazar `public/app.html` y subir el cambio: Render vuelve a publicar solo.
