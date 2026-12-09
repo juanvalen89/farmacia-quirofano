@@ -11,6 +11,8 @@ const { Pool } = require("pg");
 
 const PORT = process.env.PORT || 3000;
 const PASSWORD = process.env.APP_PASSWORD || "";
+// Clave aparte para la sección Dirección (break-even). Sin esta variable, la sección queda apagada.
+const DIR_PASSWORD = process.env.DIR_PASSWORD || "";
 const SECRET = process.env.SESSION_SECRET || crypto.createHash("sha256").update("fq:" + PASSWORD).digest("hex");
 const DAYS = 180; // la sesión dura 6 meses en cada celular
 const COLS = new Set(["mov", "kits"]);
@@ -37,6 +39,8 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS doc_history (
       hid bigserial PRIMARY KEY, col text NOT NULL, id text NOT NULL, op text NOT NULL,
       body jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS dir_log (
+      id bigserial PRIMARY KEY, k text NOT NULL, v jsonb, at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS blobs (
       id text PRIMARY KEY, ctype text NOT NULL, data bytea NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now());
@@ -45,18 +49,24 @@ async function migrate() {
 
 /* ---------- sesión con cookie firmada ---------- */
 function sign(v) { return crypto.createHmac("sha256", SECRET).update(v).digest("hex"); }
-function cookieOk(req) {
-  const m = /(?:^|;\s*)fq=([^;]+)/.exec(req.headers.cookie || "");
+// name "fq" = entrada a la app; "fqd" = sección Dirección (firma distinta, depende de DIR_PASSWORD).
+function cookieOk(req, name = "fq") {
+  const m = new RegExp("(?:^|;\\s*)" + name + "=([^;]+)").exec(req.headers.cookie || "");
   if (!m) return false;
   const [exp, sig] = decodeURIComponent(m[1]).split(".");
   if (!exp || !sig || +exp < Date.now()) return false;
-  const good = sign(exp);
+  const good = sign(name === "fq" ? exp : name + ":" + DIR_PASSWORD + ":" + exp);
   return sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good));
 }
-function setCookie(res) {
+function setCookie(res, name = "fq") {
   const exp = String(Date.now() + DAYS * 864e5);
-  res.setHeader("Set-Cookie", `fq=${encodeURIComponent(exp + "." + sign(exp))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DAYS * 86400}` + (process.env.RENDER ? "; Secure" : ""));
+  const v = sign(name === "fq" ? exp : name + ":" + DIR_PASSWORD + ":" + exp);
+  res.setHeader("Set-Cookie", `${name}=${encodeURIComponent(exp + "." + v)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DAYS * 86400}` + (process.env.RENDER ? "; Secure" : ""));
 }
+function sameSecret(a, b) {
+  return crypto.timingSafeEqual(crypto.createHash("sha256").update(a).digest(), crypto.createHash("sha256").update(b).digest());
+}
+const dirOk = req => !!DIR_PASSWORD && cookieOk(req, "fqd");
 // Freno simple a intentos de clave: 10 por IP cada 15 minutos.
 const tries = new Map();
 function tooMany(ip) {
@@ -165,10 +175,47 @@ async function handle(req, res) {
     return res.end(r.rows[0].data);
   }
 
+  /* ---------- Dirección: break-even y semáforo (solo con la clave de dirección) ---------- */
+  if (p === "/api/dir/login" && req.method === "POST") {
+    if (!DIR_PASSWORD) return send(res, 503, { error: "apagada" });
+    const ip = clientIp(req);
+    if (tooMany(ip)) return send(res, 429, { error: "Demasiados intentos. Esperá 15 minutos." });
+    const body = JSON.parse((await readBody(req, 4096)).toString() || "{}");
+    if (!sameSecret(String(body.clave || ""), DIR_PASSWORD)) { tries.get(ip).push(Date.now()); return send(res, 401, { error: "Clave incorrecta." }); }
+    setCookie(res, "fqd");
+    return send(res, 200, { ok: true });
+  }
+  if (p === "/api/dir" && req.method === "GET") {
+    if (!DIR_PASSWORD) return send(res, 200, { on: false });
+    if (!dirOk(req)) return send(res, 200, { on: true, ok: false });
+    const r = await pool.query("SELECT id, k, v, at FROM dir_log ORDER BY id");
+    return send(res, 200, { on: true, ok: true, log: r.rows.map(x => ({ id: String(x.id), k: x.k, v: x.v, at: x.at })) });
+  }
+  // Cada cambio es un renglón nuevo: nunca se pisa ni se borra lo anterior (queda el historial).
+  if (p === "/api/dir/write" && req.method === "POST") {
+    if (!dirOk(req)) return send(res, 403, { error: "clave" });
+    const body = JSON.parse((await readBody(req, 1e5)).toString() || "{}");
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (!items.length || items.length > 200 || items.some(x => typeof x.k !== "string" || !/^[\w.:-]{1,80}$/.test(x.k)))
+      return send(res, 400, { error: "operación inválida" });
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const x of items) await client.query("INSERT INTO dir_log (k, v) VALUES ($1, $2)", [x.k, JSON.stringify(x.v === undefined ? null : x.v)]);
+      await client.query("COMMIT");
+    } catch (e) { await client.query("ROLLBACK").catch(() => {}); throw e; }
+    finally { client.release(); }
+    return send(res, 200, { ok: true });
+  }
+  if (p === "/api/dir/salir" && req.method === "POST") {
+    return send(res, 200, { ok: true }, "application/json; charset=utf-8", { "Set-Cookie": "fqd=; Path=/; Max-Age=0" });
+  }
+
   // Copia de seguridad: todo en un JSON
   if (p === "/api/backup" && req.method === "GET") {
     const r = await pool.query("SELECT col, id, data, created_at, updated_at FROM docs ORDER BY seq");
-    return send(res, 200, { exportado: new Date().toISOString(), docs: r.rows }, "application/json; charset=utf-8",
+    const dir = dirOk(req) ? (await pool.query("SELECT id, k, v, at FROM dir_log ORDER BY id")).rows : undefined;
+    return send(res, 200, { exportado: new Date().toISOString(), docs: r.rows, dir }, "application/json; charset=utf-8",
       { "Content-Disposition": `attachment; filename="farmacia-backup-${new Date().toISOString().slice(0, 10)}.json"` });
   }
 
