@@ -182,7 +182,27 @@ const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:(u=>["Pau
   cx: ls("fq_cx") || nuevoCx(),
   ing:{prov:"",remito:"",prod:null,cant:"",lote:"",venc:"",precio:""},
   ped:{prod:null,cant:"",prov:"",esp:false}, pedTab:"lista", movF:{usr:"",prov:"",tipo:"",desde:""}, fac:{prov:"",nro:"",fecha:today(),total:"",oc:""}};
+const EQ=[["cirMat","Matrícula del cirujano",null],["ayud","Ayudante","ayudMat"],["anest","Anestesiólogo","anestMat"],["instr","Instrumentadora","instrMat"]];
+const HDR2=["cirMat","ayud","ayudMat","anest","anestMat","instr","instrMat","circ","hIni","hFin","anestTipo"];
 function nuevoCx(){return {fecha:today(),qx:"1",esp:"Oftalmología",mod:"of",cirujano:"",proc:"",pac:"",kit:"",items:[]}}
+/* nombres ya usados por rol, y última matrícula cargada para cada nombre */
+function eqUsados(k){return [...new Set(S.mov.filter(m=>m.t==="cx"&&!m.anul&&m[k]).map(m=>m[k]))].sort()}
+function matDe(nk,mk,v){ if(!v)return""; const m=S.mov.filter(x=>x.t==="cx"&&!x.anul&&x[nk]===v&&x[mk]).sort((a,b)=>a.ts<b.ts?1:-1)[0]; return m?m[mk]:"" }
+function vEquipo(d){ const nm=(k,l,ph,list)=>`<label class="f">${l}<input id="cx-${k}" data-cx="${k}" ${list?`list="dl-${k}"`:""} value="${esc(d[k]||"")}" placeholder="${ph}">${list?`<datalist id="dl-${k}">${list.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`:""}</label>`;
+  return `<div class="card form"><h3 class="full">Equipo médico y horarios</h3>
+    ${nm("cirMat","Matrícula cirujano","Nº")}
+    ${nm("circ","Circuló","Nombre",[...new Set(["Johana","Brenda",...eqUsados("circ")])])}
+    ${nm("ayud","Ayudante","Apellido",eqUsados("ayud"))}${nm("ayudMat","Matrícula ayudante","Nº")}
+    ${nm("anest","Anestesiólogo","Apellido",eqUsados("anest"))}${nm("anestMat","Matrícula anestesiólogo","Nº")}
+    ${nm("instr","Instrumentadora","Apellido",eqUsados("instr"))}${nm("instrMat","Matrícula instrumentadora","Nº")}
+    <label class="f">Hora de inicio<input type="time" id="cx-hIni" data-cx="hIni" value="${esc(d.hIni||"")}"></label>
+    <label class="f">Hora de finalización<input type="time" id="cx-hFin" data-cx="hFin" value="${esc(d.hFin||"")}"></label>
+    ${nm("anestTipo","Anestesia","Ej.: local, general",[...new Set(["Local","Local con sedación","General","Regional",...eqUsados("anestTipo")])])}
+    <p class="note full">Como en la hoja de consumo en papel. Todo opcional. La matrícula se completa sola si esa persona ya se cargó antes.</p></div>` }
+function eqTxt(m){ const r=[]; const f=(n,mt)=>esc(n)+(mt?" (Mat. "+esc(mt)+")":"");
+  if(m.cirMat)r.push("Cirujano "+f(m.cirujano,m.cirMat)); if(m.ayud)r.push("Ayudante "+f(m.ayud,m.ayudMat)); if(m.anest)r.push("Anestesiólogo "+f(m.anest,m.anestMat)); if(m.instr)r.push("Instrumentadora "+f(m.instr,m.instrMat)); if(m.circ)r.push("Circuló "+esc(m.circ));
+  if(m.hIni||m.hFin)r.push("Horario "+esc(m.hIni||"?")+" a "+esc(m.hFin||"?")); if(m.anestTipo)r.push("Anestesia "+esc(m.anestTipo));
+  return r.length?`<p class="note">${r.join(" · ")}</p>`:"" }
 let db=null, C={}, assetsApi=null;
 
 async function init(){
@@ -384,7 +404,7 @@ function vCx(){
     <label class="f full">Cirujano<input id="cx-cir" data-cx="cirujano" list="dl-cir" value="${esc(d.cirujano)}" placeholder="Apellido"><datalist id="dl-cir">${cir.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
     <label class="f">Procedimiento<input id="cx-proc" data-cx="proc" value="${esc(d.proc)}" placeholder="Ej.: blefaroplastia"></label>
     <label class="f">Paciente (iniciales o HC)<input id="cx-pac" data-cx="pac" value="${esc(d.pac)}" placeholder="${d.items.some(it=>C.ctrl[it.id])?"Obligatorio":"Opcional"}"></label>
-  </div></div>
+  </div>${vEquipo(d)}</div>
   <div class="sec" ${CONS?"hidden":""}><h3>Empezar desde un kit</h3>
     <div class="seg">${kits.map(k=>`<button data-a="kit" data-id="${esc(k.id)}" aria-pressed="${d.kit===k.id}">${esc(k.nombre)}</button>`).join("")||'<span class="note">No hay kits para esta especialidad.</span>'}</div>
     <p class="note">El kit carga lo que se entrega al quirófano y solo se corrigen las diferencias: si se usó menos, bajá la cantidad y la diferencia queda anotada como devuelta a farmacia. Puede haber kits por especialidad, por procedimiento o por cirujano. Hoy cada uno trae solo el equipo de ropa: el resto se carga desde los pedidos escaneados de cada equipo.</p>
@@ -658,7 +678,7 @@ function shMov(id){ return ()=>{
   const t=movTxt(m);
   return `<div class="hd"><h2>${esc(t[0])}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">${fdate(m.fecha||m.ts)} · registró ${esc(m.por||"")} el ${fdate(m.ts)} ${esc((m.ts||"").slice(11,16))} UTC${t[1]?" · "+esc(t[1]):""}${m.pac?" · paciente "+esc(m.pac):""}</p>
-  ${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span></span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
+  ${m.t==="cx"?eqTxt(m):""}${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span></span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
   ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])} × ${money(it[2])}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}</span></span><span class="q">${money(it[1]*it[2])}</span></div>`).join("")}</div><div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>${m.mod?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
   ${m.anul?`<div class="banner">Anulado por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}. Motivo: ${esc(m.anul.motivo)}</div>`:
   !(can("anultodo")||m.por===S.user)||(["oc","fac","pago"].includes(m.t)&&!can("admin"))?`<p class="note">Este registro lo cargó ${esc(m.por||"otra persona")}. Solo quien lo cargó o Paula pueden anularlo.</p>`:
@@ -741,7 +761,7 @@ const A={
   cxent(){S.cx={...nuevoCx(),paso:"ent"};saveCx();render();window.scrollTo(0,0)},
   cxdir(){S.cx={...nuevoCx(),paso:"dir"};saveCx();render();window.scrollTo(0,0)},
   cxcons(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
-    S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1]}))};saveCx();render();window.scrollTo(0,0)},
+    S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1]}))};saveCx();render();window.scrollTo(0,0)},
   cxcerrar(b){openSheet(shCierre(b.dataset.id))},
   cxcorr(b){openSheet(shCorr(b.dataset.id))},
   async corrok(b){
@@ -760,6 +780,8 @@ const A={
     if(needUser())return; const d=S.cx, repetir=!!b.dataset.rep, paso=d.paso||"dir";
     if(!d.cirujano.trim()){toast("Falta el cirujano.");return}
     const hdr={fecha:d.fecha,qx:d.qx,esp:d.esp,cirujano:d.cirujano.trim(),proc:d.proc.trim(),pac:d.pac.trim(),mod:d.mod||""};
+    for(const k of HDR2) hdr[k]=String(d[k]||"").trim();
+    if(hdr.hIni&&hdr.hFin&&hdr.hFin<hdr.hIni){toast("La hora de finalización es anterior a la de inicio. Revisala.");return}
     if(paso==="ent"){
       const ent=d.items.filter(it=>it.q>0).map(it=>[it.id,it.q]); if(!ent.length){toast("El canasto está vacío.");return}
       if(await addDoc("mov",{t:"cx",...hdr,estado:"entregada",ent,items:[]})){ S.cx=repetir?{...d,pac:""}:nuevoCx(); saveCx(); toast("Canasto entregado. Falta cargar lo usado."); render(); window.scrollTo(0,0) }
@@ -883,7 +905,9 @@ document.addEventListener("input",e=>{
   if(d.picker){ const q=norm(t.value.trim()); const r=$("#res-"+d.picker);
     r.innerHTML=q.length<2?"":(PL.filter(p=>p.k.includes(q)||(C.codOf[p.id]||"").startsWith(q)).slice(0,8).map(p=>`<button class="row" data-a="pick" data-ctx="${d.picker}" data-id="${p.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">${RUBRO[p.r]}${can("precios")?" · "+money(C.pr[p.id]):""}</span></span><span class="q">${num(C.st[p.id])}</span></button>`).join("")||`<div class="empty">Sin coincidencias.</div>`) }
   else if(d.stockq){ S.qStock=t.value; const q=norm(t.value.trim()),f=S.fStock; $("#stock-list").innerHTML=stockList(PL.filter(p=>(!q||p.k.includes(q)||(C.codOf[p.id]||"").startsWith(q))&&(f==="todos"||f===p.r||estado(p)[0]===f))) }
-  else if(d.cx){ S.cx[d.cx]=t.value; saveCx() }
+  else if(d.cx){ S.cx[d.cx]=t.value;
+    const eq=EQ.find(x=>x[0]==="cirMat"?d.cx==="cirujano":x[0]===d.cx); if(eq){ const mk=eq[2]||"cirMat", nk=eq[2]?eq[0]:"cirujano", v=matDe(nk,mk,t.value.trim()); const el=$("#cx-"+mk); if(v&&el&&!el.value){el.value=v;S.cx[mk]=v} }
+    saveCx() }
   else if(d.ing){ S.ing[d.ing]=t.value }
   else if(d.ped){ S.ped[d.ped]=t.value }
   else if(d.pedchk){ S.ped.esp=t.checked }
