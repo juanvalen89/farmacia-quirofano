@@ -13,6 +13,7 @@ Prototipo de gestión de farmacia quirúrgica. Una página web (`public/app.html
 |---|---|
 | `DATABASE_URL` | Cadena de conexión de Postgres (Render la completa sola con `render.yaml`) |
 | `APP_PASSWORD` | Clave del equipo para entrar |
+| `DIR_PASSWORD` | Clave aparte de la sección Dirección (break-even). Sin ella, la sección queda apagada. Sus datos van a la tabla `dir_log` y no se mezclan con los de farmacia |
 | `SESSION_SECRET` | Texto largo al azar (Render lo genera solo con `render.yaml`) |
 
 ## Correr en una computadora

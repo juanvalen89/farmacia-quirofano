@@ -509,8 +509,8 @@ function vFacturas(){
 }
 function vMas(){
   const s=S.sub;
-  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="conteo"&&can("aj")&&CONTEO_CIEGO) return vConteo(); if(s==="control"&&can("control")) return vControl(); if(s==="libro"&&can("libro")) return vLibro();
-  const it=[["conteo","Conteo del día","Contar unos pocos productos por día para detectar faltantes"],["control","Control de stock","Lo que entró y salió contra lo que hay, faltantes sin explicar y consumos raros"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"]].filter(x=>({conteo:can("aj")&&CONTEO_CIEGO,control:can("control"),libro:can("libro"),rep:can("rep"),ing:can("ing"),kits:can("cx")||can("kits")})[x[0]]??true);
+  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="conteo"&&can("aj")&&CONTEO_CIEGO) return vConteo(); if(s==="control"&&can("control")) return vControl(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="dir"&&S.user==="Juan") return vDir();
+  const it=[["conteo","Conteo del día","Contar unos pocos productos por día para detectar faltantes"],["control","Control de stock","Lo que entró y salió contra lo que hay, faltantes sin explicar y consumos raros"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["dir","Dirección · break-even","Semáforo del mes, punto de equilibrio y precio de módulos. Solo Juan, con clave aparte"]].filter(x=>({conteo:can("aj")&&CONTEO_CIEGO,control:can("control"),libro:can("libro"),rep:can("rep"),ing:can("ing"),kits:can("cx")||can("kits"),dir:S.user==="Juan"})[x[0]]??true);
   return `<div class="sec"><h2>Más</h2><div class="list">${it.map(x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q">›</span></button>`).join("")}</div>
   <p class="note">Prototipo para mostrar y probar. Productos, precios y stock inicial salen del Excel de farmacia (al 26/11). ${S.mode==="local"?"En este dispositivo los registros no se comparten con otros.":""}</p></div>`;
 }
@@ -922,6 +922,225 @@ document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1")
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter")return; const t=e.target;
   if(t.dataset.picker){ const r=$("#res-"+t.dataset.picker).querySelector("button"); if(r){e.preventDefault();r.click();const n=$("#pk-"+t.dataset.picker);if(n)n.focus()} }
   else if(t.dataset.stockq){ const id=C.cod[t.value.trim()]; if(id){e.preventDefault();openSheet(shProd(id))} } });
+/* ================= Dirección: break-even del quirófano, semáforo y precio de módulos =================
+   Solo Juan por ahora (pedido de Juan, 2026-12-09). Los datos van al servidor con una clave aparte (DIR_PASSWORD)
+   y no se mezclan con los de farmacia. Cada cambio es un renglón nuevo: queda el historial de valores anteriores.
+   Valores precargados: lista de módulos de mayo 2026, costo de material de las planillas de la clínica y
+   cirugías por mes de la agenda de Treelan (dic-25 a nov-26). Todo lo demás arranca vacío: no se inventa. */
+const DG=[["of","Oftalmología"],["dev","Devoto"],["pl","Plástica (resto)"]];
+const DG_N=Object.fromEntries(DG);
+const D_MESES0=["2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"];
+const D_TREELAN={of:[45,32,27,58,53,52,46,41,37,53,52,40],dev:[19,21,11,34,59,31,46,46,37,28,43,48],pl:[20,16,13,21,14,17,17,29,17,15,25,16]};
+const D_PM=[["p1","Módulo I (hasta 60 min)",598000,108841,1],["p2","Módulo II (hasta 120 min)",978000,195805,2],["p3","Módulo III (hasta 180 min)",1265000,286449,3],["p4","Módulo IV (hasta 240 min)",1438000,294389,4],
+  ["cap1","Implante capilar local",865000,null,6],["cap2","Implante capilar local + NLA",1438000,null,6],["men","Cirugía menor (hasta 60 min)",328000,null,1]];
+const D_FIJ0=[["circ","Circulantes (sueldo + cargas, cada una)",5],["card","Cardiólogos (cada uno)",2],["limp","Limpieza (1 por turno)",null],["enf","Enfermera de plástica",1],["rec","Recepción (cada una)",2],["est","Esterilización externa (abono fijo, si lo hay)",1],["otr","Otros gastos fijos del quirófano",1]];
+function dDef(k){
+  let m;
+  if(k==="g:of:precio")return 718000; if(k==="g:of:iva")return false; if(k==="g:of:mat")return 134491;
+  if(k==="g:pl:iva")return true; if(k==="g:dev:iva")return false;
+  if(k==="g:of:metodo"||k==="g:dev:metodo")return "hist"; if(k==="g:pl:metodo")return "agen";
+  if(k==="cobr")return 100; if(k==="umbV")return 100; if(k==="umbA")return 85;
+  if(m=/^pm:(\w+):(precio|mat|horas)$/.exec(k)){const r=D_PM.find(x=>x[0]===m[1]); if(r)return m[2]==="precio"?r[2]:m[2]==="mat"?r[3]:r[4]}
+  if(m=/^fijo:(\w+)$/.exec(k)){const r=D_FIJ0.find(x=>x[0]===m[1]); if(r)return {n:r[1],cant:r[2],monto:null}}
+  if(m=/^mes:(\d{4}-\d\d):(\w+)$/.exec(k)){const i=D_MESES0.indexOf(m[1]); if(i>=0&&D_TREELAN[m[2]])return D_TREELAN[m[2]][i]}
+  return null;
+}
+const DIR={st:"",log:[],cfg:{},tab:"sem",sim:{precio:0,extra:0,crec:null},vol:null,mes:null,err:""};
+function dv(k){return k in DIR.cfg?DIR.cfg[k]:dDef(k)}
+function dn(k){const v=dv(k);return v===null||v===""||v===undefined?null:+v}
+function dCargar(){
+  DIR.st="cargando";
+  fetch("/api/dir",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
+    if(!j.on){DIR.st="off";render();return} if(!j.ok){DIR.st="login";render();return}
+    DIR.log=j.log; DIR.cfg={}; for(const e of j.log) DIR.cfg[e.k]=e.v; DIR.st="ok"; render();
+  }).catch(()=>{DIR.st="sinserv";render()});
+}
+async function dGuardar(items){
+  try{ const r=await fetch("/api/dir/write",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:items.map(x=>({k:x.k,v:x.v===undefined?null:x.v}))})});
+    if(r.status===403){DIR.st="login";render();return false} if(!r.ok)throw 0;
+    const at=new Date().toISOString(); for(const x of items){DIR.cfg[x.k]=x.v;DIR.log.push({id:"n"+Math.random(),k:x.k,v:x.v,at})}
+    return true }catch(e){ toast("No se pudo guardar. Probá de nuevo."); return false }
+}
+/* ---------- datos derivados ---------- */
+function dMeses(){ const s=new Set(D_MESES0); for(const k in DIR.cfg){const m=/^mes:(\d{4}-\d\d):/.exec(k); if(m)s.add(m[1])} return [...s].sort() }
+function dMesCnt(mes,g){return dn("mes:"+mes+":"+g)}
+function dCompletos(){return dMeses().filter(m=>DG.every(([g])=>dMesCnt(m,g)!=null))}
+function dProm(g,n){const ms=dCompletos().slice(-n); if(!ms.length)return 0; return ms.reduce((a,m)=>a+dMesCnt(m,g),0)/ms.length}
+function dFijos(){ const ids=[...D_FIJ0.map(x=>x[0])]; for(const k in DIR.cfg){const m=/^fijo:(\w+)$/.exec(k); if(m&&!ids.includes(m[1]))ids.push(m[1])}
+  return ids.map(id=>({id,...(dv("fijo:"+id)||{})})).filter(x=>x.n) }
+function dTotFijos(){return dFijos().reduce((a,f)=>a+(+f.cant||0)*(+f.monto||0),0)}
+function dMix(){ // reparto entre módulos de plástica; si no se cargó, partes iguales entre I y IV (supuesto)
+  const v=D_PM.map(r=>dn("pm:"+r[0]+":mix")); const t=v.reduce((a,x)=>a+(x||0),0);
+  if(t>0) return {sup:false,w:Object.fromEntries(D_PM.map((r,i)=>[r[0],(v[i]||0)/t]))};
+  return {sup:true,w:Object.fromEntries(D_PM.map(r=>[r[0],["p1","p2","p3","p4"].includes(r[0])?0.25:0]))};
+}
+function dGrupo(g,ajPrecio){ // ingreso neto y costo variable por cirugía
+  const cob=(dn("cobr")??100)/100, f=1+(ajPrecio||0)/100;
+  const otros=["ester","resid","hab","otros"].reduce((a,c)=>a+(dn("g:"+g+":"+c)||0),0);
+  if(g==="pl"){ const mx=dMix(); let ing=0,mat=0,h=0;
+    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; ing+=w*(dn("pm:"+r[0]+":precio")||0)/(dv("g:pl:iva")?1.21:1); mat+=w*(dn("pm:"+r[0]+":mat")||0); h+=w*(dn("pm:"+r[0]+":horas")||0)}
+    ing*=cob*f; return {ing,mat,otros,v:mat+otros,m:ing-mat-otros,h} }
+  const pr=dn("g:"+g+":precio")||0, ing=pr/(dv("g:"+g+":iva")?1.21:1)*cob*f, mat=dn("g:"+g+":mat")||0;
+  return {ing,mat,otros,v:mat+otros,m:ing-mat-otros,h:dn("g:"+g+":horas")};
+}
+function dFaltan(){ const o=[];
+  const sinMonto=dFijos().filter(f=>!(+f.monto>0)); if(sinMonto.length)o.push("Montos de gastos fijos: "+sinMonto.map(f=>f.n.split(" (")[0]).join(", "));
+  if(dn("g:dev:precio")==null)o.push("Qué se le cobra a Devoto por cirugía");
+  if(dn("g:dev:mat")==null)o.push("Costo de material por cirugía de Devoto");
+  if(D_PM.some(r=>dMix().w[r[0]]>0&&dn("pm:"+r[0]+":mat")==null))o.push("Material de algún módulo de plástica usado en el reparto");
+  if(!("cobr" in DIR.cfg))o.push("Cobranza real (se toma 100 %)");
+  if(dMix().sup)o.push("Reparto de plástica entre módulos (se toma 25 % para cada módulo I a IV)");
+  for(const [c,l] of [["ester","Esterilización"],["resid","Residuos patológicos"],["hab","Habitación"]]) if(DG.every(([g])=>dn("g:"+g+":"+c)==null)) o.push(l+" por cirugía (se toma $ 0)");
+  return o }
+function dTendencia(){ // cirugías por mes que se suman cada mes (recta de los últimos 12 meses completos)
+  const ms=dCompletos().slice(-12); if(ms.length<3)return 0; const y=ms.map(m=>DG.reduce((a,[g])=>a+dMesCnt(m,g),0)), n=y.length, xm=(n-1)/2, ym=y.reduce((a,b)=>a+b)/n;
+  let sxy=0,sxx=0; y.forEach((v,i)=>{sxy+=(i-xm)*(v-ym);sxx+=(i-xm)**2}); return sxy/sxx }
+function dEquilibrio(aj){ aj=aj||{}; const F=dTotFijos(), n={}, G={}; let N=0;
+  for(const [g] of DG){G[g]=dGrupo(g,aj.precio); n[g]=dProm(g,12); N+=n[g]}
+  const extra=aj.extra||0, share={}; for(const [g] of DG) share[g]=N?n[g]/N:1/3;
+  const mProm=DG.reduce((a,[g])=>a+share[g]*G[g].m,0);
+  const Nact=N+extra, res=DG.reduce((a,[g])=>a+(n[g]+extra*share[g])*G[g].m,0)-F;
+  const Neq=mProm>0?F/mProm:Infinity;
+  return {F,G,n,N:Nact,share,mProm,res,Neq,brecha:Neq-Nact};
+}
+function dProy(mes){ const F=dTotFijos(), out={}; let contrib=0, notas=[];
+  for(const [g,l] of DG){ const G=dGrupo(g), met=dv("g:"+g+":metodo"), ag=dn("agen:"+mes+":"+g), hist=dProm(g,3);
+    let q, de; if(met==="agen"&&ag!=null){q=ag;de="agendadas"} else {q=hist;de="promedio de los últimos 3 meses"; if(met==="agen")notas.push(l+": falta cargar lo agendado, se usa el promedio")}
+    out[g]={q,de,m:G.m}; contrib+=q*G.m }
+  const cob=F>0?contrib/F:null, uV=(dn("umbV")??100)/100, uA=(dn("umbA")??85)/100;
+  const color=cob==null?"mute":cob>=uV?"ok":cob>=uA?"warn":"crit";
+  return {F,out,contrib,res:contrib-F,cob,color,notas,N:DG.reduce((a,[g])=>a+out[g].q,0)};
+}
+function dMesTxt(m){const [y,mm]=m.split("-");return ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+mm-1]+"-"+y.slice(2)}
+function dMesMas(m,k){let [y,mm]=m.split("-").map(Number); mm+=k; while(mm>12){mm-=12;y++} return y+"-"+String(mm).padStart(2,"0")}
+function dHoyMes(){return today().slice(0,7)}
+function pct(x){return (Math.round(x*1000)/10).toLocaleString("es-AR")+" %"}
+/* material promedio por cirugía según lo cargado en la app (precios actuales de insumos) */
+function dMatApp(g){ const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&m.estado!=="consumo").filter(m=>{const dev=/devoto/i.test(m.cirujano||""); return g==="dev"?dev:g==="of"?(!dev&&m.esp==="Oftalmología"):(!dev&&m.esp==="Plástica")});
+  if(!cx.length)return null; const t=cx.reduce((a,m)=>{const o=cxSale(m);let s=0;for(const id in o)s+=(o[id]||0)*(C.pr[id]||0);return a+s},0); return {n:cx.length,v:t/cx.length} }
+/* ---------- pantallas ---------- */
+function dIn(k,ph,extra){const v=dv(k);return `<input inputmode="decimal" data-dk="${k}" value="${v==null?"":esc(String(v))}" placeholder="${ph||""}" ${extra||""}>`}
+function vDir(){
+  const hd=`<div class="sec">${back}<h2>Dirección · quirófano</h2>`;
+  if(S.user!=="Juan") return hd+`<div class="empty">Por ahora esta sección es solo para Juan.</div></div>`;
+  if(!DIR.st||DIR.st==="cargando"){ if(!DIR.st)dCargar(); return hd+`<div class="empty">Cargando…</div></div>` }
+  if(DIR.st==="sinserv") return hd+`<div class="card"><p class="note">Esta sección funciona solo en la app publicada en el servidor (Render).</p><button class="btn sm" data-a="dirrecarga">Reintentar</button></div></div>`;
+  if(DIR.st==="off") return hd+`<div class="card"><p>Falta configurar la clave de dirección en el servidor.</p><p class="note">En Render, en el servicio farmacia-quirofano, Environment: agregá la variable <b>DIR_PASSWORD</b> con una clave que sepas solo vos. Es distinta de la clave común de la app, así nadie más ve estos números aunque entre como "Juan".</p></div></div>`;
+  if(DIR.st==="login") return hd+`<div class="card form"><label class="f full">Clave de dirección<input type="password" id="dir-clave" autocomplete="current-password"></label><p class="note full">${esc(DIR.err||"Es una clave aparte de la común. Queda recordada 6 meses en este dispositivo.")}</p><div class="full"><button class="btn pri" data-a="dirlogin">Entrar</button></div></div></div>`;
+  const tabs=[["sem","Semáforo"],["eq","Break-even"],["mod","Precio de módulos"],["dat","Datos"]];
+  const body={sem:vDirSem,eq:vDirEq,mod:vDirMod,dat:vDirDat}[DIR.tab]();
+  const f=dFaltan();
+  return hd+`<div class="seg">${tabs.map(t=>`<button data-a="dirtab" data-t="${t[0]}" aria-pressed="${DIR.tab===t[0]}">${t[1]}</button>`).join("")}</div></div>`
+    +(f.length&&DIR.tab!=="dat"?`<div class="banner">Cálculo incompleto. Falta: ${f.map(esc).join(" · ")}. <button class="btn sm" data-a="dirtab" data-t="dat">Cargar datos</button></div>`:"")+body;
+}
+function vDirSem(){
+  const hoy=dHoyMes(), ops=[hoy,dMesMas(hoy,1),dMesMas(hoy,2)]; if(!DIR.mes)DIR.mes=ops[1]; const p=dProy(DIR.mes);
+  const txt={ok:"Verde: cubre los gastos",warn:"Amarillo: pérdida chica",crit:"Rojo: pérdida grande",mute:"Sin gastos fijos cargados"}[p.color];
+  const col={ok:"var(--ok)",warn:"var(--warn)",crit:"var(--crit)",mute:"var(--muted)"}[p.color];
+  return `<div class="sec"><div class="seg">${ops.map(m=>`<button data-a="dirmes" data-m="${m}" aria-pressed="${DIR.mes===m}">${dMesTxt(m)}</button>`).join("")}</div>
+  <div class="card" style="display:flex;gap:14px;align-items:center"><span style="width:64px;height:64px;border-radius:50%;background:${col};flex:none" aria-hidden="true"></span>
+    <div><div style="font-weight:700;font-size:17px">${txt}</div><div class="note">${dMesTxt(DIR.mes)} · ${Math.round(p.N)} cirugías proyectadas</div>
+    <div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${p.F>0?(p.res>=0?"Gana ":"Pierde ")+money(Math.abs(p.res)):"—"}</div>
+    ${p.cob!=null?`<div class="note">El margen de las cirugías cubre el ${pct(p.cob)} de los gastos fijos (${money(p.F)}).</div>`:""}</div></div>
+  <div class="list">${DG.map(([g,l])=>{const o=p.out[g];return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">${o.de} · margen ${money(o.m)} por cirugía</span></span><span class="q">${num(Math.round(o.q*10)/10)}<small>${money(o.q*o.m)}</small></span></div>`}).join("")}</div>
+  ${p.notas.map(n=>`<p class="note">${esc(n)}</p>`).join("")}
+  ${p.F>0&&p.res<0?`<p class="note">Para no perder ese mes faltan unas ${Math.ceil(-p.res/Math.max(1,dEquilibrio().mProm))} cirugías más con el margen promedio.</p>`:""}
+  <div class="card form"><h3 class="full">Agendadas para ${dMesTxt(DIR.mes)} (de la agenda de Treelan)</h3>${DG.map(([g,l])=>`<label class="f">${l}${dIn("agen:"+DIR.mes+":"+g,"Cantidad")}</label>`).join("")}
+    <p class="note full">Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de los últimos 3 meses. Se cambia en Datos.</p></div>
+  <p class="note">Umbrales (editables en Datos): verde si cubre el ${num(dn("umbV")??100)} % de los gastos fijos o más; amarillo desde ${num(dn("umbA")??85)} %; rojo por debajo.</p></div>`;
+}
+function vDirEq(){
+  const e=dEquilibrio(), s=DIR.sim, crec=s.crec==null?Math.round(dTendencia()*10)/10:s.crec, es=dEquilibrio({precio:s.precio,extra:s.extra});
+  const meses=r=>{ if(r.res>=0)return "Ya está en equilibrio"; if(!isFinite(r.Neq))return "No se llega: el margen por cirugía es negativo"; if(!(crec>0))return "Con ese crecimiento no se llega"; return "En unos "+Math.ceil(r.brecha/crec)+" meses" };
+  return `<div class="sec"><div class="kpis">
+    <div class="kpi"><b>${isFinite(e.Neq)?Math.ceil(e.Neq):"—"}</b><span>cirugías/mes para no perder</span></div>
+    <div class="kpi"><b>${Math.round(e.N)}</b><span>promedio últimos 12 meses</span></div>
+    <div class="kpi ${e.res<0?"crit":""}"><b>${money(e.res)}</b><span>resultado por mes con ese promedio</span></div>
+    <div class="kpi"><b>${money(e.F)}</b><span>gastos fijos por mes</span></div></div>
+  <div class="list">${DG.map(([g,l])=>{const G=e.G[g];return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Ingreso neto ${money(G.ing)} − material ${money(G.mat)} − otros ${money(G.otros)} · ${num(Math.round(e.n[g]*10)/10)}/mes (${pct(e.share[g])})</span></span><span class="q">${money(G.m)}<small>margen por cx</small></span></div>`}).join("")}</div>
+  <p class="note">Cálculo: gastos fijos ÷ margen promedio por cirugía (${money(e.mProm)}), con la mezcla actual de especialidades. Margen = precio del módulo sin IVA × cobranza − material − esterilización, residuos, habitación y otros por cirugía.</p></div>
+  <div class="sec"><h3>¿En cuánto tiempo?</h3><div class="card form">
+    <label class="f">Subir todos los módulos (%)<input inputmode="decimal" data-dsim="precio" value="${s.precio||""}" placeholder="0"></label>
+    <label class="f">Cirugías extra por mes<input inputmode="decimal" data-dsim="extra" value="${s.extra||""}" placeholder="0"></label>
+    <label class="f full">Crecimiento: cirugías que se suman cada mes<input inputmode="decimal" data-dsim="crec" value="${crec}"></label>
+    <p class="note full">Por defecto, la tendencia de los últimos 12 meses (${num(Math.round(dTendencia()*10)/10)} cirugías más por mes, recta de mínimos cuadrados).</p></div>
+  <div class="card"><div class="total"><span>Para no perder</span><span>${isFinite(es.Neq)?Math.ceil(es.Neq)+" cx/mes":"—"}</span></div>
+    <div class="total"><span>Resultado por mes</span><span>${money(es.res)}</span></div>
+    <div class="total"><span>Cuándo se llega</span><span>${meses(es)}</span></div></div></div>`;
+}
+function vDirMod(){
+  const e0=dEquilibrio(), vol=DIR.vol??Math.round(e0.N), F=e0.F;
+  const peso=g=>{const h=e0.G[g].h; return h>0?h:null}, usaH=DG.every(([g])=>peso(g));
+  const den=DG.reduce((a,[g])=>a+vol*e0.share[g]*(usaH?peso(g):1),0)||1;
+  const fijoCx=g=>F*(usaH?peso(g):1)/den;
+  const cob=(dn("cobr")??100)/100;
+  const fila=(l,precio,iva,v,fijo)=>{ const eqSin=(v+fijo)/cob, eqLista=eqSin*(iva?1.21:1), d=precio?eqLista/precio-1:null;
+    return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Variable ${money(v)} + fijos ${money(fijo)} · hoy ${precio?money(precio):"sin precio"}${iva?" con IVA":" sin IVA"}</span></span><span class="q">${money(eqLista)}<small>${d==null?"":d>0.005?`<span class="pill crit">subir ${pct(d)}</span>`:d<-0.005?`<span class="pill ok">margen para bajar ${pct(-d)}</span>`:`<span class="pill warn">justo</span>`}</small></span></div>` };
+  const mx=dMix(), hpl=e0.G.pl.h||1, otrosPl=e0.G.pl.otros;
+  return `<div class="sec"><p class="note">El precio que cubre los costos depende de cuántas cirugías se hagan: los gastos fijos se reparten entre todas. Con más cirugías, cada una carga menos fijos y el módulo puede bajar; con menos, tiene que subir.</p>
+  <div class="card form"><label class="f full">Cirugías por mes para el cálculo<input inputmode="decimal" data-dvol="1" value="${vol}"></label>
+  <p class="note full">Por defecto, el promedio de los últimos 12 meses (${Math.round(e0.N)}). Mezcla de especialidades: la de ese promedio.</p></div>
+  <div class="list">${[60,80,100,120,140].map(n=>`<div class="row"><span class="g"><span class="n">${n} cirugías/mes</span></span><span class="q">${money(F/n)}<small>fijos por cirugía (promedio)</small></span></div>`).join("")}</div>
+  <h3>Precio mínimo del módulo con ${vol} cirugías/mes</h3>
+  <div class="list">${fila("Oftalmología",dn("g:of:precio"),dv("g:of:iva"),e0.G.of.v,fijoCx("of"))}${fila("Devoto",dn("g:dev:precio"),dv("g:dev:iva"),e0.G.dev.v,fijoCx("dev"))}
+  ${D_PM.filter(r=>mx.w[r[0]]>0||dn("pm:"+r[0]+":mat")!=null).map(r=>fila("Plástica · "+r[1],dn("pm:"+r[0]+":precio"),dv("g:pl:iva"),(dn("pm:"+r[0]+":mat")||0)+otrosPl,fijoCx("pl")*((dn("pm:"+r[0]+":horas")||1)/hpl))).join("")}</div>
+  <p class="note">Precio mínimo = (costo variable + parte de los gastos fijos) ÷ cobranza${dv("g:pl:iva")?", más IVA en plástica":""}. ${usaH?"Los fijos se reparten por horas de quirófano de cada especialidad.":"Los fijos se reparten igual por cirugía entre especialidades (cargá las horas promedio por cirugía en Datos para repartir por tiempo)."} Dentro de plástica, cada módulo carga fijos según su tope de horas (1 a 4 h; capilar 6 h), hasta tener la duración real de las hojas de consumo.</p></div>`;
+}
+function vDirDat(){
+  const fj=dFijos(), ms=dMeses(), f=dFaltan(), hist=DIR.log.slice(-25).reverse();
+  const g3=(c,l,ph)=>`<div class="row"><span class="g"><span class="n">${l}</span></span></div><div class="form" style="padding:0 12px 10px">${DG.map(([g,gl])=>`<label class="f">${gl}${dIn("g:"+g+":"+c,ph)}</label>`).join("")}</div>`;
+  return `${f.length?`<div class="banner">Falta: ${f.map(esc).join(" · ")}</div>`:""}
+  <div class="sec"><h3>Gastos fijos por mes (los pasa Agustina)</h3><div class="list">${fj.map(x=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(x.n)}</span></span>
+    <span style="display:flex;gap:6px;align-items:center"><input style="width:64px" inputmode="decimal" data-dfijo="${x.id}" data-c="cant" value="${x.cant??""}" placeholder="Cant." aria-label="Cantidad">×<input style="width:130px" inputmode="decimal" data-dfijo="${x.id}" data-c="monto" value="${x.monto??""}" placeholder="$ por mes" aria-label="Monto mensual">
+    <button class="btn sm danger" data-a="dirfijodel" data-id="${x.id}" aria-label="Quitar">✕</button></span></div>`).join("")}
+    <div class="row"><input id="dir-fnuevo" placeholder="Otro gasto fijo (ej.: alquiler, luz, mantenimiento)"><button class="btn sm" data-a="dirfijoadd">Agregar</button></div></div>
+    <div class="total"><span>Total gastos fijos</span><span>${money(dTotFijos())}</span></div>
+    <p class="note">Sueldos con cargas sociales. No van instrumentadora ni anestesista (no los paga la clínica).</p></div>
+  <div class="sec"><h3>Precio por cirugía e ingreso</h3><div class="list">
+    <div class="row"><span class="g"><span class="n">Oftalmología: módulo sin IVA</span></span>${dIn("g:of:precio","$")}</div>
+    <div class="row"><span class="g"><span class="n">Devoto: lo que se cobra por cirugía</span><br><label class="chk"><input type="checkbox" data-dchk="g:dev:iva" ${dv("g:dev:iva")?"checked":""}> con IVA</label></span>${dIn("g:dev:precio","$")}</div>
+    <div class="row"><span class="g"><span class="n">Cobranza real (% de lo facturado que se cobra)</span></span>${dIn("cobr","100")}</div></div></div>
+  <div class="sec"><h3>Plástica: módulos (lista mayo 2026, con IVA)</h3><div class="list">${D_PM.map(r=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${r[1]}</span></span><span class="form" style="grid-template-columns:repeat(4,minmax(70px,1fr));flex:1 1 100%">
+    <label class="f">Precio${dIn("pm:"+r[0]+":precio","$")}</label><label class="f">Material${dIn("pm:"+r[0]+":mat","$")}</label><label class="f">% de las cx${dIn("pm:"+r[0]+":mix","%")}</label><label class="f">Horas${dIn("pm:"+r[0]+":horas","h")}</label></span></div>`).join("")}</div>
+    <p class="note">Material de I a IV: planilla de costos de plástica 09-2026 (tiene errores de carga ya detectados en cepillos, hojas de bisturí y agujas). El % de cirugías por módulo no sale de Treelan: cargalo cuando se sepa; las hojas de consumo de la app ya guardan hora de inicio y fin.</p></div>
+  <div class="sec"><h3>Costo variable por cirugía</h3><div class="list">
+    ${g3("mat","Material (Oftalmología: planilla 10-2026, ya incluye oxígeno, esterilización, Vicand y desayuno)","$")}
+    <div class="row"><span class="s">${DG.filter(([g])=>g!=="pl").map(([g,l])=>{const a=dMatApp(g);return a?`${l}: según ${a.n} cirugías cargadas en la app, con precios actuales, ${money(a.v)} <button class="btn sm" data-a="dirusarmat" data-g="${g}" data-v="${Math.round(a.v)}">Usar</button>`:`${l}: todavía no hay cirugías cerradas en la app.`}).join("<br>")}</span></div>
+    ${g3("ester","Esterilización externa por cirugía","$")}${g3("resid","Residuos patológicos por cirugía","$")}${g3("hab","Habitación por cirugía","$")}${g3("otros","Otros por cirugía","$")}
+    ${g3("horas","Horas de quirófano promedio por cirugía (para repartir fijos por tiempo)","h")}</div>
+    <p class="note">Plástica toma el material de cada módulo (arriba); el campo de material de plástica acá no se usa.</p></div>
+  <div class="sec"><h3>Cómo se proyecta el mes</h3><div class="list">${DG.map(([g,l])=>`<div class="row"><span class="g"><span class="n">${l}</span></span><select data-dk="g:${g}:metodo"><option value="hist" ${dv("g:"+g+":metodo")==="hist"?"selected":""}>Promedio últimos 3 meses</option><option value="agen" ${dv("g:"+g+":metodo")==="agen"?"selected":""}>Lo agendado</option></select></div>`).join("")}
+    <div class="row"><span class="g"><span class="n">Verde desde (% de fijos cubiertos)</span></span>${dIn("umbV","100")}</div><div class="row"><span class="g"><span class="n">Amarillo desde (%)</span></span>${dIn("umbA","85")}</div></div></div>
+  <div class="sec"><h3>Cirugías por mes</h3><div class="list"><div class="row"><span class="g"><b>Mes</b></span>${DG.map(([,l])=>`<span style="width:72px;font-size:12px;font-weight:700">${l.split(" ")[0]}</span>`).join("")}</div>
+    ${ms.slice().reverse().map(m=>`<div class="row"><span class="g">${dMesTxt(m)}</span>${DG.map(([g])=>`<input style="width:72px" inputmode="decimal" data-dk="mes:${m}:${g}" value="${dMesCnt(m,g)??""}">`).join("")}</div>`).join("")}
+    <div class="row"><button class="btn sm" data-a="dirmesadd">Agregar ${dMesTxt(dMesMas(ms[ms.length-1],1))}</button></div></div>
+    <p class="note">Dic-25 a nov-26: agenda de Treelan, solo turnos recepcionados (verdes), sin reservas. Devoto = todas sus cirugías; plástica = el resto que no es oftalmología.</p></div>
+  <div class="sec"><h3>Últimos cambios</h3><div class="list">${hist.length?hist.map(h=>`<div class="row"><span class="g"><span class="n">${esc(h.k)}</span><br><span class="s">${fdate(h.at)} ${String(h.at).slice(11,16)}</span></span><span class="q">${esc(h.v==null?"(vacío)":typeof h.v==="object"?[h.v.n,h.v.cant,h.v.monto].filter(x=>x!=null).join(" · "):String(h.v))}</span></div>`).join(""):`<div class="empty">Todavía no se cambió nada.</div>`}</div>
+    <p class="note">Nada se pisa: cada cambio queda guardado con fecha.</p>
+    <button class="btn sm" data-a="dirsalir">Cerrar la sesión de dirección en este dispositivo</button></div>`;
+}
+Object.assign(A,{
+  dirtab(b){DIR.tab=b.dataset.t;render();window.scrollTo(0,0)},
+  dirmes(b){DIR.mes=b.dataset.m;render()},
+  dirrecarga(){DIR.st="";render()},
+  async dirlogin(){ const c=$("#dir-clave").value; const r=await fetch("/api/dir/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({clave:c})}).catch(()=>null);
+    if(r&&r.ok){DIR.err="";DIR.st="";render()} else {DIR.err=r?((await r.json().catch(()=>({}))).error||"No se pudo entrar."):"Sin conexión.";render()} },
+  async dirsalir(){ await fetch("/api/dir/salir",{method:"POST",credentials:"same-origin"}).catch(()=>{}); DIR.st="login"; DIR.cfg={}; DIR.log=[]; render() },
+  async dirfijoadd(){ const n=$("#dir-fnuevo").value.trim(); if(!n)return; if(await dGuardar([{k:"fijo:f"+Date.now().toString(36),v:{n,cant:1,monto:null}}]))render() },
+  async dirfijodel(b){ const x=dv("fijo:"+b.dataset.id); if(!x||!confirmSoft(b))return; if(await dGuardar([{k:"fijo:"+b.dataset.id,v:{...x,n:""}}]))render() },
+  async dirmesadd(){ const ms=dMeses(), m=dMesMas(ms[ms.length-1],1); if(await dGuardar(DG.map(([g])=>({k:"mes:"+m+":"+g,v:null}))))render() },
+  async dirusarmat(b){ if(await dGuardar([{k:"g:"+b.dataset.g+":mat",v:+b.dataset.v}])){toast("Material actualizado.");render()} },
+});
+function confirmSoft(b){ if(b.dataset.ok)return true; b.dataset.ok="1"; b.textContent="¿Quitar?"; setTimeout(()=>{delete b.dataset.ok;b.textContent="✕"},3000); return false }
+document.addEventListener("change",async e=>{ const t=e.target, d=t.dataset;
+  if(d.dk){ let v=t.tagName==="SELECT"?t.value:t.value.trim()===""?null:pf(t.value); if(v!==null&&typeof v==="number"&&!isFinite(v)){toast("Ese número no es válido.");return}
+    if(await dGuardar([{k:d.dk,v}])) render() }
+  else if(d.dchk){ if(await dGuardar([{k:d.dchk,v:t.checked}])) render() }
+  else if(d.dfijo){ const x={...(dv("fijo:"+d.dfijo)||{})}; x[d.c]=t.value.trim()===""?null:pf(t.value); if(await dGuardar([{k:"fijo:"+d.dfijo,v:x}])) render() }
+  else if(d.dsim){ DIR.sim[d.dsim]=t.value.trim()===""?(d.dsim==="crec"?null:0):pf(t.value)||0; render() }
+  else if(d.dvol){ const n=pf(t.value); DIR.vol=n>0?n:null; render() }
+});
+
 init();
 </script>
 
