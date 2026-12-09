@@ -941,6 +941,7 @@ function dDef(k){
   if(k==="g:of:precio")return 718000; if(k==="g:of:iva")return false; if(k==="g:of:mat")return 134491;
   if(k==="g:pl:iva")return true; if(k==="g:dev:iva")return false;
   if(k==="g:of:metodo"||k==="g:dev:metodo")return "est"; if(k==="g:pl:metodo")return "agen";
+  if(k==="agen:2027-01:pl")return 6; // agenda de Treelan leída el 09/12/2026 (6 de plástica, Q2); oftalmo y Devoto aún sin cargar
   if(k==="cobr")return 100; if(k==="umbV")return 100; if(k==="umbA")return 85;
   if(m=/^pm:(\w+):(precio|mat|horas)$/.exec(k)){const r=D_PM.find(x=>x[0]===m[1]); if(r)return m[2]==="precio"?r[2]:m[2]==="mat"?r[3]:r[4]}
   if(m=/^fijo:(\w+)$/.exec(k)){const r=D_FIJ0.find(x=>x[0]===m[1]); if(r)return {n:r[1],cant:r[2],monto:null}}
