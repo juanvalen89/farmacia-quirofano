@@ -931,6 +931,8 @@ const DG=[["of","Oftalmología"],["dev","Devoto"],["pl","Plástica (resto)"]];
 const DG_N=Object.fromEntries(DG);
 const D_MESES0=["2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"];
 const D_TREELAN={of:[45,32,27,58,53,52,46,41,37,53,52,40],dev:[19,21,11,34,59,31,46,46,37,28,43,48],pl:[20,16,13,21,14,17,17,29,17,15,25,16]};
+// Índice estacional por mes (ene..dic; 1 = mes promedio), de la agenda de Treelan 2016-2019 y 2021-2025 sin 2020.
+const D_EST={of:[0.53,0.81,1,0.96,1.16,1.01,1.12,1.17,1.11,1.12,1.14,0.86],dev:[0.64,0.43,1.12,1.05,1.13,0.94,1.27,1.27,1.29,1.11,1.21,0.55],pl:[0.69,0.76,0.87,0.83,0.88,0.98,1.37,1.2,1.18,1.16,1.23,0.85]};
 const D_PM=[["p1","Módulo I (hasta 60 min)",598000,108841,1],["p2","Módulo II (hasta 120 min)",978000,195805,2],["p3","Módulo III (hasta 180 min)",1265000,286449,3],["p4","Módulo IV (hasta 240 min)",1438000,294389,4],
   ["cap1","Implante capilar local",865000,null,6],["cap2","Implante capilar local + NLA",1438000,null,6],["men","Cirugía menor (hasta 60 min)",328000,null,1]];
 const D_FIJ0=[["circ","Circulantes (sueldo + cargas, cada una)",5],["card","Cardiólogos (cada uno)",2],["limp","Limpieza (1 por turno)",null],["enf","Enfermera de plástica",1],["rec","Recepción (cada una)",2],["est","Esterilización externa (abono fijo, si lo hay)",1],["otr","Otros gastos fijos del quirófano",1]];
@@ -938,7 +940,7 @@ function dDef(k){
   let m;
   if(k==="g:of:precio")return 718000; if(k==="g:of:iva")return false; if(k==="g:of:mat")return 134491;
   if(k==="g:pl:iva")return true; if(k==="g:dev:iva")return false;
-  if(k==="g:of:metodo"||k==="g:dev:metodo")return "hist"; if(k==="g:pl:metodo")return "agen";
+  if(k==="g:of:metodo"||k==="g:dev:metodo")return "est"; if(k==="g:pl:metodo")return "agen";
   if(k==="cobr")return 100; if(k==="umbV")return 100; if(k==="umbA")return 85;
   if(m=/^pm:(\w+):(precio|mat|horas)$/.exec(k)){const r=D_PM.find(x=>x[0]===m[1]); if(r)return m[2]==="precio"?r[2]:m[2]==="mat"?r[3]:r[4]}
   if(m=/^fijo:(\w+)$/.exec(k)){const r=D_FIJ0.find(x=>x[0]===m[1]); if(r)return {n:r[1],cant:r[2],monto:null}}
@@ -1005,7 +1007,8 @@ function dEquilibrio(aj){ aj=aj||{}; const F=dTotFijos(), n={}, G={}; let N=0;
 }
 function dProy(mes){ const F=dTotFijos(), out={}; let contrib=0, notas=[];
   for(const [g,l] of DG){ const G=dGrupo(g), met=dv("g:"+g+":metodo"), ag=dn("agen:"+mes+":"+g), hist=dProm(g,3);
-    let q, de; if(met==="agen"&&ag!=null){q=ag;de="agendadas"} else {q=hist;de="promedio de los últimos 3 meses"; if(met==="agen")notas.push(l+": falta cargar lo agendado, se usa el promedio")}
+    const idx=D_EST[g][+mes.slice(5)-1], est=dProm(g,12)*idx;
+    let q, de; if(met==="agen"&&ag!=null){q=ag;de="agendadas"} else if(met==="hist"){q=hist;de="promedio de los últimos 3 meses"} else {q=est;de="promedio de 12 meses × estacionalidad ("+num(idx)+")"; if(met==="agen")notas.push(l+": falta cargar lo agendado, se usa el promedio de 12 meses ajustado por la estacionalidad del mes")}
     out[g]={q,de,m:G.m}; contrib+=q*G.m }
   const cob=F>0?contrib/F:null, uV=(dn("umbV")??100)/100, uA=(dn("umbA")??85)/100;
   const color=cob==null?"mute":cob>=uV?"ok":cob>=uA?"warn":"crit";
@@ -1046,7 +1049,7 @@ function vDirSem(){
   ${p.notas.map(n=>`<p class="note">${esc(n)}</p>`).join("")}
   ${p.F>0&&p.res<0?`<p class="note">Para no perder ese mes faltan unas ${Math.ceil(-p.res/Math.max(1,dEquilibrio().mProm))} cirugías más con el margen promedio.</p>`:""}
   <div class="card form"><h3 class="full">Agendadas para ${dMesTxt(DIR.mes)} (de la agenda de Treelan)</h3>${DG.map(([g,l])=>`<label class="f">${l}${dIn("agen:"+DIR.mes+":"+g,"Cantidad")}</label>`).join("")}
-    <p class="note full">Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de los últimos 3 meses. Se cambia en Datos.</p></div>
+    <p class="note full">Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de 12 meses ajustado por la estacionalidad del mes (enero y diciembre son flojos). Se cambia en Datos.</p></div>
   <p class="note">Umbrales (editables en Datos): verde si cubre el ${num(dn("umbV")??100)} % de los gastos fijos o más; amarillo desde ${num(dn("umbA")??85)} %; rojo por debajo.</p></div>`;
 }
 function vDirEq(){
@@ -1109,7 +1112,7 @@ function vDirDat(){
     ${g3("ester","Esterilización externa por cirugía","$")}${g3("resid","Residuos patológicos por cirugía","$")}${g3("hab","Habitación por cirugía","$")}${g3("otros","Otros por cirugía","$")}
     ${g3("horas","Horas de quirófano promedio por cirugía (para repartir fijos por tiempo)","h")}</div>
     <p class="note">Plástica toma el material de cada módulo (arriba); el campo de material de plástica acá no se usa.</p></div>
-  <div class="sec"><h3>Cómo se proyecta el mes</h3><div class="list">${DG.map(([g,l])=>`<div class="row"><span class="g"><span class="n">${l}</span></span><select data-dk="g:${g}:metodo"><option value="hist" ${dv("g:"+g+":metodo")==="hist"?"selected":""}>Promedio últimos 3 meses</option><option value="agen" ${dv("g:"+g+":metodo")==="agen"?"selected":""}>Lo agendado</option></select></div>`).join("")}
+  <div class="sec"><h3>Cómo se proyecta el mes</h3><div class="list">${DG.map(([g,l])=>`<div class="row"><span class="g"><span class="n">${l}</span></span><select data-dk="g:${g}:metodo"><option value="est" ${dv("g:"+g+":metodo")==="est"?"selected":""}>Promedio 12 meses × estacionalidad</option><option value="hist" ${dv("g:"+g+":metodo")==="hist"?"selected":""}>Promedio últimos 3 meses</option><option value="agen" ${dv("g:"+g+":metodo")==="agen"?"selected":""}>Lo agendado</option></select></div>`).join("")}
     <div class="row"><span class="g"><span class="n">Verde desde (% de fijos cubiertos)</span></span>${dIn("umbV","100")}</div><div class="row"><span class="g"><span class="n">Amarillo desde (%)</span></span>${dIn("umbA","85")}</div></div></div>
   <div class="sec"><h3>Cirugías por mes</h3><div class="list"><div class="row"><span class="g"><b>Mes</b></span>${DG.map(([,l])=>`<span style="width:72px;font-size:12px;font-weight:700">${l.split(" ")[0]}</span>`).join("")}</div>
     ${ms.slice().reverse().map(m=>`<div class="row"><span class="g">${dMesTxt(m)}</span>${DG.map(([g])=>`<input style="width:72px" inputmode="decimal" data-dk="mes:${m}:${g}" value="${dMesCnt(m,g)??""}">`).join("")}</div>`).join("")}
