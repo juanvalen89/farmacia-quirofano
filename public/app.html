@@ -1291,16 +1291,18 @@ function dMix(g){ // si Devoto no tiene reparto cargado, usa el de plástica; si
 }
 // Material por módulo. Devoto: el de plástica cambiando el equipo descartable (Excel de stock $ 21.950 vs $ 28.500 en la planilla de plástica). Supuesto hasta tener su consumo real.
 function dMatMod(id,g){ const m=dn("pm:"+id+":mat"); if(m==null)return 0; return g==="dev"?m-(dn("plEq")||0)+(dn("devEq")||0):m }
+// Parte del cobro que queda después del IVA: el 21 % va adentro del precio y se aplica solo sobre la parte que lleva IVA (g:<g>:fact, en %; vacío = todo).
+function dIvaF(g){ if(!dv("g:"+g+":iva"))return 1; const f=Math.min(100,Math.max(0,dn("g:"+g+":fact")??100))/100; return 1-f*0.21/1.21 }
 function dGrupo(g,ajPrecio){ // ingreso neto y costo variable por cirugía
   const cob=(dn("cobr")??100)/100, f=1+(ajPrecio||0)/100;
   const otros=["ester","resid","hab","otros"].reduce((a,c)=>a+(dn("g:"+g+":"+c)||0),0);
   let ing=0,mat=0,h=0;
   if(g==="pl"||g==="dev"){ const mx=dMix(g);
-    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; ing+=w*(dn("pm:"+r[0]+":precio")||0)/(dv("g:"+g+":iva")?1.21:1); mat+=w*dMatMod(r[0],g); h+=w*(dn("pm:"+r[0]+":horas")||0)} }
-  else { ing=(dn("g:"+g+":precio")||0)/(dv("g:"+g+":iva")?1.21:1); mat=0; h=null }
+    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; ing+=w*(dn("pm:"+r[0]+":precio")||0)*dIvaF(g); mat+=w*dMatMod(r[0],g); h+=w*(dn("pm:"+r[0]+":horas")||0)} }
+  else { ing=(dn("g:"+g+":precio")||0)*dIvaF(g); mat=0; h=null }
   // Si hay ingreso real promedio por cirugía (lo que efectivamente se cobra), reemplaza al precio de lista; se le descuentan los impuestos sobre ingresos.
   // Impuestos: si hay un % general cargado se usa ese; si no, se saca el IVA 21 % solo a los grupos cuyo precio lo trae adentro (plástica y Devoto).
-  const imp=(dn("imp")||0)/100, net=x=>imp?x*(1-imp):x/(dv("g:"+g+":iva")?1.21:1);
+  const imp=(dn("imp")||0)/100, net=x=>imp?x*(1-imp):x*dIvaF(g);
   const real=dn("g:"+g+":ingreso"); if(real!=null) ing=net(real);
   // Recupero: insumos fuera del módulo que se le cobran al médico (columna INSUMOS de la planilla diaria).
   const rec=dn("g:"+g+":recup")||0; ing+=net(rec);
@@ -1404,19 +1406,19 @@ function vDirMod(){
   const den=DG.reduce((a,[g])=>a+vol*e0.share[g]*(usaH?peso(g):1),0)||1;
   const fijoCx=g=>F*(usaH?peso(g):1)/den;
   const cob=(dn("cobr")??100)/100;
-  const fila=(l,precio,iva,v,fijo)=>{ const imp=(dn("imp")||0)/100, eqSin=(v+fijo)/cob, eqLista=imp?eqSin/(1-imp):eqSin*(iva?1.21:1), d=precio?eqLista/precio-1:null;
-    return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Variable ${money(v)} + fijos ${money(fijo)} · hoy ${precio?money(precio):"sin precio"}${iva?" con IVA":" sin IVA"}</span></span><span class="q">${money(eqLista)}<small>${d==null?"":d>0.005?`<span class="pill crit">subir ${pct(d)}</span>`:d<-0.005?`<span class="pill ok">margen para bajar ${pct(-d)}</span>`:`<span class="pill warn">justo</span>`}</small></span></div>` };
+  const fila=(l,precio,iva,v,fijo)=>{ const imp=(dn("imp")||0)/100, eqSin=(v+fijo)/cob, eqLista=imp?eqSin/(1-imp):eqSin/iva, d=precio?eqLista/precio-1:null;
+    return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Variable ${money(v)} + fijos ${money(fijo)} · hoy ${precio?money(precio):"sin precio"}${iva<1?" con IVA":" sin IVA"}</span></span><span class="q">${money(eqLista)}<small>${d==null?"":d>0.005?`<span class="pill crit">subir ${pct(d)}</span>`:d<-0.005?`<span class="pill ok">margen para bajar ${pct(-d)}</span>`:`<span class="pill warn">justo</span>`}</small></span></div>` };
   const mx=dMix("pl"), mxd=dMix("dev"), hpl=e0.G.pl.h||1, hdv=e0.G.dev.h||1;
   return `<div class="sec"><p class="note">El precio que cubre los costos depende de cuántas cirugías se hagan: los gastos fijos se reparten entre todas. Con más cirugías, cada una carga menos fijos y el módulo puede bajar; con menos, tiene que subir.</p>
   <div class="card form"><label class="f full">Cirugías por mes para el cálculo<input inputmode="decimal" data-dvol="1" value="${vol}"></label>
   <p class="note full">Por defecto, el promedio de los últimos 12 meses (${Math.round(e0.N)}). Mezcla de especialidades: la de ese promedio.</p></div>
   <div class="list">${[60,80,100,120,140].map(n=>`<div class="row"><span class="g"><span class="n">${n} cirugías/mes</span></span><span class="q">${money(F/n)}<small>fijos por cirugía (promedio)</small></span></div>`).join("")}</div>
   <h3>Precio mínimo del módulo con ${vol} cirugías/mes</h3>
-  <div class="list">${(()=>{const pr=dn("g:of:proc")||1;return fila("Oftalmología",dn("g:of:precio"),dv("g:of:iva"),(e0.G.of.v-e0.G.of.rec)/pr,fijoCx("of")/pr)})()}
+  <div class="list">${(()=>{const pr=dn("g:of:proc")||1;return fila("Oftalmología",dn("g:of:precio"),dIvaF("of"),(e0.G.of.v-e0.G.of.rec)/pr,fijoCx("of")/pr)})()}
   ${D_PM.filter(r=>mx.w[r[0]]>0||mxd.w[r[0]]>0||dn("pm:"+r[0]+":mat")!=null).map(r=>{const h=dn("pm:"+r[0]+":horas")||1;
     const vp=(g,modMat)=>{const pr=dn("g:"+g+":proc")||1, m=dn("g:"+g+":mat"); return (m!=null?(m-e0.G[g].rec)/pr:modMat)+e0.G[g].otros/pr};
-    return fila("Plástica · "+r[1],dn("pm:"+r[0]+":precio"),dv("g:pl:iva"),vp("pl",dn("pm:"+r[0]+":mat")||0),fijoCx("pl")*h/hpl)
-      +(mxd.w[r[0]]>0?fila("Devoto · "+r[1],dn("pm:"+r[0]+":precio"),dv("g:dev:iva"),vp("dev",dMatMod(r[0],"dev")),fijoCx("dev")*h/hdv):"")}).join("")}</div>
+    return fila("Plástica · "+r[1],dn("pm:"+r[0]+":precio"),dIvaF("pl"),vp("pl",dn("pm:"+r[0]+":mat")||0),fijoCx("pl")*h/hpl)
+      +(mxd.w[r[0]]>0?fila("Devoto · "+r[1],dn("pm:"+r[0]+":precio"),dIvaF("dev"),vp("dev",dMatMod(r[0],"dev")),fijoCx("dev")*h/hdv):"")}).join("")}</div>
   <p class="note">Por procedimiento facturado: los gastos fijos se reparten por hora de quirófano (${dHorasMes()?money(F/dHorasMes())+" por hora":"cargá las horas por cirugía"}) y cada módulo carga las horas de su tope. ${dn("imp")?"Al precio se le suman los impuestos sobre lo cobrado ("+num(dn("imp"))+" %).":""}</p>
   <p class="note">Precio mínimo = (costo variable + parte de los gastos fijos) ÷ cobranza${dn("imp")?", más impuestos sobre lo cobrado":dv("g:pl:iva")?", más IVA en plástica":""}. ${usaH?"Los fijos se reparten por horas de quirófano de cada especialidad.":"Los fijos se reparten igual por cirugía entre especialidades (cargá las horas promedio por cirugía en Datos para repartir por tiempo)."} Devoto paga los mismos módulos con su propio material. Dentro de plástica, cada módulo carga fijos según su tope de horas (1 a 4 h; capilar 6 h), hasta tener la duración real de las hojas de consumo.</p></div>`;
 }
@@ -1436,7 +1438,8 @@ function vDirDat(){
     <div class="row"><span class="g"><span class="n">Oftalmología: módulo sin IVA</span></span>${dIn("g:of:precio","$")}</div>
     <div class="row"><span class="g"><span class="n">Cobranza real (% de lo facturado que se cobra)</span></span>${dIn("cobr","100")}</div>
     <div class="row"><span class="g"><span class="n">Impuestos sobre lo cobrado, % parejo sobre todo el ingreso</span><br><span class="s">Dejalo vacío para usar la regla de abajo: IVA 21 % solo en los grupos tildados.</span></span>${dIn("imp","%")}</div>
-    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">El precio trae IVA 21 % adentro</span></span>${DG.map(([g,l])=>`<label class="chk"><input type="checkbox" data-dchk="g:${g}:iva" ${dv("g:"+g+":iva")?"checked":""}> ${l}</label>`).join("")}</div></div>
+    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">El precio trae IVA 21 % adentro</span></span>${DG.map(([g,l])=>`<label class="chk"><input type="checkbox" data-dchk="g:${g}:iva" ${dv("g:"+g+":iva")?"checked":""}> ${l}</label>`).join("")}</div>
+    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">Parte del cobro que lleva IVA (%)</span><br><span class="s">Vacío = todo el cobro. Solo cuenta en los grupos tildados arriba. Supuesto ajustable.</span></span>${DG.filter(([g])=>dv("g:"+g+":iva")).map(([g,l])=>`<label class="f" style="width:120px">${l}${dIn("g:"+g+":fact","100")}</label>`).join("")}</div></div>
     <div class="list">${g3("proc","Procedimientos facturados por cada cirugía de Treelan (la planilla diaria cuenta más que la agenda)","")}${g3("recup","Insumos fuera del módulo que se cobran al médico, por cirugía (recupero)","$")}${g3("ingreso","Ingreso real promedio por cirugía (lo que se cobra, con horas extra). Si está cargado, reemplaza al precio de lista","$")}</div></div>
   <div class="sec"><h3>Módulos de plástica y Devoto (lista mayo 2026, con IVA)</h3><div class="list">${D_PM.map(r=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${r[1]}</span></span><span class="form" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr));flex:1 1 100%">
     <label class="f">Precio${dIn("pm:"+r[0]+":precio","$")}</label><label class="f">Material${dIn("pm:"+r[0]+":mat","$")}</label><label class="f">% plástica${dIn("pm:"+r[0]+":mix","%")}</label><label class="f">% Devoto${dIn("pm:"+r[0]+":mixdev","%")}</label><label class="f">Horas${dIn("pm:"+r[0]+":horas","h")}</label></span></div>`).join("")}</div>
