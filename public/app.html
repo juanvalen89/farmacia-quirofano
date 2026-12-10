@@ -1020,19 +1020,21 @@ const A={
   async histimp(){ if(S.user!=="Juan"||!db)return; const f=$("#hist-file")?.files?.[0]; if(!f){toast("Elegí el archivo.");return}
     let j; try{ j=JSON.parse(await f.text()) }catch(e){ toast("El archivo no se pudo leer.");return }
     if(!j||j.tipo!=="historial-cuentas-medicos"){toast("Ese archivo no es de historial de cuentas.");return}
-    const ya=new Set(S.mov.map(m=>m.id)), ts=new Date().toISOString(), ok=c=>c&&c.id&&/^h-[\w-]{1,60}$/.test(c.id)&&!ya.has(c.id)&&c.med&&c.fecha, org=String(j.origen||"Planilla diaria"); let n=0, nc=0, np=0, na=0;
+    const ya=new Set(S.mov.map(m=>m.id)), ts=new Date().toISOString(), ok=c=>c&&c.id&&/^h-[\w-]{1,60}$/.test(c.id)&&!ya.has(c.id)&&c.med&&c.fecha, org=String(j.origen||"Planilla diaria"); let n=0, nc=0, np=0, na=0, nd=0;
     toast("Cargando el historial. No cierres la app…");
     for(const id of j.anular||[]){ const m=S.mov.find(x=>x.id===id); if(!m||m.anul||m.t!=="mhist")continue;
       if(await updDoc("mov",id,{anul:{por:S.user,ts,motivo:String(j.motivoAnular||"Reemplazado por una carga nueva del historial")}})) na++ }
-    for(const c of j.cargos||[]){ if(!ok(c)||!(c.tipo in CARGOS)||!isFinite(+c.monto))continue;
+    for(const c of j.cargos||[]){ const dt=Array.isArray(c.det)?c.det.filter(x=>Array.isArray(x)&&isFinite(+x[1])&&isFinite(+x[2])).map(x=>[String(x[0]),+x[1],+x[2]]):null, pt=Array.isArray(c.parte)&&+c.parte[0]>0&&+c.parte[1]>0?[+c.parte[0],+c.parte[1]]:null;
+      const prev=c&&c.id&&S.mov.find(x=>x.id===c.id); if(prev&&prev.t==="mcargo"&&!prev.anul&&!prev.det&&dt&&dt.length){ const u={det:dt,rec:+c.rec||0}; if(pt)u.parte=pt; if(await updDoc("mov",c.id,u))nd++; continue }
+      if(!ok(c)||!(c.tipo in CARGOS)||!isFinite(+c.monto))continue;
       const d={t:"mcargo",med:String(c.med),tipo:c.tipo,fecha:String(c.fecha),pac:String(c.pac||""),monto:+c.monto,nota:String(c.nota||""),origen:org,por:S.user,ts};
-      if(Array.isArray(c.det)){ d.det=c.det.filter(x=>Array.isArray(x)&&isFinite(+x[1])&&isFinite(+x[2])).map(x=>[String(x[0]),+x[1],+x[2]]); d.rec=+c.rec||0; if(Array.isArray(c.parte)&&+c.parte[0]>0&&+c.parte[1]>0) d.parte=[+c.parte[0],+c.parte[1]] }
+      if(dt){ d.det=dt; d.rec=+c.rec||0; if(pt)d.parte=pt }
       await db.collection("mov").doc(c.id).set(d); nc++ }
     for(const c of j.pagos||[]){ if(!ok(c)||!(+c.monto>0))continue;
       await db.collection("mov").doc(c.id).set({t:"mcobro",med:String(c.med),fecha:String(c.fecha),monto:+c.monto,medio:String(c.medio||""),origen:org,por:S.user,ts}); np++ }
     for(const c of j.cirugias||[]){ if(!c.id||!/^h-[\w-]{1,60}$/.test(c.id)||ya.has(c.id)||!c.med||!c.fecha)continue;
       await db.collection("mov").doc(c.id).set({t:"mhist",med:String(c.med),fecha:String(c.fecha),pac:String(c.pac||""),proc:String(c.proc||""),esp:String(c.esp||""),qx:String(c.qx||""),hIni:String(c.hIni||""),hFin:String(c.hFin||""),mod:+c.mod||0,ext:+c.ext||0,ins:+c.ins||0,nota:String(c.nota||""),origen:String(c.origen||org),por:S.user,ts}); n++ }
-    toast(n+nc+np+na?`Historial cargado: ${n} cirugías, ${nc} cargos, ${np} pagos${na?" y "+na+" registros anteriores reemplazados":""}.`:"No había nada nuevo para cargar."); render() },
+    toast(n+nc+np+na+nd?`Historial cargado: ${n} cirugías, ${nc} cargos, ${np} pagos${na?", "+na+" registros anteriores reemplazados":""}${nd?", "+nd+" cargos con detalle por producto agregado":""}.`:"No había nada nuevo para cargar."); render() },
   async medcodall(){ if(S.user!=="Juan")return; const jf=u=>fetch(u,{credentials:"same-origin"}).catch(()=>null);
     const r=await jf("/api/dir/medicos"); if(!r){toast("Sin conexión.");return} if(r.status===403){toast("Primero entrá a Dirección con tu clave (Más > Dirección).");return} if(!r.ok){toast("No se pudo. Probá de nuevo.");return}
     const tienen=new Set((await r.json()).medicos.map(x=>x.nombre)), faltan=ctaMeds().filter(n=>n&&n!=="Sin dato"&&!tienen.has(n)), out=[];
