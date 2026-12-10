@@ -3,7 +3,9 @@
 // - Lo que se guarda sin conexión queda en el celular y se envía solo cuando vuelve el wifi.
 (function () {
   "use strict";
-  const LS_CACHE = "fqs_cache", LS_SEQ = "fqs_seq", LS_PEND = "fqs_pend";
+  // En el portal del médico (window.FQ_MED) se usa /m/... y una copia local aparte, para no mezclar datos en un mismo navegador.
+  const MED = window.FQ_MED || null, BASE = MED ? "/m" : "", LSP = MED ? "fqm_" + MED.nombre + "_" : "fqs_";
+  const LS_CACHE = LSP + "cache", LS_SEQ = LSP + "seq", LS_PEND = LSP + "pend";
   const POLL_MS = 5000;
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -27,7 +29,7 @@
 
   async function api(path, opts) {
     const r = await fetch(path, Object.assign({ credentials: "same-origin" }, opts));
-    if (r.status === 401) { location.href = "/login"; throw new Error("login"); }
+    if (r.status === 401) { location.href = MED ? "/medico" : "/login"; throw new Error("login"); }
     if (!r.ok) { const e = new Error("http " + r.status); e.status = r.status; throw e; }
     return r.json();
   }
@@ -36,7 +38,7 @@
     try {
       let more = true, changed = false;
       while (more) {
-        const r = await api("/api/docs?since=" + encodeURIComponent(seq));
+        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq));
         for (const d of r.docs) { cache[d.col + "/" + d.id] = d.data; changed = true; }
         more = r.docs.length >= 5000; seq = r.seq;
       }
@@ -51,7 +53,7 @@
     flushing = true;
     try {
       const batch = pend.slice(0, 50);
-      const r = await api("/api/write", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ops: batch }) });
+      const r = await api(BASE + "/api/write", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ops: batch }) });
       const done = new Set(r.done);
       pend = pend.filter(o => !done.has(o.k)); put(LS_PEND, pend);
       online = true;
@@ -88,7 +90,7 @@
   };
   const assets = {
     async upload(file) {
-      const r = await fetch("/api/blob", { method: "POST", credentials: "same-origin", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+      const r = await fetch(BASE + "/api/blob", { method: "POST", credentials: "same-origin", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
       if (!r.ok) throw new Error("upload " + r.status);
       return r.json();
     },

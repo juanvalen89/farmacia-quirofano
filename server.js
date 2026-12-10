@@ -41,6 +41,8 @@ async function migrate() {
       body jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS dir_log (
       id bigserial PRIMARY KEY, k text NOT NULL, v jsonb, at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS medicos (
+      nombre text PRIMARY KEY, code_hash text NOT NULL, at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS blobs (
       id text PRIMARY KEY, ctype text NOT NULL, data bytea NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now());
@@ -65,6 +67,27 @@ function setCookie(res, name = "fq") {
 }
 function sameSecret(a, b) {
   return crypto.timingSafeEqual(crypto.createHash("sha256").update(a).digest(), crypto.createHash("sha256").update(b).digest());
+}
+/* ---------- acceso de cada médico: código propio, ve solo su cuenta ---------- */
+const sha = v => crypto.createHash("sha256").update(v).digest("hex");
+const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin letras ni números que se confunden
+function newCode() { let c = ""; for (let i = 0; i < 10; i++) c += ABC[crypto.randomInt(ABC.length)]; return c; }
+const normCode = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function setMedCookie(res, nombre, hash) {
+  const exp = String(Date.now() + DAYS * 864e5), n = Buffer.from(nombre).toString("base64url");
+  res.setHeader("Set-Cookie", `fqm=${n}.${exp}.${sign("fqm:" + nombre + ":" + exp + ":" + hash)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DAYS * 86400}` + (process.env.RENDER ? "; Secure" : ""));
+}
+// Devuelve el nombre del médico si la cookie es válida y su código sigue vigente (si se regenera, la sesión anterior cae).
+async function medAuth(req) {
+  const m = /(?:^|;\s*)fqm=([^;]+)/.exec(req.headers.cookie || "");
+  if (!m) return null;
+  const [n, exp, sig] = m[1].split(".");
+  if (!n || !exp || !sig || +exp < Date.now()) return null;
+  const nombre = Buffer.from(n, "base64url").toString();
+  const r = await pool.query("SELECT code_hash FROM medicos WHERE nombre = $1", [nombre]);
+  if (!r.rows.length) return null;
+  const good = sign("fqm:" + nombre + ":" + exp + ":" + r.rows[0].code_hash);
+  return sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good)) ? nombre : null;
 }
 const dirOk = req => !!DIR_PASSWORD && cookieOk(req, "fqd");
 // Freno simple a intentos de clave: 10 por IP cada 15 minutos.
@@ -91,8 +114,12 @@ function clientIp(req) { return (req.headers["x-forwarded-for"] || "").split(","
 
 const LOGIN = fs.readFileSync(path.join(__dirname, "public", "login.html"), "utf8");
 const SHIM = fs.readFileSync(path.join(__dirname, "public", "shim.js"), "utf8");
-const APP = fs.readFileSync(path.join(__dirname, "public", "app.html"), "utf8")
-  .replace("<body>", '<body>\n<script src="/shim.js"></script>');
+const APP_RAW = fs.readFileSync(path.join(__dirname, "public", "app.html"), "utf8");
+const APP = APP_RAW.replace("<body>", '<body>\n<script src="/shim.js"></script>');
+const appMed = nombre => APP_RAW.replace("<body>", () => "<body>\n<script>window.FQ_MED=" + JSON.stringify({ nombre }).replace(/</g, "\\u003c") + '</script>\n<script src="/m/shim.js"></script>');
+const MLOGIN = LOGIN.replace('action="/login"', 'action="/medico"').replace("<h1>Farmacia de Quirófano</h1>", "<h1>Clínica del Golf · Mi cuenta</h1>")
+  .replace("Ingresá la clave del equipo. Queda recordada en este celular.", "Ingresá tu código personal. Queda recordado en este celular.")
+  .replace('type="password" name="clave" autocomplete="current-password" placeholder="Clave"', 'type="text" name="codigo" autocomplete="off" autocapitalize="characters" placeholder="Código"');
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
@@ -113,6 +140,9 @@ async function handle(req, res) {
     }
     return send(res, 200, LOGIN, "text/html; charset=utf-8");
   }
+
+  /* ---------- portal del médico: /medico y /m/... (no usa la clave del equipo) ---------- */
+  if (p === "/medico" || p.startsWith("/m/")) return handleMed(req, res, url, p);
 
   if (!cookieOk(req)) {
     if (p.startsWith("/api/") || p.startsWith("/_blob/")) return send(res, 401, { error: "login" });
@@ -207,6 +237,27 @@ async function handle(req, res) {
     finally { client.release(); }
     return send(res, 200, { ok: true });
   }
+  // Accesos de médicos: solo con la clave de dirección. El código se muestra una sola vez; se guarda su huella.
+  if (p === "/api/dir/medicos" && req.method === "GET") {
+    if (!dirOk(req)) return send(res, 403, { error: "clave" });
+    const r = await pool.query("SELECT nombre, at FROM medicos ORDER BY nombre");
+    return send(res, 200, { medicos: r.rows });
+  }
+  if (p === "/api/dir/medico" && req.method === "POST") {
+    if (!dirOk(req)) return send(res, 403, { error: "clave" });
+    const body = JSON.parse((await readBody(req, 4096)).toString() || "{}");
+    const nombre = String(body.nombre || "").trim();
+    if (!nombre || nombre.length > 120) return send(res, 400, { error: "operación inválida" });
+    if (body.quitar) {
+      await pool.query("DELETE FROM medicos WHERE nombre = $1", [nombre]);
+      await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('medico', $1, 'quitar-acceso', '{}')", [nombre]);
+      return send(res, 200, { ok: true });
+    }
+    const codigo = newCode();
+    await pool.query("INSERT INTO medicos (nombre, code_hash) VALUES ($1,$2) ON CONFLICT (nombre) DO UPDATE SET code_hash = EXCLUDED.code_hash, at = now()", [nombre, sha(codigo)]);
+    await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('medico', $1, 'nuevo-codigo', '{}')", [nombre]);
+    return send(res, 200, { codigo: codigo.slice(0, 5) + "-" + codigo.slice(5) });
+  }
   if (p === "/api/dir/salir" && req.method === "POST") {
     return send(res, 200, { ok: true }, "application/json; charset=utf-8", { "Set-Cookie": "fqd=; Path=/; Max-Age=0" });
   }
@@ -220,6 +271,66 @@ async function handle(req, res) {
   }
 
   send(res, 404, { error: "no existe" });
+}
+
+async function handleMed(req, res, url, p) {
+  if (p === "/medico" && req.method === "POST") {
+    const ip = clientIp(req), html = "text/html; charset=utf-8";
+    if (tooMany(ip)) return send(res, 429, MLOGIN.replace("<!--ERR-->", "<p class=err>Demasiados intentos. Esperá 15 minutos.</p>"), html);
+    const form = new URLSearchParams((await readBody(req, 4096)).toString());
+    const code = normCode(form.get("codigo"));
+    const r = code ? await pool.query("SELECT nombre, code_hash FROM medicos WHERE code_hash = $1", [sha(code)]) : { rows: [] };
+    if (!r.rows.length) { tries.get(ip).push(Date.now()); return send(res, 401, MLOGIN.replace("<!--ERR-->", "<p class=err>Código incorrecto.</p>"), html); }
+    setMedCookie(res, r.rows[0].nombre, r.rows[0].code_hash);
+    res.writeHead(303, { Location: "/medico" }); return res.end();
+  }
+  const med = await medAuth(req);
+  if (p === "/medico") return send(res, 200, med ? appMed(med) : MLOGIN, "text/html; charset=utf-8");
+  if (p === "/m/salir") { res.writeHead(303, { Location: "/medico", "Set-Cookie": "fqm=; Path=/; Max-Age=0" }); return res.end(); }
+  if (!med) return send(res, 401, { error: "login" });
+  if (p === "/m/shim.js") return send(res, 200, SHIM, "text/javascript; charset=utf-8");
+
+  // Solo sus cirugías, sus cargos, sus pagos y su ficha. Nada de stock, compras ni otros médicos.
+  if (p === "/m/api/docs" && req.method === "GET") {
+    const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
+    const r = await pool.query(`SELECT col, id, data, seq FROM docs WHERE col = 'mov' AND seq > $1 AND (
+        (data->>'t' = 'cx' AND data->>'cirujano' = $2) OR (data->>'t' IN ('mcargo','mcobro','mficha') AND data->>'med' = $2))
+      ORDER BY seq LIMIT 5000`, [since, med]);
+    const max = r.rows.length ? r.rows[r.rows.length - 1].seq : since;
+    return send(res, 200, { seq: String(max), docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
+  }
+  // Lo único que el médico puede escribir: renglones nuevos de su propia ficha. Nunca pisa un registro existente.
+  if (p === "/m/api/write" && req.method === "POST") {
+    const body = JSON.parse((await readBody(req, 1e5)).toString() || "{}");
+    const ops = Array.isArray(body.ops) ? body.ops : [], done = [];
+    for (const o of ops) {
+      const d = o.data;
+      if (o.op !== "set" || o.col !== "mov" || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !d || typeof d !== "object" || Array.isArray(d) || d.t !== "mficha" || d.med !== med)
+        throw Object.assign(new Error("operación inválida"), { code: 400 });
+      const data = { t: "mficha", med, campo: String(d.campo || "").slice(0, 20), v: String(d.v || "").slice(0, 200), blob: /^[0-9a-f]{32}$/.test(d.blob || "") ? d.blob : "", venc: /^\d{4}-\d\d-\d\d$/.test(d.venc || "") ? d.venc : "", por: med, ts: new Date().toISOString() };
+      const r = await pool.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2) ON CONFLICT (col, id) DO NOTHING", [o.id, data]);
+      if (r.rowCount) await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('mov',$1,'set',$2)", [o.id, data]);
+      done.push(o.k);
+    }
+    return send(res, 200, { done });
+  }
+  if (p === "/m/api/blob" && req.method === "POST") {
+    const buf = await readBody(req, 8e6);
+    const ctype = String(req.headers["content-type"] || "application/octet-stream").slice(0, 100);
+    if (!/^(image\/|application\/pdf)/.test(ctype)) return send(res, 415, { error: "tipo de archivo no permitido" });
+    const id = crypto.randomBytes(16).toString("hex");
+    await pool.query("INSERT INTO blobs (id, ctype, data) VALUES ($1,$2,$3)", [id, ctype, buf]);
+    return send(res, 200, { id });
+  }
+  const mb = /^\/m\/_blob\/([0-9a-f]{32})$/.exec(p);
+  if (mb) {
+    const r = await pool.query(`SELECT b.ctype, b.data FROM blobs b WHERE b.id = $1 AND EXISTS (
+      SELECT 1 FROM docs d WHERE d.col = 'mov' AND d.data->>'t' = 'mficha' AND d.data->>'med' = $2 AND d.data->>'blob' = $1)`, [mb[1], med]);
+    if (!r.rows.length) return send(res, 404, { error: "no existe" });
+    res.writeHead(200, { "Content-Type": r.rows[0].ctype, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" });
+    return res.end(r.rows[0].data);
+  }
+  return send(res, 404, { error: "no existe" });
 }
 
 http.createServer((req, res) => {

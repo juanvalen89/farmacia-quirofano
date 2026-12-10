@@ -302,7 +302,9 @@ const CTRL0={291:"E",325:"E",310:"E",308:"P",283:"P",277:"P",306:"P",347:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
 const PERM={circ:["cx","farm","stock","ing","aj","ped","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]),dir:PERM_TXT.map(x=>x[0])};
 function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
-function can(p){return (PERM[rolDe(S.user)]||[]).includes(p)}
+/* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
+const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
+function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
 const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"compra",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
@@ -324,7 +326,10 @@ const TABS=[["inicio","Inicio"],["cx","Cirugía"],["stock","Stock"],["pedidos","
 function tabOk(v){return v==="cx"?can("cx"):v==="stock"?can("stock"):v==="pedidos"?(can("ped")||can("admin")):can("stock")}
 function renderTabs(){ $("#tabs").innerHTML=!S.user?"":TABS.filter(t=>tabOk(t[0])).map(t=>`<button data-a="go" data-v="${t[0]}" ${S.view===t[0]?'aria-current="page"':''}>${t[1]}</button>`).join("") }
 function render(){
-  dirty=false; compute(); renderTabs();
+  dirty=false; compute();
+  if(MED){ S.user=MED.nombre; $("#tabs").innerHTML=""; $("header h1").firstChild.textContent="Clínica del Golf"; $("#modo").textContent="Mi cuenta"; $("#userchip").textContent="Salir"; $("#main").innerHTML=vMedico();
+    if(!$("#sheet").hidden && sheetFn && ![...$("#sheet").querySelectorAll("input")].some(i=>i.value!==i.defaultValue)) openSheet(sheetFn,true); return }
+  renderTabs();
   $("#modo").textContent = S.mode==="wait"?"Prototipo · conectando…":S.mode==="db"?"Prototipo · datos compartidos":"Prototipo · datos guardados solo en este dispositivo";
   $("#userchip").textContent = S.user?S.user+" · cambiar":"Elegir usuario";
   if(!S.user){ $("#main").innerHTML=vLogin(); return }
@@ -621,7 +626,7 @@ function shMed(id){ return ()=>{ const m=S.mov.find(x=>x.id===id), mo=m&&modById
   <div class="list">${cm.det.filter(x=>x.f$>0).map(x=>`<div class="row"><span class="g"><span class="n">${esc(x.l)}</span><br><span class="s">${x.fuera?esc(x.fuera.join(", ")):`${num(x.u)} usadas, ${x.q>=INF?"todas":num(x.q)} incluidas en el módulo`}</span></span><span class="q">${money(x.f$)}</span></div>`).join("")||`<div class="empty">Sin detalle.</div>`}</div>
   <div class="total"><span>Total cobrado en la cuenta</span><span>${money(tot)}</span></div>
   ${Math.abs(cm.fac-tot)>1?`<p class="note">El detalle está calculado con los precios de hoy (${money(cm.fac)}). El total es el que quedó guardado al cargar la cirugía.</p>`:""}
-  <div class="btns"><button class="btn" data-a="mov" data-id="${m.id}">Ver todo lo usado en la cirugía</button></div>` }}
+  ${MED?"":`<div class="btns"><button class="btn" data-a="mov" data-id="${m.id}">Ver todo lo usado en la cirugía</button></div>`}` }}
 function vCta(){
   const K=S.cta=S.cta||{med:null}, meds=ctaMeds();
   if(K.med==null){ const rows=meds.map(n=>{const l=ctaLineas(n);return [n,l.length?l[l.length-1].s:0,l.filter(x=>x.pac).length]}).sort((a,b)=>b[1]-a[1]);
@@ -629,11 +634,8 @@ function vCta(){
     ${rows.length?`<div class="kpis"><div class="kpi"><b>${money(rows.reduce((a,r)=>a+Math.max(0,r[1]),0))}</b><span>falta cobrar a los médicos</span></div></div>
     <div class="list">${rows.map(r=>`<button class="row" data-a="ctamed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[2]} cirugías</span></span><span class="q">${money(r[1])}<small><span class="pill ${r[1]>0.5?"warn":"ok"}">${r[1]>0.5?"Debe":r[1]<-0.5?"A favor":"Al día"}</span></small></span></button>`).join("")}</div>`:`<div class="empty">La cuenta aparece cuando se carga la primera cirugía.</div>`}
     <p class="note">Cada cuenta suma los módulos, el tiempo excedido, la medicación fuera del módulo, los electrocardiogramas y la cafetería, y resta los pagos. Los montos de plástica llevan IVA y los de oftalmología no.</p></div>`; }
-  const l=ctaLineas(K.med), saldo=l.length?l[l.length-1].s:0, pacs=[...new Set(S.mov.filter(m=>m.t==="cx"&&!m.anul&&(m.cirujano||"Sin dato")===K.med&&m.pac).map(m=>m.pac))]; let mes="";
-  return `<div class="sec"><button class="btn sm" data-a="ctamed" data-n="">‹ Volver a las cuentas</button><h2>${esc(K.med)}</h2>
-   <div class="kpis"><div class="kpi"><b>${money(saldo)}</b><span>${saldo>0.5?"saldo que debe":saldo<-0.5?"saldo a favor":"al día"}</span></div></div></div>
-   <div class="sec"><div class="list">${l.length?l.map(x=>{const h=x.f.slice(0,7)!==mes?(mes=x.f.slice(0,7),`<div class="row" style="background:var(--line)"><span class="g"><span class="n">${mes?mesTxt(mes):"Sin fecha"}</span></span></div>`):"";
-     return h+`<button class="row" data-a="${x.k==="med"?"ctadet":"mov"}" data-id="${x.id}"><span class="g"><span class="n">${x.pac?fdate(x.f)+" · ":""}${esc(x.txt)}${x.k==="pago"||(x.k&&x.k!=="med"&&!x.pac)?" · "+fdate(x.f):""}</span>${x.sub?`<br><span class="s">${esc(x.sub)}</span>`:""}</span><span class="q" ${x.v<0?'style="color:var(--ok)"':""}>${money(x.v)}<small>saldo ${money(x.s)}</small></span></button>`}).join(""):`<div class="empty">Sin movimientos.</div>`}</div></div>
+  const pacs=[...new Set(S.mov.filter(m=>m.t==="cx"&&!m.anul&&(m.cirujano||"Sin dato")===K.med&&m.pac).map(m=>m.pac))];
+  return `<div class="sec"><button class="btn sm" data-a="ctamed" data-n="">‹ Volver a las cuentas</button><h2>${esc(K.med)}</h2></div>${ctaCuerpo(K.med)}
    ${can("admin")?`<div class="sec"><h3>Cargar electro, cafetería o saldo anterior</h3><div class="card form">
      <label class="f">Qué es<select id="cg-tipo">${Object.entries(CARGOS).map(e=>`<option value="${e[0]}">${e[1]}${e[0]==="ecg"?" ("+money(ECG)+")":""}</option>`).join("")}</select></label>
      <label class="f">Fecha<input type="date" id="cg-fecha" value="${today()}"></label>
@@ -646,8 +648,28 @@ function vCta(){
      <label class="f">Monto<input id="cp-monto" inputmode="decimal"></label>
      <label class="f full">Forma de pago<select id="cp-medio">${opts(MEDIOS,"Transferencia")}</select></label>
      <div class="full"><button class="btn pri" data-a="ctapago">Guardar pago</button></div></div>
-     <p class="note">Nada se borra: para corregir un cargo o un pago, tocalo en la cuenta y anulalo con el motivo.</p></div>`:""}`;
+     <p class="note">Nada se borra: para corregir un cargo o un pago, tocalo en la cuenta y anulalo con el motivo.</p></div>`:""}
+   ${vFicha(K.med,can("admin"))}
+   ${S.user==="Juan"&&S.mode==="db"?`<div class="sec"><h3>Acceso del médico a su cuenta</h3><div class="card"><p class="note">Con un código personal el médico entra desde su celular y ve solo esta cuenta y su ficha. Generar un código nuevo anula el anterior. Hace falta haber entrado a Dirección con tu clave.</p><div class="btns"><button class="btn" data-a="medcod">Generar código de acceso</button><button class="btn danger" data-a="medcod" data-q="1">Quitar el acceso</button></div></div></div>`:""}`;
 }
+/* saldo y movimientos de un médico, mes por mes */
+function ctaCuerpo(med){ const l=ctaLineas(med), saldo=l.length?l[l.length-1].s:0; let mes="";
+  return `<div class="sec"><div class="kpis"><div class="kpi"><b>${money(saldo)}</b><span>${saldo>0.5?"saldo que debe":saldo<-0.5?"saldo a favor":"al día"}</span></div></div></div>
+   <div class="sec"><div class="list">${l.length?l.map(x=>{const h=x.f.slice(0,7)!==mes?(mes=x.f.slice(0,7),`<div class="row" style="background:var(--line)"><span class="g"><span class="n">${mes?mesTxt(mes):"Sin fecha"}</span></span></div>`):"";
+     return h+`<button class="row" data-a="${x.k==="med"?"ctadet":MED?"":"mov"}" data-id="${x.id}"><span class="g"><span class="n">${x.pac?fdate(x.f)+" · ":""}${esc(x.txt)}${x.k==="pago"||(x.k&&x.k!=="med"&&!x.pac)?" · "+fdate(x.f):""}</span>${x.sub?`<br><span class="s">${esc(x.sub)}</span>`:""}</span><span class="q" ${x.v<0?'style="color:var(--ok)"':""}>${money(x.v)}<small>saldo ${money(x.s)}</small></span></button>`}).join(""):`<div class="empty">Sin movimientos.</div>`}</div></div>` }
+/* ficha del médico: datos opcionales. Cada cambio es un renglón nuevo; vale el último. */
+const FICHA=[["mat","Matrícula","txt"],["tmed","Título de médico","file"],["tesp","Título de especialista","file"],["seg","Seguro de mala praxis","file"]];
+function fichaDe(med,campo){ return S.mov.filter(m=>m.t==="mficha"&&!m.anul&&m.med===med&&m.campo===campo).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0]||null }
+function vFicha(med,edit){
+  return `<div class="sec"><h3>Ficha del médico</h3><div class="list">${FICHA.map(f=>{const d=fichaDe(med,f[0]), hoy=today();
+    return `<div class="row"><span class="g"><span class="n">${f[1]}</span><br><span class="s">${d?(f[2]==="txt"?esc(d.v):/^[0-9a-f]{32}$/.test(d.blob||"")?`<a href="${BLOB+d.blob}" target="_blank" rel="noopener">Ver el archivo</a>`:"Sin archivo")+(d.venc?` · vence ${fdate(d.venc)} ${d.venc<hoy?'<span class="pill crit">Vencido</span>':""}`:"")+` · cargó ${esc(d.por||"")} el ${fdate(d.ts)}`:"Sin cargar"}</span></span>${edit?`<button class="btn sm" data-a="fichaed" data-c="${f[0]}">${d?"Cambiar":"Cargar"}</button>`:""}</div>`}).join("")}</div>
+  <p class="note">Datos opcionales. Los archivos pueden ser una foto o un PDF.</p></div>` }
+function shFicha(med,campo){ return ()=>{ const f=FICHA.find(x=>x[0]===campo), d=fichaDe(med,campo);
+  return `<div class="hd"><h2>${f[1]}</h2><button class="btn sm" data-a="close">Cerrar</button></div><div class="card form">
+   ${f[2]==="txt"?`<label class="f full">Número<input id="fi-v" value="${esc(d?.v||"")}"></label>`:assetsApi?`<label class="f full">Foto o PDF<input type="file" id="fi-file" accept="image/*,application/pdf"></label>`:`<p class="note full">Para subir archivos hace falta conexión con el servidor.</p>`}
+   ${campo==="seg"?`<label class="f full">Vence (opcional)<input type="date" id="fi-venc" value="${esc(d?.venc||"")}"></label>`:""}
+   <div class="full"><button class="btn pri" data-a="fichasave" data-c="${campo}" data-m="${esc(med)}">Guardar</button></div></div>` }}
+function vMedico(){ return `<div class="sec"><h2>${esc(MED.nombre)}</h2><p class="note">Tu cuenta con la clínica: cirugías, medicación fuera del módulo, electrocardiogramas, cafetería y pagos. Tocá "Medicación" para ver el detalle.</p></div>${ctaCuerpo(MED.nombre)}${vFicha(MED.nombre,true)}` }
 /* ---------- farmacia: lo que sale contra lo que se cobra ---------- */
 function vFarm(){
   const L=S.liq=S.liq||{mes:today().slice(0,7),med:null}, rows=liqData(L.mes), g={}, T={n:0,tot:0,inc:0,exc:0,fac:0,nu:0};
@@ -865,7 +887,7 @@ function cxAdd(id,q){const it=S.cx.items.find(x=>x.id===id); if(it)it.q+=q; else
 const A={
   go(b){S.view=b.dataset.v;S.sub=b.dataset.s||null;render();window.scrollTo(0,0)},
   fstock(b){S.view="stock";S.fStock=b.dataset.f;render()},
-  user(){openSheet(shUser)},
+  user(){ if(MED){location.href="/m/salir";return} openSheet(shUser)},
   userpick(b){S.user=b.dataset.n;ls("fq_user",S.user);closeSheet();S.view="inicio";S.sub=null;S.pedTab="lista";render();toast("Entraste como "+S.user+".")},
   close(){closeSheet()},
   prod(b){openSheet(shProd(+b.dataset.id))},
@@ -963,6 +985,17 @@ const A={
   async codsave(b){ if(needUser())return; const id=+b.dataset.id, c=$("#cod-v").value.trim();
     if(c&&C.cod[c]&&C.cod[c]!==id){toast("Ese código ya es de "+P[C.cod[c]].n+".");return}
     if(c===(C.codOf[id]||""))return; if(await addDoc("mov",{t:"cod",prod:id,cod:c})){toast(c?"Código guardado.":"Código quitado.");openSheet(shProd(id));render()} },
+  fichaed(b){openSheet(shFicha(MED?MED.nombre:S.cta.med,b.dataset.c))},
+  async fichasave(b){ const campo=b.dataset.c, med=b.dataset.m; if(!MED&&(needUser()||!can("admin")))return;
+    const body={t:"mficha",med,campo,v:($("#fi-v")?.value||"").trim(),blob:"",venc:$("#fi-venc")?.value||""}, fi=$("#fi-file"), prev=fichaDe(med,campo);
+    if(fi){ if(fi.files&&fi.files[0]){ try{ toast("Subiendo el archivo…"); body.blob=(await assetsApi.upload(fi.files[0])).id }catch(e){ toast("No se pudo subir el archivo. Probá de nuevo.");return } } else if(prev&&prev.blob&&body.venc!==(prev.venc||"")) body.blob=prev.blob; else {toast("Elegí el archivo.");return} }
+    else if(campo==="mat"&&!body.v){toast("Falta el número.");return}
+    if(await addDoc("mov",body)){closeSheet();toast("Guardado.");render()} },
+  async medcod(b){ if(S.user!=="Juan")return; const quitar=!!b.dataset.q, med=S.cta.med;
+    const r=await fetch("/api/dir/medico",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre:med,quitar})}).catch(()=>null);
+    if(!r){toast("Sin conexión.");return} if(r.status===403){toast("Primero entrá a Dirección con tu clave (Más > Dirección).");return} if(!r.ok){toast("No se pudo. Probá de nuevo.");return}
+    const j=await r.json(); if(quitar){toast("Acceso quitado.");return}
+    openSheet(()=>`<div class="hd"><h2>Código de ${esc(med)}</h2><button class="btn sm" data-a="close">Cerrar</button></div><div class="card"><div class="total"><span>Código</span><span style="font-family:monospace;font-size:20px">${esc(j.codigo)}</span></div><p class="note">Entra en <b>${esc(location.origin)}/medico</b> y escribe este código. Anotalo ahora: no se vuelve a mostrar. Si se pierde, generá uno nuevo.</p></div>`) },
   ctamed(b){S.cta.med=b.dataset.n||null;render();window.scrollTo(0,0)},
   ctadet(b){openSheet(shMed(b.dataset.id))},
   async ctacargo(){ if(needUser()||!can("admin"))return; const tipo=$("#cg-tipo").value, monto=tipo==="ecg"?ECG:pf($("#cg-monto").value), fecha=$("#cg-fecha").value, pac=$("#cg-pac").value.trim();
