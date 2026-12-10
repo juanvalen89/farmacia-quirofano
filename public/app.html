@@ -136,17 +136,23 @@ function modPl(o){
 const MODS={
  "Oftalmología":[{id:"of",n:"Módulo oftalmología",precio:598000,iva:"sin IVA",rec:0.26,lines:[L("Equipo quirúrgico descartable",1,"equipo"),L("Guantes",INF,"guantes"),L("Guía de suero",1,"guia de suero"),L("Abbocath",1,"abbocath"),L("Jeringas",INF,"jeringa"),L("Agujas",INF,"aguja"),L("Gasa sintética",INF,"gasa"),L("Ringer lactato",1,"solucion ringer"),L("Solución fisiológica",1,"solucion fisiologica"),L("Gotas de anestesia tópica",INF,"anestalcon","propacaina")]}],
  "Plástica":[
-  {id:"p1",n:"Módulo I",precio:598000,min:60,iva:"con IVA",rec:0.26,lines:modPl({jer:3,ag:6,bis:2,gasa:4,comp:2,apo:2,sut:2,sol:2})},
-  {id:"p2",n:"Módulo II",precio:978000,min:120,iva:"con IVA",rec:0.26,lines:modPl({lipo:1,jer:10,ag:10,bis:2,gasa:8,comp:6,apo:6,sut:6,sol:5})},
-  {id:"p3",n:"Módulo III",precio:1265000,min:180,iva:"con IVA",rec:0.26,lines:modPl({lipo:1,gral:1,jer:10,ag:10,bis:6,gasa:10,comp:8,apo:6,sut:8,sol:5})},
-  {id:"p4",n:"Módulo IV",precio:1438000,min:240,iva:"con IVA",rec:0.26,lines:modPl({lipo:1,gral:1,jer:10,ag:10,bis:6,gasa:10,comp:8,apo:6,sut:10,sol:5})},
+  {id:"p1",an:1,n:"Módulo I",precio:598000,min:60,iva:"con IVA",rec:0.26,lines:modPl({jer:3,ag:6,bis:2,gasa:4,comp:2,apo:2,sut:2,sol:2})},
+  {id:"p2",an:2,n:"Módulo II",precio:978000,min:120,iva:"con IVA",rec:0.26,lines:modPl({lipo:1,jer:10,ag:10,bis:2,gasa:8,comp:6,apo:6,sut:6,sol:5})},
+  {id:"p3",an:3,n:"Módulo III",precio:1265000,min:180,iva:"con IVA",rec:0.26,lines:modPl({lipo:1,gral:1,jer:10,ag:10,bis:6,gasa:10,comp:8,apo:6,sut:8,sol:5})},
+  {id:"p4",an:3,n:"Módulo IV",precio:1438000,min:240,iva:"con IVA",rec:0.26,lines:modPl({lipo:1,gral:1,jer:10,ag:10,bis:6,gasa:10,comp:8,apo:6,sut:10,sol:5})},
   /* Opciones nuevas de la tabla de plástica (Juan, 2026-12-09). Falta relevar qué insumos incluyen: no se calcula excedente. */
-  {id:"pm",n:"Cirugía menor",precio:328000,min:60,iva:"con IVA",rec:0.26,incPend:1,lines:[]},
-  {id:"pc1",n:"Implante capilar (local)",precio:865000,min:360,iva:"con IVA",rec:0.26,incPend:1,lines:[]},
-  {id:"pc2",n:"Implante capilar (local + NLA)",precio:1438000,min:360,iva:"con IVA",rec:0.26,incPend:1,lines:[]}]};
+  {id:"pm",an:1,n:"Cirugía menor",precio:328000,min:60,iva:"con IVA",rec:0.26,incPend:1,lines:[]},
+  {id:"pc1",an:1,n:"Implante capilar (local)",precio:865000,min:360,iva:"con IVA",rec:0.26,incPend:1,lines:[]},
+  {id:"pc2",an:2,n:"Implante capilar (local + NLA)",precio:1438000,min:360,iva:"con IVA",rec:0.26,incPend:1,lines:[]}]};
 /* Devoto (oculoplástica) entra como un cirujano plástico más: mismos módulos con IVA, tiempo excedido e insumos (Juan, 2026-12-09). */
 MODS["Oculoplástica"]=MODS["Plástica"];
 const ESPS=["Oftalmología","Oculoplástica","Plástica"];
+/* Tarifario de plástica (mayo 2026): la anestesia define el módulo mínimo. I: local sin apoyo. II: local + NLA o sedación asistida. III y IV: peridural o general. */
+const ANEST=["Local sin apoyo","Local + NLA","Sedación asistida","Peridural","General"], ANEST_N=["","local sin apoyo","local con NLA o sedación asistida","peridural o general"];
+function anestNivel(t){ t=String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); return /general|peridural|regional|raqui/.test(t)?3:/sedaci|n\.?l\.?a\b|neurolep/.test(t)?2:/local/.test(t)?1:0 }
+/* si el módulo elegido no admite esa anestesia devuelve el módulo mínimo que corresponde; si está bien, null */
+function anestFalta(esp,modId,anest){ if(!esp||esp==="Oftalmología")return null; const mo=modById(modId), nv=anestNivel(anest); if(!mo||!mo.an||!nv||mo.an>=nv)return null;
+  return (MODS[esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id))||null }
 function modById(id){for(const e in MODS)for(const m of MODS[e])if(m.id===id)return m;return null}
 function hasKw(k,kw){const t=" "+k, i=t.indexOf(" "+kw); if(i<0)return false; const c=t[i+kw.length+1]; return !c||!/[a-z]/.test(c)}
 // Lista de precios de facturación de plástica, tal como está en la "Hoja de consumo 2.0" (a revisar).
@@ -211,7 +217,8 @@ function vEquipo(d){ const nm=(k,l,ph,list)=>`<label class="f">${l}<input id="cx
     ${nm("instr","Instrumentadora","Apellido",eqUsados("instr"))}${nm("instrMat","Matrícula instrumentadora","Nº")}
     <label class="f">Hora de inicio<input type="time" id="cx-hIni" data-cx="hIni" value="${esc(d.hIni||"")}"></label>
     <label class="f">Hora de finalización<input type="time" id="cx-hFin" data-cx="hFin" value="${esc(d.hFin||"")}"></label>
-    ${nm("anestTipo","Anestesia","Ej.: local, general",[...new Set(["Local","Local con sedación","General","Regional",...eqUsados("anestTipo")])])}
+    <label class="f">Anestesia<input id="cx-anestTipo" data-cx="anestTipo" data-rr="4" list="dl-anestTipo" value="${esc(d.anestTipo||"")}" placeholder="Elegí o escribí"><datalist id="dl-anestTipo">${[...new Set([...ANEST,...eqUsados("anestTipo")])].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+    ${(()=>{const f=anestFalta(d.esp,d.mod,d.anestTipo);return f?`<p class="note full"><span class="pill warn">Revisar módulo</span> Con anestesia ${ANEST_N[anestNivel(d.anestTipo)]} corresponde como mínimo ${esc(f.n)} (${money(f.precio)} ${f.iva}). Está cargado ${esc(modById(d.mod).n)}.</p>`:d.esp!=="Oftalmología"?`<p class="note full">En plástica la anestesia define el módulo mínimo: local sin apoyo, Módulo I; local con NLA o sedación asistida, Módulo II; peridural o general, Módulo III.</p>`:""})()}
     <p class="note full">Como en la hoja de consumo en papel. Todo opcional. La matrícula se completa sola si esa persona ya se cargó antes.</p></div>` }
 function eqTxt(m){ const r=[]; const f=(n,mt)=>esc(n)+(mt?" (Mat. "+esc(mt)+")":"");
   if(m.cirMat)r.push("Cirujano "+f(m.cirujano,m.cirMat)); if(m.ayud)r.push("Ayudante "+f(m.ayud,m.ayudMat)); if(m.anest)r.push("Anestesiólogo "+f(m.anest,m.anestMat)); if(m.instr)r.push("Instrumentadora "+f(m.instr,m.instrMat)); if(m.circ)r.push("Circuló "+esc(m.circ));
@@ -604,6 +611,7 @@ function cxDur(m){ if(!m.hIni||!m.hFin)return null; const f=x=>{const a=String(x
 function liqCx(m){ const mo=modById(m.mod), dur=cxDur(m), al=[]; let ext=0;
   if(!mo) al.push("sin módulo");
   if(m.esp!=="Oftalmología"&&mo&&mo.min){ if(dur==null) al.push("sin horario"); else if(dur>mo.min) ext=Math.ceil((dur-mo.min)/60)*T_EXC }
+  if(anestFalta(m.esp,m.mod,m.anestTipo)) al.push("la anestesia pide un módulo mayor");
   if(mo&&mo.incPend) al.push("insumos sin calcular");
   if(m.rev&&m.rev.length) al.push("revisar valor");
   if(m.estado==="consumo") al.push("falta cerrar");
@@ -632,7 +640,7 @@ function vLiq(){
    ${rows.length?`<div class="sec"><h3>Por médico</h3><div class="list">${gl.map(r=>`<button class="row" data-a="liqmed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · módulos ${money(r[1].mod)}${r[1].ext?" · tiempo excedido "+money(r[1].ext):""} · insumos ${money(r[1].ins)}</span>${r[1].al?`<br><span class="s"><span class="pill warn">${r[1].al} para revisar</span></span>`:""}</span><span class="q">${money(r[1].tot)}</span></button>`).join("")}</div>
    <div class="btns"><button class="btn" data-a="liqcsv">Descargar para Excel</button></div></div>
    ${als.length?`<div class="sec"><h3>Para revisar antes de cobrar (${nal})</h3><div class="list">${als.map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(x.m.cirujano||"Sin dato")} · ${fdate(x.m.fecha)}${x.m.pac?" · "+esc(x.m.pac):""}</span><br><span class="s">${x.al.map(a=>`<span class="pill warn">${a}</span>`).join(" ")}</span></span><span class="q">›</span></button>`).join("")}</div></div>`:""}
-   <div class="sec"><p class="note">Oftalmología: módulo ${money(modById("of").precio)} sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, ${money(T_EXC)} con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin) e insumos fuera del módulo al costo de la hoja de stock más 26 %. Oculoplástica (Devoto): igual que plástica, con IVA. El costo más 26 % en plástica y oculoplástica es provisorio: queda a revisar y definir con los directores. "Revisar valor" marca las cirugías donde se cobró un producto cuyo costo tiene más de 2 meses sin actualizarse. Los totales de cada especialidad no se suman entre sí porque unos llevan IVA y otros no.</p></div>`:""}`;
+   <div class="sec"><p class="note">Oftalmología: módulo ${money(modById("of").precio)} sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, ${money(T_EXC)} con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin), la anestesia define el módulo mínimo (local sin apoyo, I; local con NLA o sedación, II; peridural o general, III) e insumos fuera del módulo al costo de la hoja de stock más 26 %. Oculoplástica (Devoto): igual que plástica, con IVA. El costo más 26 % en plástica y oculoplástica es provisorio: queda a revisar y definir con los directores. "Revisar valor" marca las cirugías donde se cobró un producto cuyo costo tiene más de 2 meses sin actualizarse. Los totales de cada especialidad no se suman entre sí porque unos llevan IVA y otros no.</p></div>`:""}`;
 }
 /* ---------- cuenta de cada médico: como el resumen que administración manda por mail ---------- */
 const ECG=50000, CARGOS={ecg:"Electrocardiograma",caf:"Cafetería",otro:"Otro cargo",saldo:"Saldo anterior",med:"Medicación"}, MEDIOS=["Transferencia","Depósito","Efectivo","Cheque","Otro"];
@@ -1216,7 +1224,7 @@ document.addEventListener("input",e=>{
   else if(d.fac){ S.fac[d.fac]=t.value }
   else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pf(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
-document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=S.cx.esp==="Oftalmología"?"of":"";saveCx();render()} else if(r==="2"){render()} else if(r==="3"){S.fac.oc="";render()}
+document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=S.cx.esp==="Oftalmología"?"of":"";saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const lq=e.target.dataset.liq; if(lq){ S.liq[lq]=e.target.value; S.liq.med=null; render() }
   const mf=e.target.dataset.movf; if(mf){ S.movF[mf]=e.target.value; render() }
