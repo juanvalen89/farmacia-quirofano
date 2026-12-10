@@ -322,8 +322,8 @@ function compute(){
   for(const m of ms){ if(m.anul)continue; if(m.t==="cod"){ if(codOf[m.prod])delete cod[codOf[m.prod]]; codOf[m.prod]=m.cod; if(m.cod)cod[m.cod]=m.prod } else if(m.t==="iva"){ iva[m.prod]=m.v } }
   for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ if(m.v)ctrl[m.prod]=m.v; else delete ctrl[m.prod] } else if(m.t==="libro"){ libro[m.prod]=m.hasta } else if(m.t==="min"){ for(const k in m.mins||{}){ if(m.mins[k]===""||m.mins[k]==null){delete mins[k];delete minBy[k]} else {mins[k]=+m.mins[k];minBy[k]=m} } } }
   const modpr={}; for(const m of [...S.mov].filter(m=>m.t==="modpr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) modpr[m.esp+":"+m.mod]=m.precio;
-  const ivp=[...S.mov].filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), vd=[...S.mov].filter(m=>m.t==="vencd"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), smg=[...S.mov].filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop();
-  C={st,pr,prF,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0};
+  const ivp=[...S.mov].filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), vd=[...S.mov].filter(m=>m.t==="vencd"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), smg=[...S.mov].filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), fus=[...S.mov].filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop();
+  C={st,pr,prF,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
 }
 /* Mínimo vigente: el aprobado por Paula o Juan; si no hay, el automático de siempre (10 días hábiles de consumo). */
 function minAprob(id){return C.mins&&C.mins[id]!==undefined}
@@ -435,9 +435,13 @@ function prodRow(p,extra){
 function operoDe(m){ return m.t==="mhist"?(m.med||"Sin dato"):(m.cirujano||"Sin dato") }
 function pagaDe(m){ return m.cobra||operoDe(m) }
 function cobraTxt(m){ return m.cobra&&m.cobra!==operoDe(m)?"operó "+operoDe(m):"" }
+/* Fusavi (fundación) paga un valor de módulo propio (Juan, 2026-12-10). Lo carga Juan; mientras no esté cargado, al pasar una cirugía a Fusavi el valor no cambia. */
+const FUSAVI="Fusavi";
+function esFusavi(n){ return String(n||"").trim().toLowerCase()===FUSAVI.toLowerCase() }
+function fusPrecio(){ return C.fusP>0?C.fusP:0 }
 function cobraBloque(m){ if(!m||m.anul||!(m.t==="cx"&&m.estado!=="entregada"||m.t==="mhist"))return ""; const H=m.cobraH||[];
-  return `${cobraTxt(m)?`<p class="note"><span class="pill warn">Se cobra a ${esc(pagaDe(m))}</span> Operó ${esc(operoDe(m))}. El valor es el mismo con el que se cargó: revisar si a esa cuenta le corresponde otro.</p>`:""}
-  ${H.length?`<p class="note">${H.map(h=>`${fdate(h.ts)} · ${esc(h.por||"")} pasó el cobro de ${esc(h.de)} a ${esc(h.a)}. Motivo: ${esc(h.motivo||"")}`).join("<br>")}</p>`:""}
+  return `${cobraTxt(m)?`<p class="note"><span class="pill warn">Se cobra a ${esc(pagaDe(m))}</span> Operó ${esc(operoDe(m))}. ${(()=>{const u=(m.cobraH||[])[(m.cobraH||[]).length-1]; return u&&u.modNuevo!=null?`El módulo pasó de ${money(u.modAntes)} a ${money(u.modNuevo)}, el valor de ${esc(pagaDe(m))}.`:esFusavi(pagaDe(m))?"Todavía no está cargado el valor de módulo de Fusavi: quedó el mismo con el que se cargó, a revisar.":"El valor es el mismo con el que se cargó: revisar si a esa cuenta le corresponde otro."})()}</p>`:""}
+  ${H.length?`<p class="note">${H.map(h=>`${fdate(h.ts)} · ${esc(h.por||"")} pasó el cobro de ${esc(h.de)} a ${esc(h.a)}${h.modNuevo!=null?` (módulo de ${money(h.modAntes)} a ${money(h.modNuevo)})`:""}. Motivo: ${esc(h.motivo||"")}`).join("<br>")}</p>`:""}
   ${can("admin")?`<div class="btns"><button class="btn sm" data-a="cobraed" data-id="${m.id}">Cambiar a quién se le cobra</button></div>`:""}` }
 function shCobra(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m)return ""; const act=pagaDe(m), ops=ctaMeds().filter(n=>n!==act&&n!=="Sin dato");
   return `<div class="hd"><h2>¿A quién se le cobra?</h2><button class="btn sm" data-a="close">Cerrar</button></div>
@@ -445,7 +449,7 @@ function shCobra(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m)retur
   <div class="card form"><label class="f full">Pasar el cobro a<input id="cb-a" list="cb-l" placeholder="Elegí o escribí el nombre" autocomplete="off"><datalist id="cb-l">${ops.map(n=>`<option value="${esc(n)}">`).join("")}</datalist></label>
    <label class="f full">Motivo<input id="cb-mot" placeholder="Obligatorio. Por ejemplo: paciente de la fundación"></label>
    <div class="full"><button class="btn pri" data-a="cobrasave" data-id="${m.id}">Guardar</button></div>
-   <p class="note full">Todo lo de esta cirugía (módulo, tiempo excedido y medicación de la cirugía) pasa a la cuenta elegida, con el mismo valor. Quién operó no cambia. Queda registrado quién hizo el cambio, cuándo y por qué. Si el nombre no coincide con una cuenta existente, se abre una cuenta nueva con ese nombre.</p></div>` }}
+   <p class="note full">Todo lo de esta cirugía (módulo, tiempo excedido y medicación de la cirugía) pasa a la cuenta elegida. Si pasa a Fusavi, el módulo toma el valor de Fusavi${fusPrecio()?" ("+money(fusPrecio())+")":", que todavía no está cargado: por ahora queda el mismo valor"}; si sale de Fusavi, vuelve al valor que tenía. En los demás casos el valor no cambia. Quién operó no cambia. Queda registrado quién hizo el cambio, cuándo y por qué. Si el nombre no coincide con una cuenta existente, se abre una cuenta nueva con ese nombre.</p></div>` }}
 function vencidos(){ const hoy=today(), out=[];
   for(const med of ctaMeds()){ const l=ctaLineas(med); if(!l.length||!(l[l.length-1].s>0.5))continue;
     if(!l.some(x=>{const m=S.mov.find(k=>k.id===x.id);return m&&!(m.t==="mhist"&&/planilla diaria/i.test(m.origen||""))}))continue; // historial de plástica sin pagos cargados: no es deuda real
@@ -498,6 +502,7 @@ function movTxt(m){
   if(m.t==="iva") return ["Alícuota de IVA · "+(P[m.prod]?.n||"?"), m.v===""?"sin definir":m.v+" %", ""];
   if(m.t==="ctrl") return ["Marca de controlado · "+(P[m.prod]?.n||"?"), m.v?CTRL_N[m.v]:"Deja de ser controlado", ""];
   if(m.t==="libro") return ["Pasado al libro · "+(P[m.prod]?.n||"?"), "hasta el "+fdate(m.hasta), ""];
+  if(m.t==="fuspr") return ["Fusavi · valor del módulo", (m.antes?"antes "+money(m.antes):"primer valor")+(m.motivo?" · "+m.motivo:""), money(m.precio)];
   if(m.t==="saltomg") return ["Plástica · margen para pasar al módulo siguiente", "antes "+money(m.antes), money(m.mg)];
   if(m.t==="ivapl") return ["Plástica · parte del neto que lleva IVA", "antes "+num(m.antes)+" %"+(m.motivo?" · "+m.motivo:""), num(m.pct)+" %"];
   if(m.t==="vencd") return ["Aviso de saldos vencidos · días de plazo", "antes "+num(m.antes), num(m.dias)+" días"];
@@ -687,7 +692,7 @@ function vIng(){
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
   </div><p class="note">Proveedor y remito quedan cargados para el siguiente producto del mismo remito. Si el precio cambia, se guarda la historia.</p></div>`;
 }
-const TIPOS={saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja"};
+const TIPOS={fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja"};
 function vMov(){
   const F=S.movF, all=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   const us=[...new Set(all.map(m=>m.por).filter(Boolean))].sort(), pv=[...new Set(all.map(m=>m.prov).filter(Boolean))].sort();
@@ -830,6 +835,9 @@ function vModPr(){ if(S.user!=="Juan")return "";
   <div class="card form"><label class="f">Margen para pasar al módulo siguiente ($)<input id="smg-v" inputmode="decimal" value="${Math.round(saltoMg())}"></label>
    <div class="full"><button class="btn" data-a="saltomgsave">Guardar el margen</button></div>
    <p class="note full">En plástica, si el módulo cargado más el tiempo excedido llega al valor del módulo siguiente, o le falta este margen o menos, se cobra directamente el módulo siguiente con sus insumos incluidos y queda anotado en la cirugía. Ejemplo: módulo I más una hora excedida suma ${money(modPrecio("Plástica","p1")+T_EXC)} y el módulo II vale ${money(modPrecio("Plástica","p2"))}. Hoy: ${money(saltoMg())}.${(()=>{const u=S.mov.filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0];return u?` Lo cambió ${esc(u.por||"")} el ${fdate(u.ts)} (antes ${money(u.antes)}).`:""})()} No se aplica a Devoto ni a cirugía menor o implante capilar.</p></div>
+  <div class="card form"><label class="f">Módulo de Fusavi ($)<input id="fus-v" inputmode="decimal" value="${fusPrecio()?Math.round(fusPrecio()):""}" placeholder="Sin cargar"></label><label class="f">Motivo<input id="fus-mot" placeholder="Obligatorio"></label>
+   <div class="full"><button class="btn" data-a="fusprsave">Guardar el valor de Fusavi</button></div>
+   <p class="note full">Es el valor de módulo que toma una cirugía cuando administración la pasa a la cuenta de Fusavi. ${fusPrecio()?`Hoy: ${money(fusPrecio())}.`:"Todavía no está cargado: al pasar una cirugía a Fusavi queda el valor con el que se cargó, con aviso para revisar."}${(()=>{const u=S.mov.filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0];return u?` Lo cambió ${esc(u.por||"")} el ${fdate(u.ts)}${u.antes?" (antes "+money(u.antes)+")":""}.`:""})()} No cambia las cirugías que ya estaban en la cuenta de Fusavi.</p></div>
   <p class="note">El valor nuevo se usa en las cirugías que se carguen desde ese momento. Las ya guardadas conservan el valor con el que se cargaron. Cada cambio queda en Movimientos con quién lo hizo y cuándo.</p></div>` }
 function shModPr(esp,id){ return ()=>{ const mo=modById(id); if(!mo)return ""; const h=S.mov.filter(m=>m.t==="modpr"&&m.esp===esp&&m.mod===id).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   return `<div class="hd"><h2>${esc(mo.n)} · ${esc((ESP_MODPR.find(e=>e[0]===esp)||[])[1]||esp)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
@@ -1401,7 +1409,12 @@ const A={
     const a=($("#cb-a").value||"").trim().replace(/\s+/g," "), mot=($("#cb-mot").value||"").trim(), de=pagaDe(m);
     if(!a){toast("Elegí a quién se le cobra.");return} if(a===de){toast("Ya se le cobra a "+de+".");return} if(!mot){toast("Escribí el motivo del cambio.");return}
     const ex=ctaMeds().find(n=>n.toLowerCase()===a.toLowerCase()), nuevo=ex||a;
-    if(await updDoc("mov",m.id,{cobra:nuevo===operoDe(m)?"":nuevo,cobraH:[...(m.cobraH||[]),{por:S.user,ts:new Date().toISOString(),de,a:nuevo,motivo:mot}]})){ toast("Listo: ahora se le cobra a "+nuevo+"."); closeSheet(); render() } },
+    const kMod=m.t==="mhist"?"mod":"modP", H=m.cobraH||[], h={por:S.user,ts:new Date().toISOString(),de,a:nuevo,motivo:mot}, patch={cobra:nuevo===operoDe(m)?"":nuevo};
+    const act=m.t==="mhist"?(m.mod||0):(m.modP??(modById(m.mod)||{}).precio??0), ent=[...H].reverse().find(x=>x.modNuevo!=null);
+    if(esFusavi(nuevo)&&!esFusavi(de)&&fusPrecio()&&act>0&&act!==fusPrecio()){ h.modAntes=act; h.modNuevo=fusPrecio(); patch[kMod]=fusPrecio() }
+    else if(esFusavi(de)&&!esFusavi(nuevo)&&ent&&esFusavi(ent.a)&&act===ent.modNuevo){ h.modAntes=act; h.modNuevo=ent.modAntes; patch[kMod]=ent.modAntes }
+    patch.cobraH=[...H,h];
+    if(await updDoc("mov",m.id,patch)){ toast("Listo: ahora se le cobra a "+nuevo+"."); closeSheet(); render() } },
   ctamed(b){ if(b.dataset.go){closeSheet();S.view="mas";S.sub="cta";S.cta=S.cta||{}} S.cta.med=b.dataset.n||null;render();window.scrollTo(0,0)},
   liqcx(b){openSheet(shLiqCx(b.dataset.id))},
   semdoc(b){ const med=b.dataset.n, sem=b.dataset.s; openSheet(shSem(med,sem)); if(!MED&&S.mailOk==null) fetch("/api/mail/estado",{credentials:"same-origin"}).then(r=>r.ok?r.json():{listo:false}).catch(()=>({listo:false})).then(j=>{S.mailOk=!!j.listo; if($("#sheet [data-a=semmail]"))openSheet(shSem(med,sem))}) },
@@ -1413,6 +1426,9 @@ const A={
     const j=r?await r.json().catch(()=>({})):{};
     if(!r||!r.ok){ b.disabled=false; toast(!r?"Sin conexión. No se envió.":j.error==="sin-configurar"?"Falta configurar la cuenta de mail de la clínica.":j.error==="sin-mail"?"Falta el mail del médico en su ficha.":"No se pudo enviar. Probá de nuevo."); return }
     await addDoc("mov",{t:"mmail",med,sem,to:j.to,saldo:Math.round(D.cierre)}); toast("Enviado a "+j.to+"."); openSheet(shSem(med,sem)); render() },
+  async fusprsave(){ if(S.user!=="Juan")return; const v=pf($("#fus-v").value), mot=($("#fus-mot").value||"").trim(), antes=fusPrecio();
+    if(!(v>0)){toast("Escribí el valor del módulo de Fusavi.");return} if(Math.round(v)===Math.round(antes)){toast("Es el mismo valor.");return} if(!mot){toast("Escribí el motivo del cambio.");return}
+    if(await addDoc("mov",{t:"fuspr",precio:Math.round(v),antes:Math.round(antes),motivo:mot})){toast("Valor de Fusavi guardado.");render()} },
   async saltomgsave(){ if(S.user!=="Juan")return; const v=pf($("#smg-v").value), antes=saltoMg();
     if(!(v>=0)||v>T_EXC){toast("El margen va entre 0 y "+money(T_EXC)+".");return} if(Math.round(v)===Math.round(antes)){toast("Es el mismo margen.");return}
     if(await addDoc("mov",{t:"saltomg",mg:Math.round(v),antes:Math.round(antes)})){toast("Margen guardado.");render()} },
