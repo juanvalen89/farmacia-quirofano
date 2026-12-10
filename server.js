@@ -121,11 +121,14 @@ const MLOGIN = LOGIN.replace('action="/login"', 'action="/medico"').replace("<h1
   .replace("Ingresá la clave del equipo. Queda recordada en este celular.", "Ingresá tu código personal. Queda recordado en este celular.")
   .replace('type="password" name="clave" autocomplete="current-password" placeholder="Clave"', 'type="text" name="codigo" autocomplete="off" autocapitalize="characters" placeholder="Código"');
 
+let FONT;
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
 
   if (p === "/healthz") return send(res, 200, { ok: true });
+  // Tipografía de la clínica (Raleway, licencia SIL OFL 1.1): pública y guardada un año en el celular.
+  if (p === "/raleway.woff2") { FONT = FONT || fs.readFileSync(path.join(__dirname, "public", "raleway.woff2")); res.writeHead(200, { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(FONT); }
 
   if (p === "/login") {
     if (req.method === "POST") {
