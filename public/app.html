@@ -484,7 +484,7 @@ function movTxt(m){
   if(m.t==="saltomg") return ["Plástica · margen para pasar al módulo siguiente", "antes "+money(m.antes), money(m.mg)];
   if(m.t==="ivapl") return ["Plástica · parte del neto que lleva IVA", "antes "+num(m.antes)+" %"+(m.motivo?" · "+m.motivo:""), num(m.pct)+" %"];
   if(m.t==="vencd") return ["Aviso de saldos vencidos · días de plazo", "antes "+num(m.antes), num(m.dias)+" días"];
-  if(m.t==="mmail") return ["Liquidación enviada por mail · "+(m.med||""), semTxt(m.sem||"")+" · a "+(m.to||""), money(m.saldo)];
+  if(m.t==="mmail") return ["Liquidación enviada por mail · "+(m.med||""), (m.sem==="debe"?"lo que se debe":semTxt(m.sem||""))+" · a "+(m.to||""), money(m.saldo)];
   if(m.t==="modpr") return ["Valor de módulo · "+(m.esp||"")+" · "+((modById(m.mod)||{}).n||"?"), "antes "+money(m.antes)+(m.motivo?" · "+m.motivo:""), money(m.precio)];
   if(m.t==="mhist") return ["Cirugía anterior a la app · "+(m.med||""), (m.pac||"")+(m.proc?" · "+m.proc:"")+" · módulo "+money(m.mod)+(m.ext?" · horas extra "+money(m.ext):"")+" · insumos "+money(m.ins)+" · "+(m.origen||""), money((m.mod||0)+(m.ext||0)+(m.ins||0))];
   if(m.t==="mcargo") return [(CARGOS[m.tipo]||"Cargo")+" · "+(m.med||""), (m.pac||"")+(m.nota?" · "+m.nota:""), money(m.monto)];
@@ -869,14 +869,18 @@ function pdfNew(){ const pages=[]; let ops=[], y=790;
       const u=new Uint8Array(out.length); for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255; return u } };
   return A }
 /* datos de una semana de la cuenta de un médico */
-function semDatos(med,sem){ const l=ctaLineas(med), w=l.filter(x=>semDe(x.f)===sem), i0=l.indexOf(w[0]); const ant=w.length&&i0>0?l[i0-1].s:(w.length?0:(l.filter(x=>semDe(x.f)<sem).pop()||{s:0}).s);
+/* sem "debe" (Juan, 2026-12-10): un solo PDF con lo que se debe, desde el último pago: en cuánto quedó el saldo después de ese pago y todo lo cargado desde entonces. */
+const DEBE="debe";
+function debeDatos(med){ const l=ctaLineas(med); let i=-1; for(let k=l.length-1;k>=0;k--) if(l[k].v<0){i=k;break}
+  const w=l.slice(i+1), ant=i>=0?l[i].s:0; return {w,ant,up:i>=0?l[i]:null,cargos:w.reduce((a,x)=>a+x.v,0),pagos:0,cierre:l.length?l[l.length-1].s:0} }
+function semDatos(med,sem){ if(sem===DEBE)return debeDatos(med); const l=ctaLineas(med), w=l.filter(x=>semDe(x.f)===sem), i0=l.indexOf(w[0]); const ant=w.length&&i0>0?l[i0-1].s:(w.length?0:(l.filter(x=>semDe(x.f)<sem).pop()||{s:0}).s);
   return {w,ant,cargos:w.reduce((a,x)=>a+(x.v>0?x.v:0),0),pagos:w.reduce((a,x)=>a+(x.v<0?-x.v:0),0),cierre:w.length?w[w.length-1].s:ant} }
 function semPdf(med,sem){ const D=semDatos(med,sem), p=pdfNew(), X=p.x0, R=p.x1;
-  p.text(X,"Clínica del Golf",{sz:17,b:1}).down(20).text(X,"Liquidación semanal",{sz:12}).text(R,"Emitida el "+fdate(today()),{sz:9,g:1,r:1}).down(24);
-  p.text(X,med,{sz:13,b:1}).down(16).text(X,"S"+semTxt(sem).slice(1)+" (lunes a domingo)",{sz:10}).down(26);
-  p.text(X,"Saldo anterior",{sz:10}).text(R,money(D.ant),{sz:10,r:1}).down(22);
+  p.text(X,"Clínica del Golf",{sz:17,b:1}).down(20).text(X,sem===DEBE?"Estado de cuenta: lo que se debe":"Liquidación semanal",{sz:12}).text(R,"Emitida el "+fdate(today()),{sz:9,g:1,r:1}).down(24);
+  p.text(X,med,{sz:13,b:1}).down(16).text(X,sem===DEBE?(D.up?"Desde el último pago ("+fdate(D.up.f)+", "+money(-D.up.v)+") hasta el "+fdate(today()):"Todo lo cargado hasta el "+fdate(today())+" (sin pagos registrados)"):"S"+semTxt(sem).slice(1)+" (lunes a domingo)",{sz:10}).down(26);
+  p.text(X,sem===DEBE?(D.up?"Saldo después del último pago":"Saldo inicial"):"Saldo anterior",{sz:10}).text(R,money(D.ant),{sz:10,r:1}).down(22);
   p.text(X,"Fecha",{sz:8,g:1}).text(X+58,"Concepto",{sz:8,g:1}).text(R,"Importe",{sz:8,g:1,r:1}).down(16);
-  if(!D.w.length){ p.rule().text(X,"Sin movimientos en la semana.",{sz:10,g:1}).down(16) }
+  if(!D.w.length){ p.rule().text(X,sem===DEBE?"Sin cargos después del último pago.":"Sin movimientos en la semana.",{sz:10,g:1}).down(16) }
   for(const x of D.w){ const m=S.mov.find(k=>k.id===x.id)||{}, top=x.pac||x.k==="pago"||x.k!=="med"&&x.k!=="hx";
     p.rule().text(X,x.pac||!x.o||x.o>2?fdate(x.f):"",{sz:9}).text(X+58,pdfFit(x.txt,340,10,x.pac),{sz:10,b:!!x.pac}).text(R,money(x.v),{sz:10,r:1}).down(13);
     if(x.sub&&x.k!=="med"&&x.k!=="cdet"){ p.text(X+58,pdfFit(x.sub.replace(" · tocá para ver el detalle por producto",""),400,8),{sz:8,g:1}).down(11) }
@@ -884,24 +888,28 @@ function semPdf(med,sem){ const D=semDatos(med,sem), p=pdfNew(), X=p.x0, R=p.x1;
     if(x.k==="med"&&m.t==="cx"){ const cm=calcMod(m.items.map(it=>({id:it[0],q:it[1],pr:it[2]||0})),m.mod); for(const d of cm.det.filter(d=>d.f$>0)){ p.text(X+70,pdfFit(d.l+" · "+(d.fuera?d.fuera.join(", "):num(d.u)+" usadas, "+(d.q>=INF?"todas":num(d.q))+" incluidas en el módulo"),370,8),{sz:8,g:1}).text(R,money(d.f$),{sz:8,g:1,r:1}).down(10) } }
     if(x.k==="cdet"&&Array.isArray(m.det)){ const r=1+(+m.rec||0), pt=Array.isArray(m.parte)&&m.parte[1]>0?m.parte:null; for(const d of m.det){ p.text(X+70,pdfFit(d[0]+" · "+num(d[1])+" × "+money(d[2])+(m.rec?" + "+Math.round(m.rec*100)+" %":""),370,8),{sz:8,g:1}).text(R,money(d[1]*d[2]*r),{sz:8,g:1,r:1}).down(10) } if(pt){ p.text(X+70,"Planilla compartida del día: a esta cuenta le tocan "+pt[0]+" de "+pt[1]+" cirugías.",{sz:8,g:1}).down(10) } }
     p.down(5) }
-  p.rule().down(6).text(X+58,"Cargos de la semana",{sz:10}).text(R,money(D.cargos),{sz:10,r:1}).down(15).text(X+58,"Pagos de la semana",{sz:10}).text(R,money(-D.pagos),{sz:10,r:1}).down(18)
+  p.rule().down(6).text(X+58,sem===DEBE?"Cargado desde el último pago":"Cargos de la semana",{sz:10}).text(R,money(D.cargos),{sz:10,r:1}).down(sem===DEBE?18:15);
+  if(sem!==DEBE) p.text(X+58,"Pagos de la semana",{sz:10}).text(R,money(D.pagos?-D.pagos:0),{sz:10,r:1}).down(18);
+  p
    .text(X+58,D.cierre>0.5?"Saldo a pagar":D.cierre<-0.5?"Saldo a favor":"Saldo",{sz:12,b:1}).text(R,money(Math.abs(D.cierre)),{sz:12,b:1,r:1}).down(26);
-  for(const ln of pdfWrap("El saldo incluye el saldo anterior. Debajo de cada cirugía figura lo que se usó; los renglones de medicación detallan lo que quedó fuera del módulo y se cobra aparte. Ante cualquier duda, consultar con administración.",R-X,8)){ p.text(X,ln,{sz:8,g:1}).down(10) }
+  for(const ln of pdfWrap((sem===DEBE?"El saldo a pagar es el saldo que quedó después del último pago más lo cargado desde entonces.":"El saldo incluye el saldo anterior.")+" Debajo de cada cirugía figura lo que se usó; los renglones de medicación detallan lo que quedó fuera del módulo y se cobra aparte. Ante cualquier duda, consultar con administración.",R-X,8)){ p.text(X,ln,{sz:8,g:1}).down(10) }
   return p.bytes() }
 function semMails(med,sem){ return S.mov.filter(m=>m.t==="mmail"&&!m.anul&&m.med===med&&m.sem===sem).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1) }
 function shSem(med,sem){ return ()=>{ const D=semDatos(med,sem), ml=fichaDe(med,"mail"), env=semMails(med,sem), hb=(a,b)=>`<div class="hbar" style="grid-template-columns:1fr auto"><span>${a}</span><span>${b}</span></div>`;
-  return `<div class="hd"><h2>Liquidación de la ${semTxt(sem)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
+  return `<div class="hd"><h2>${sem===DEBE?"Lo que se debe":"Liquidación de la "+semTxt(sem)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">${esc(med)}</p>
-  <div class="card" style="display:flex;flex-direction:column;gap:4px">${hb("Saldo anterior",money(D.ant))}${hb("Cargos de la semana",money(D.cargos))}${hb("Pagos de la semana",money(-D.pagos))}<div class="total"><span>${D.cierre<-0.5?"Saldo a favor":"Saldo a pagar"}</span><span>${money(Math.abs(D.cierre))}</span></div></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:4px">${sem===DEBE?hb(D.up?"Saldo después del último pago ("+fdate(D.up.f)+", "+money(-D.up.v)+")":"Saldo inicial (sin pagos registrados)",money(D.ant))+hb("Cargado desde entonces",money(D.cargos)):hb("Saldo anterior",money(D.ant))+hb("Cargos de la semana",money(D.cargos))+hb("Pagos de la semana",money(D.pagos?-D.pagos:0))}<div class="total"><span>${D.cierre<-0.5?"Saldo a favor":"Saldo a pagar"}</span><span>${money(Math.abs(D.cierre))}</span></div></div>
   <div class="btns"><button class="btn" data-a="sempdf" data-n="${esc(med)}" data-s="${sem}">Descargar el PDF</button>${MED?"":`<button class="btn pri" data-a="semmail" data-n="${esc(med)}" data-s="${sem}" ${ml&&S.mailOk?"":"disabled"}>Enviar por mail${ml?" a "+esc(ml.v):""}</button>`}</div>
   ${MED?"":`${!ml?`<p class="note"><span class="pill warn">Falta el mail</span> Cargá el mail del médico en su ficha (más abajo en su cuenta) para poder enviarle la liquidación.</p>`:""}${S.mailOk===false?`<p class="note"><span class="pill warn">Envío sin conectar</span> Todavía no está configurada la cuenta de mail de la clínica en el servidor. Mientras tanto se puede descargar el PDF y mandarlo a mano.</p>`:""}
   <p class="note">El mail sale solo cuando apretás el botón, con el PDF adjunto, a la dirección cargada en la ficha del médico.</p>
-  ${env.length?`<h3>Envíos de esta semana</h3><div class="list">${env.map(m=>`<div class="row"><span class="g"><span class="n">Enviado a ${esc(m.to||"")}</span><br><span class="s">${esc(m.por||"")} · ${fdate(m.ts)} ${esc((m.ts||"").slice(11,16))} UTC · saldo informado ${money(m.saldo)}</span></span></div>`).join("")}</div>`:""}`}` }}
+  ${env.length?`<h3>${sem===DEBE?"Envíos anteriores":"Envíos de esta semana"}</h3><div class="list">${env.map(m=>`<div class="row"><span class="g"><span class="n">Enviado a ${esc(m.to||"")}</span><br><span class="s">${esc(m.por||"")} · ${fdate(m.ts)} ${esc((m.ts||"").slice(11,16))} UTC · saldo informado ${money(m.saldo)}</span></span></div>`).join("")}</div>`:""}`}` }}
 /* saldo y movimientos de un médico, semana por semana */
+/* Lo más nuevo arriba (Juan, 2026-12-10). Los renglones de una misma cirugía (paciente, tiempo excedido, medicación) quedan juntos y en su orden. */
+function ctaNuevoArriba(l){ const g=[]; for(const x of l){ const u=g[g.length-1]; if(u&&u[0].id===x.id&&u[0].f===x.f)u.push(x); else g.push([x]) } return g.reverse().flat() }
 function ctaCuerpo(med){ const l=ctaLineas(med), saldo=l.length?l[l.length-1].s:0, W={}; let mes=null;
   for(const x of l){ const k=semDe(x.f), w=W[k]=W[k]||{c:0,p:0,s:0}; if(x.v<0)w.p-=x.v; else w.c+=x.v; w.s=x.s }
-  return `<div class="sec"><div class="kpis"><div class="kpi"><b>${money(saldo)}</b><span>${saldo>0.5?"saldo que debe":saldo<-0.5?"saldo a favor":"al día"}</span></div></div></div>
-   <div class="sec"><div class="list">${l.length?l.map(x=>{const h=semDe(x.f)!==mes?(mes=semDe(x.f),`<div class="row" style="background:var(--line)"><span class="g"><span class="n">${mes?"Liquidación de la "+semTxt(mes):"Sin fecha"}</span><br><span class="s">cargos ${money(W[mes].c)}${W[mes].p?" · pagos "+money(W[mes].p):""}</span></span><span class="q">${money(W[mes].s)}<small>saldo al cierre</small>${mes&&(MED||can("fact"))?`<small><button class="btn sm" data-a="semdoc" data-n="${esc(med)}" data-s="${mes}">PDF${MED?"":" y mail"}${!MED&&semMails(med,mes).length?" · enviado":""}</button></small>`:""}</span></div>`):"";
+  return `<div class="sec"><div class="kpis"><div class="kpi"><b>${money(saldo)}</b><span>${saldo>0.5?"saldo que debe":saldo<-0.5?"saldo a favor":"al día"}</span></div></div>${saldo>0.5&&(MED||can("fact"))?(()=>{const D=debeDatos(med), ue=semMails(med,DEBE)[0];return `<p class="note">${D.up?`Después del último pago (${fdate(D.up.f)}, ${money(-D.up.v)}) el saldo quedó en ${money(D.ant)}. Desde entonces se cargaron ${money(D.cargos)}.`:"Todavía no hay pagos registrados: el saldo es todo lo cargado."}</p><div class="btns"><button class="btn" data-a="semdoc" data-n="${esc(med)}" data-s="${DEBE}">PDF de lo que se debe${MED?"":" y mail"}</button></div>${!MED&&ue?`<p class="note">Último envío: ${fdate(ue.ts)} a ${esc(ue.to||"")}, saldo informado ${money(ue.saldo)}.</p>`:""}`})():""}</div>
+   <div class="sec">${l.length>1?`<p class="note">Lo más nuevo está arriba. Hacia abajo se va al pasado.</p>`:""}<div class="list">${l.length?ctaNuevoArriba(l).map(x=>{const h=semDe(x.f)!==mes?(mes=semDe(x.f),`<div class="row" style="background:var(--line)"><span class="g"><span class="n">${mes?"Liquidación de la "+semTxt(mes):"Sin fecha"}</span><br><span class="s">cargos ${money(W[mes].c)}${W[mes].p?" · pagos "+money(W[mes].p):""}</span></span><span class="q">${money(W[mes].s)}<small>saldo al cierre</small></span></div>`):"";
      return h+`<button class="row" data-a="${x.k==="med"||x.k==="cdet"?"ctadet":MED?"":x.k==="pago"&&can("cajaver")?"cajaver":"mov"}" data-id="${x.id}"><span class="g"><span class="n">${x.pac?fdate(x.f)+" · ":""}${esc(x.txt)}${x.k==="pago"||(x.k&&x.k!=="med"&&x.k!=="hx"&&x.k!=="otro"&&!x.pac)?" · "+fdate(x.f):""}</span>${x.sub?`<br><span class="s">${esc(x.sub)}</span>`:""}</span><span class="q" ${x.v<0?'style="color:var(--ok)"':""}>${money(x.v)}<small>saldo ${money(x.s)}</small></span></button>`}).join(""):`<div class="empty">Sin movimientos.</div>`}</div></div>` }
 /* ficha del médico: datos opcionales. Cada cambio es un renglón nuevo; vale el último. */
 let COD_LISTA=[];
@@ -1373,11 +1381,11 @@ const A={
   ctamed(b){ if(b.dataset.go){closeSheet();S.view="mas";S.sub="cta";S.cta=S.cta||{}} S.cta.med=b.dataset.n||null;render();window.scrollTo(0,0)},
   liqcx(b){openSheet(shLiqCx(b.dataset.id))},
   semdoc(b){ const med=b.dataset.n, sem=b.dataset.s; openSheet(shSem(med,sem)); if(!MED&&S.mailOk==null) fetch("/api/mail/estado",{credentials:"same-origin"}).then(r=>r.ok?r.json():{listo:false}).catch(()=>({listo:false})).then(j=>{S.mailOk=!!j.listo; if($("#sheet [data-a=semmail]"))openSheet(shSem(med,sem))}) },
-  sempdf(b){ const med=b.dataset.n, sem=b.dataset.s, a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([semPdf(med,sem)],{type:"application/pdf"})); a.download="liquidacion-"+med.replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g,"-")+"-"+sem+".pdf"; document.body.appendChild(a); a.click(); a.remove() },
+  sempdf(b){ const med=b.dataset.n, sem=b.dataset.s, a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([semPdf(med,sem)],{type:"application/pdf"})); a.download=(sem===DEBE?"estado-de-cuenta-":"liquidacion-")+med.replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g,"-")+"-"+(sem===DEBE?today():sem)+".pdf"; document.body.appendChild(a); a.click(); a.remove() },
   async semmail(b){ if(MED||needUser()||!can("fact"))return; const med=b.dataset.n, sem=b.dataset.s, D=semDatos(med,sem), u=semPdf(med,sem); let bin=""; for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
     b.disabled=true; toast("Enviando el mail…");
-    const texto="Hola,\n\nAdjuntamos la liquidación de la "+semTxt(sem)+".\n\nCargos de la semana: "+money(D.cargos)+"\nPagos de la semana: "+money(D.pagos)+"\n"+(D.cierre<-0.5?"Saldo a favor: ":"Saldo a pagar: ")+money(Math.abs(D.cierre))+"\n\nEl detalle de cada cirugía y de lo que se usó está en el PDF.\n\nClínica del Golf · Administración";
-    const r=await fetch("/api/mail/liq",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({med,periodo:semTxt(sem),texto,pdf:btoa(bin)})}).catch(()=>null);
+    const per=sem===DEBE?"al "+fdate(today()):semTxt(sem), texto=sem===DEBE?"Hola,\n\nAdjuntamos el estado de cuenta al "+fdate(today())+".\n\n"+(D.up?"Saldo después del último pago ("+fdate(D.up.f)+", "+money(-D.up.v)+"): "+money(D.ant):"Sin pagos registrados")+"\nCargado desde entonces: "+money(D.cargos)+"\nSaldo a pagar: "+money(D.cierre)+"\n\nEl detalle de cada cirugía y de lo que se usó está en el PDF.\n\nClínica del Golf · Administración":"Hola,\n\nAdjuntamos la liquidación de la "+semTxt(sem)+".\n\nCargos de la semana: "+money(D.cargos)+"\nPagos de la semana: "+money(D.pagos)+"\n"+(D.cierre<-0.5?"Saldo a favor: ":"Saldo a pagar: ")+money(Math.abs(D.cierre))+"\n\nEl detalle de cada cirugía y de lo que se usó está en el PDF.\n\nClínica del Golf · Administración";
+    const r=await fetch("/api/mail/liq",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({med,periodo:per,texto,pdf:btoa(bin)})}).catch(()=>null);
     const j=r?await r.json().catch(()=>({})):{};
     if(!r||!r.ok){ b.disabled=false; toast(!r?"Sin conexión. No se envió.":j.error==="sin-configurar"?"Falta configurar la cuenta de mail de la clínica.":j.error==="sin-mail"?"Falta el mail del médico en su ficha.":"No se pudo enviar. Probá de nuevo."); return }
     await addDoc("mov",{t:"mmail",med,sem,to:j.to,saldo:Math.round(D.cierre)}); toast("Enviado a "+j.to+"."); openSheet(shSem(med,sem)); render() },
