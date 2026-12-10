@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const tls = require("tls");
 const { Pool } = require("pg");
 
 const PORT = process.env.PORT || 3000;
@@ -110,6 +111,39 @@ function readBody(req, limit) {
     req.on("error", ko);
   });
 }
+// Envío de mails por SMTP (por ejemplo Gmail con una contraseña de aplicación). Sin SMTP_USER y SMTP_PASS no se manda nada.
+const SMTP = { host: process.env.SMTP_HOST || "smtp.gmail.com", port: +process.env.SMTP_PORT || 465, user: process.env.SMTP_USER || "", pass: process.env.SMTP_PASS || "", name: process.env.MAIL_NAME || "Clínica del Golf" };
+const MAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+const b64Lines = buf => buf.toString("base64").replace(/.{76}/g, "$&\r\n");
+const encWord = t => "=?UTF-8?B?" + Buffer.from(t, "utf8").toString("base64") + "?=";
+function smtpSend({ to, subject, text, pdf, filename }) {
+  return new Promise((ok, ko) => {
+    const bnd = "fq" + crypto.randomBytes(12).toString("hex"), from = SMTP.user;
+    const msg = [
+      "From: " + encWord(SMTP.name) + " <" + from + ">", "To: <" + to + ">", "Subject: " + encWord(subject),
+      "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomBytes(16).toString("hex") + "@" + from.split("@")[1] + ">",
+      "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "",
+      "--" + bnd, "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64Lines(Buffer.from(text, "utf8")),
+      "--" + bnd, 'Content-Type: application/pdf; name="' + filename + '"', "Content-Transfer-Encoding: base64", 'Content-Disposition: attachment; filename="' + filename + '"', "", b64Lines(pdf),
+      "--" + bnd + "--", ""].join("\r\n");
+    const steps = [[220, "EHLO clinica"], [250, "AUTH LOGIN"], [334, Buffer.from(SMTP.user).toString("base64")], [334, Buffer.from(SMTP.pass).toString("base64")],
+      [235, "MAIL FROM:<" + from + ">"], [250, "RCPT TO:<" + to + ">"], [250, "DATA"], [354, msg + "\r\n."], [250, "QUIT"]];
+    let i = 0, buf = "", done = false;
+    const end = e => { if (done) return; done = true; clearTimeout(t); sock.destroy(); e ? ko(e) : ok(); };
+    const sock = tls.connect({ host: SMTP.host, port: SMTP.port, servername: SMTP.host });
+    const t = setTimeout(() => end(new Error("smtp: sin respuesta")), 25000);
+    sock.on("error", end);
+    sock.on("data", d => {
+      buf += d.toString("latin1");
+      let m; while ((m = buf.match(/^(?:\d{3}-[^\n]*\n)*(\d{3}) [^\n]*\n/))) {
+        buf = buf.slice(m[0].length); const code = +m[1], st = steps[i];
+        if (!st) return end();
+        if (code !== st[0]) return end(new Error("smtp " + code + " en el paso " + i));
+        i++; sock.write(st[1] + "\r\n"); if (i === steps.length) return end();
+      }
+    });
+  });
+}
 function clientIp(req) { return (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress; }
 
 const LOGIN = fs.readFileSync(path.join(__dirname, "public", "login.html"), "utf8");
@@ -189,6 +223,25 @@ async function handle(req, res) {
   }
 
   // Fotos de facturas
+  // Mail con la liquidación semanal en PDF. Solo sale cuando alguien del equipo aprieta el botón, y solo al mail cargado en la ficha del médico.
+  if (p === "/api/mail/estado" && req.method === "GET") return send(res, 200, { listo: !!(SMTP.user && SMTP.pass), desde: SMTP.user });
+  if (p === "/api/mail/liq" && req.method === "POST") {
+    if (!SMTP.user || !SMTP.pass) return send(res, 503, { error: "sin-configurar" });
+    { const k = "mail:" + clientIp(req), now = Date.now(), t = (tries.get(k) || []).filter(x => now - x < 15 * 60e3); if (t.length >= 60) return send(res, 429, { error: "demasiados" }); t.push(now); tries.set(k, t); }
+    const b = JSON.parse((await readBody(req, 4e6)).toString() || "{}"), med = String(b.med || "").slice(0, 120);
+    const pdf = Buffer.from(String(b.pdf || ""), "base64");
+    if (!med || pdf.length < 200 || pdf.length > 2.5e6 || pdf.subarray(0, 5).toString() !== "%PDF-") return send(res, 400, { error: "datos" });
+    const r = await pool.query("SELECT data FROM docs WHERE col='mov' AND data->>'t'='mficha' AND data->>'med'=$1 AND data->>'campo'='mail' AND data->'anul' IS NULL ORDER BY data->>'ts' DESC LIMIT 1", [med]);
+    const to = r.rows.length ? String(r.rows[0].data.v || "").trim() : "";
+    if (!MAIL_RE.test(to)) return send(res, 400, { error: "sin-mail" });
+    const per = String(b.periodo || "").replace(/[^\w áéíóúñ/.-]/gi, "").slice(0, 60);
+    const texto = String(b.texto || "").replace(/[^\S\n]+/g, " ").slice(0, 1500);
+    try {
+      await smtpSend({ to, subject: "Clínica del Golf · Liquidación " + per, text: texto || "Adjuntamos la liquidación de la " + per + ".", pdf, filename: "liquidacion-" + (per.replace(/[^\w]+/g, "-") || "semanal") + ".pdf" });
+    } catch (e) { console.error("mail", e.message); return send(res, 502, { error: "envio" }); }
+    return send(res, 200, { ok: true, to });
+  }
+
   if (p === "/api/blob" && req.method === "POST") {
     const buf = await readBody(req, 8e6);
     const ctype = String(req.headers["content-type"] || "application/octet-stream").slice(0, 100);
