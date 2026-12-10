@@ -251,10 +251,19 @@ function ivaDe(id,map){const v=(map||C.iva||{})[id];return v===undefined||v===""
 function cIva(id){return C.pr[id]*(1+ivaDe(id)/100)}
 function cxMap(a){const o={};for(const x of a||[])o[x[0]]=(o[x[0]]||0)+x[1];return o}
 /* lo que salió de farmacia por una cirugía: sin entrega = lo usado; con entrega = entregado menos devuelto (nunca menos que lo usado) */
-function cxSale(m){ const u=cxMap(m.items); if(!m.ent) return u; const e=cxMap(m.ent), d=cxMap(m.dev), o={};
+/* Canasto compartido (t:"cxc", pedido de Juan, Brenda y Johana, 2026-12-10): farmacia entrega un solo canasto para varias cirugías.
+   Cada cirugía se carga aparte (t:"cx" con cc = id del canasto) y descuenta su propio consumo. El canasto descuenta lo que no se asignó a ninguna cirugía.
+   Al cerrarlo, entregado − volvió − asignado = "Falta" en Control de stock: no se cobra a nadie (Juan, 2026-12-10). */
+function ccHijas(id){return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.cc===id).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)}
+function ccUsado(id){const o={};for(const m of ccHijas(id))for(const it of m.items||[])o[it[0]]=(o[it[0]]||0)+it[1];return o}
+function ccAbiertos(){return S.mov.filter(m=>m.t==="cxc"&&!m.anul&&m.estado==="entregada").sort((a,b)=>a.ts<b.ts?-1:1)}
+function cxSale(m){ if(m.t==="cxc"){ const e=cxMap(m.ent), d=cxMap(m.dev), u=ccUsado(m.id), o={};
+    for(const id in e) o[id]=Math.max(0,(e[id]||0)-(m.estado==="cerrada"?(d[id]||0):0)-(u[id]||0));
+    return o }
+  const u=cxMap(m.items); if(!m.ent) return u; const e=cxMap(m.ent), d=cxMap(m.dev), o={};
   for(const id of new Set([...Object.keys(e),...Object.keys(u)])) o[id]=Math.max(m.estado==="cerrada"?(e[id]||0)-(d[id]||0):(e[id]||0), u[id]||0);
   return o }
-function cxDif(m){ if(!m.ent||m.estado!=="cerrada")return []; const e=cxMap(m.ent),u=cxMap(m.items),d=cxMap(m.dev),out=[];
+function cxDif(m){ if(!m.ent||m.estado!=="cerrada")return []; const e=cxMap(m.ent),u=m.t==="cxc"?ccUsado(m.id):cxMap(m.items),d=cxMap(m.dev),out=[];
   for(const id of new Set([...Object.keys(e),...Object.keys(u)])){ const f=Math.round(((e[id]||0)-(d[id]||0)-(u[id]||0))*100)/100; if(f!==0)out.push({id:+id,e:e[id]||0,u:u[id]||0,d:d[id]||0,f}) }
   return out }
 const EST_CX={entregada:["warn","Canasto entregado"],consumo:["warn","Falta cerrar"],cerrada:["ok","Cerrada"]};
@@ -266,7 +275,7 @@ function compute(){
   const iva0={}; for(const m of ms) if(!m.anul&&m.t==="iva") iva0[m.prod]=m.v;
   for(const m of ms){
     if(m.anul) continue;
-    if(m.t==="cx"){ const o=cxSale(m); for(const id in o){ if(st[id]==null||!o[id])continue; st[id]-=o[id]; add(id,{m,d:-o[id]}) } }
+    if(m.t==="cx"||m.t==="cxc"){ const o=cxSale(m); for(const id in o){ if(st[id]==null||!o[id])continue; st[id]-=o[id]; add(id,{m,d:-o[id]}) } }
     else if(m.t==="ing"){ if(st[m.prod]==null)continue; st[m.prod]+=m.cant; if(m.precio>0){pr[m.prod]=m.oc?m.precio:m.precio/(1+ivaDe(m.prod,iva0)/100);prF[m.prod]=(m.fecha||m.ts||"").slice(0,10)} if(m.venc)(lots[m.prod]=lots[m.prod]||[]).push(m); add(m.prod,{m,d:m.cant}) }
     else if(m.t==="aj"){ if(st[m.prod]==null)continue; st[m.prod]+=m.delta; add(m.prod,{m,d:m.delta}) }
   }
@@ -307,7 +316,7 @@ function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocped:"pedir",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
+const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocped:"pedir",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -335,7 +344,7 @@ function render(){
   $("#modo").textContent = S.mode==="wait"?"Prototipo · conectando…":S.mode==="db"?"Prototipo · datos compartidos":"Prototipo · datos guardados solo en este dispositivo";
   $("#userchip").textContent = S.user?S.user+" · cambiar":"Elegir usuario";
   if(!S.user){ $("#main").innerHTML=vLogin(); return }
-  if(S.cx.paso==="ent"&&!can("farm")){S.cx=nuevoCx()}
+  if((S.cx.paso==="ent"||S.cx.paso==="cce")&&!can("farm")){S.cx=nuevoCx()}
   if(!tabOk(S.view)){S.view=TABS.find(t=>tabOk(t[0]))[0];S.sub=null}
   if(S.pedTab==="fac"&&!can("admin")) S.pedTab="lista";
   if(S.pedTab==="lista"&&!can("ped")) S.pedTab="fac";
@@ -368,7 +377,7 @@ function vInicio(){
   ${CONTEO_CIEGO&&can("control")&&difPend().length?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="go" data-v="mas" data-s="control">Hay ${difPend().length} diferencia(s) de conteo para revisar. Tocá para verlas.</button>`:""}
   ${CONTEO_CIEGO&&can("aj")&&conteoHoy().some(x=>!x.hecho)?`<button class="btn" data-a="go" data-v="mas" data-s="conteo">Conteo del día: faltan ${conteoHoy().filter(x=>!x.hecho).length} productos</button>`:""}
   ${can("pedir")&&vivos("oc").some(o=>ocParaPedir(o))?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="pedtab" data-t="oc" data-go="1">Hay ${vivos("oc").filter(o=>ocParaPedir(o)).length} orden(es) de compra para pedir. Tocá para verlas.</button>`:""}
-  ${can("cx")?`<button class="btn pri" data-a="go" data-v="cx">Cirugías${cxAbiertas().length?" · "+cxAbiertas().length+" abiertas":""}</button>`:""}
+  ${can("cx")?`<button class="btn pri" data-a="go" data-v="cx">Cirugías${cxAbiertas().length+ccAbiertos().length?" · "+(cxAbiertas().length+ccAbiertos().length)+" abiertas":""}</button>`:""}
   <div class="sec"><h3>Para reponer primero</h3>
     <div class="list">${urg.length?urg.map(p=>prodRow(p,"mínimo "+minOf(p))).join(""):`<div class="empty">No hay productos por debajo del mínimo.</div>`}</div>
     <p class="note">El stock de partida es el del Excel al 26/11. El mínimo es una propuesta: ${DIAS_MIN} días hábiles de consumo real (promedio de los últimos 60).</p>
@@ -376,6 +385,7 @@ function vInicio(){
   <div class="sec"><h3>Últimos registros</h3><div class="list">${rec.length?rec.map(movRow).join(""):`<div class="empty">Todavía no hay registros. Empezá por registrar una cirugía o un ingreso.</div>`}</div></div>`;
 }
 function movTxt(m){
+  if(m.t==="cxc") return ["Canasto compartido"+(m.nota?" · "+m.nota:""), `${m.esp||""} · ${ccHijas(m.id).length} cirugías · ${(m.ent||[]).length} insumos · ${EST_CX[m.estado]?.[1]||""}`, ""];
   if(m.t==="cx") return ["Cirugía · "+(m.cirujano||"sin cirujano"), `Quirófano ${m.qx} · ${m.esp}${m.proc?" · "+m.proc:""} · ${(m.estado==="entregada"?m.ent:m.items||[]).length} insumos${m.estado?" · "+EST_CX[m.estado][1]:""}`, m.estado==="entregada"?"":money(cxTotal(m))];
   if(m.t==="ing") return ["Ingreso · "+(P[m.prod]?.n||"?"), `${m.prov||"sin proveedor"}${m.remito?" · remito "+m.remito:""}${m.lote?" · lote "+m.lote:""}${m.venc?" · vence "+fdate(m.venc):""}`, "+"+num(m.cant)];
   if(m.t==="aj") return [m.tipo+" · "+(P[m.prod]?.n||"?"), m.motivo||"", (m.delta>0?"+":"")+num(m.delta)];
@@ -405,31 +415,41 @@ function cxAbiertas(){return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado&&m.es
 function vCxLista(){
   const ab=cxAbiertas();
   return `<div class="sec"><h2>Cirugías</h2>
-  <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button></div>
-  <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró.</p></div>
+  <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button><button class="btn" data-a="ccent">Entregar canasto compartido</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button></div>
+  <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó.</p></div>
+  ${(cc=>cc.length?`<div class="sec"><h3>Canastos compartidos abiertos (${cc.length})</h3><div class="list">${cc.map(m=>{const h=ccHijas(m.id), md=[...new Set(h.map(x=>x.cirujano))];
+    return `<button class="row" data-a="ccver" data-id="${m.id}"><span class="g"><span class="n">Canasto compartido${m.nota?" · "+esc(m.nota):""}</span><br><span class="s">${fdate(m.fecha)} · ${esc(m.esp||"")} · entregó ${esc(m.por)}</span><br><span class="s"><b>${h.length?h.length+" cirugía(s): "+esc(md.join(", ")):"Todavía sin cirugías"}. Tocá para agregar cirugías${can("farm")?" o cerrarlo":""}.</b></span></span><span class="pill warn">Abierto</span></button>`}).join("")}</div></div>`:"")(ccAbiertos())}
   <div class="sec"><h3>Abiertas (${ab.length})</h3><div class="list">${ab.length?ab.map(m=>{const e=EST_CX[m.estado], sig=m.estado==="entregada"?"cxcons":"cxcerrar", pue=m.estado==="entregada"?can("cx"):can("farm");
     return `<button class="row" data-a="${pue?sig:"mov"}" data-id="${m.id}"><span class="g"><span class="n">${esc(m.cirujano)} · quirófano ${esc(m.qx)}${m.pac?" · "+esc(m.pac):""}</span><br><span class="s">${fdate(m.fecha)} · ${esc(m.esp)}${m.proc?" · "+esc(m.proc):""} · entregó ${esc(m.por)}</span><br><span class="s"><b>${m.estado==="entregada"?(pue?"Tocá para cargar lo usado":"Falta cargar lo usado"):(pue?"Tocá para contar lo que volvió y cerrar":"Falta que farmacia la cierre")}</b></span></span><span class="pill ${e[0]}">${e[1]}</span></button>`}).join(""):`<div class="empty">No hay cirugías abiertas.</div>`}</div></div>`;
 }
 function vCx(){
   const d=S.cx; if(!d.paso) return vCxLista();
-  const ENT=d.paso==="ent", CONS=d.paso==="cons";
+  const CCE=d.paso==="cce", CC=d.paso==="cc", ENT=d.paso==="ent"||CCE, CONS=d.paso==="cons";
+  const can0=CC?S.mov.find(x=>x.id===d.cc):null;
   if(d.mod===undefined)d.mod=d.esp==="Oftalmología"?"of":"";
   const cm=calcMod(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]})),d.mod), tot=cm.tot, mo=modById(d.mod);
   const cir=[...new Set(S.mov.filter(m=>(m.t==="cx"&&m.cirujano)||(m.t==="mhist"&&m.med)).map(m=>m.cirujano||m.med))].sort();
   const kits=kitsAll().filter(k=>!k.esp||k.esp===d.esp);
   return `
-  <div class="sec"><button class="btn sm" data-a="cxback">‹ Volver a la lista</button><h2>${ENT?"Entregar canasto":CONS?"Cargar lo usado":"Cirugía sin entrega previa"}</h2>
-  <p class="note">${ENT?"Paso 1 de 3. Anotá lo que sale de farmacia en el canasto.":CONS?"Paso 2 de 3. Las cantidades son las entregadas: bajá lo que no se usó y agregá lo que se haya pedido de más.":"Se carga directo lo usado, sin control de devolución."}</p>
-  <div class="card form">
+  <div class="sec"><button class="btn sm" data-a="cxback">‹ Volver a la lista</button><h2>${CCE?"Entregar canasto compartido":CC?"Cirugía del canasto compartido":ENT?"Entregar canasto":CONS?"Cargar lo usado":"Cirugía sin entrega previa"}</h2>
+  <p class="note">${CCE?"Un solo canasto para varias cirugías del día. Anotá lo que sale de farmacia. Después cada cirugía se carga aparte con lo que usó.":CC?`Canasto del ${fdate(can0?.fecha)}${can0?.nota?" · "+esc(can0.nota):""}. Cargá solo lo que usó este paciente. Lo que se comparte entre varios pacientes (por ejemplo, una ampolla de fentanilo) se reparte después desde el canasto, con "Repartir un insumo compartido".`:ENT?"Paso 1 de 3. Anotá lo que sale de farmacia en el canasto.":CONS?"Paso 2 de 3. Las cantidades son las entregadas: bajá lo que no se usó y agregá lo que se haya pedido de más.":"Se carga directo lo usado, sin control de devolución."}</p>
+  ${CCE?`<div class="card form">
+    <label class="f">Fecha<input type="date" id="cx-fecha" data-cx="fecha" value="${esc(d.fecha)}"></label>
+    <label class="f">Especialidad<select id="cx-esp" data-cx="esp" data-rr="1">${opts(ESPS,d.esp)}</select></label>
+    <label class="f full">Nota<input id="cx-nota" data-cx="nota" value="${esc(d.nota||"")}" placeholder="Opcional. Ej.: miércoles oftalmo, Devoto quirófanos 1 y 2"></label>
+  </div></div>`:`<div class="card form">
     <label class="f">Fecha<input type="date" id="cx-fecha" data-cx="fecha" value="${esc(d.fecha)}"></label>
     <label class="f">Quirófano<select id="cx-qx" data-cx="qx">${opts(["1","2","3","4","5"],d.qx)}</select></label>
     <label class="f">Especialidad<select id="cx-esp" data-cx="esp" data-rr="1">${opts(ESPS,d.esp)}</select></label>
     <label class="f">Módulo<select id="cx-mod" data-cx="mod" data-rr="2"><option value="">Sin módulo</option>${(MODS[d.esp]||[]).map(m=>`<option value="${m.id}" ${m.id===d.mod?"selected":""}>${esc(m.n)}</option>`).join("")}</select></label>
     <label class="f full">Cirujano<input id="cx-cir" data-cx="cirujano" list="dl-cir" value="${esc(d.cirujano)}" placeholder="Nombre y apellido"><datalist id="dl-cir">${cir.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
     <label class="f">Procedimiento<input id="cx-proc" data-cx="proc" value="${esc(d.proc)}" placeholder="Ej.: blefaroplastia"></label>
-    <label class="f">Paciente (nombre y apellido)<input id="cx-pac" data-cx="pac" value="${esc(d.pac)}" placeholder="${d.items.some(it=>C.ctrl[it.id])?"Obligatorio":"Opcional"}"></label>
-  </div>${vEquipo(d)}</div>
-  <div class="sec" ${CONS?"hidden":""}><h3>Empezar desde un kit</h3>
+    <label class="f">Paciente (nombre y apellido)<input id="cx-pac" data-cx="pac" value="${esc(d.pac)}" placeholder="${CC||d.items.some(it=>C.ctrl[it.id])?"Obligatorio":"Opcional"}"></label>
+  </div>${vEquipo(d)}</div>`}
+  ${CC?`<div class="sec"><h3>Lo que hay en el canasto</h3>${(()=>{ if(!can0) return '<p class="note">No se encontró el canasto.</p>'; const e=cxMap(can0.ent), u=ccUsado(can0.id), ac=cxMap(d.items.map(it=>[it.id,it.q]));
+      return `<div class="seg" style="flex-wrap:wrap">${Object.keys(e).filter(i=>P[i]).map(i=>{const r=Math.round(((e[i]||0)-(u[i]||0)-(ac[i]||0))*100)/100; return `<button data-a="ccadd" data-id="${i}" aria-pressed="false">${esc(P[i].n)} · quedan ${num(r)}</button>`}).join("")}</div>` })()}
+    <p class="note">Tocá un insumo para sumar 1 a esta cirugía. También podés buscar cualquier producto abajo.</p></div>`:""}
+  <div class="sec" ${CONS||CC?"hidden":""}><h3>Empezar desde un kit</h3>
     <div class="seg">${kits.map(k=>`<button data-a="kit" data-id="${esc(k.id)}" aria-pressed="${d.kit===k.id}">${esc(k.nombre)}</button>`).join("")||'<span class="note">No hay kits para esta especialidad.</span>'}</div>
     <p class="note">El kit carga lo que se entrega al quirófano y solo se corrigen las diferencias: si se usó menos, bajá la cantidad y la diferencia queda anotada como devuelta a farmacia. Puede haber kits por especialidad, por procedimiento o por cirujano. Hoy cada uno trae solo el equipo de ropa: el resto se carga desde los pedidos escaneados de cada equipo.</p>
   </div>
@@ -445,8 +465,8 @@ function vCx(){
       ${cm.det.filter(x=>x.f$>0).map(x=>`<div class="note">${esc(x.l)}: ${x.fuera?esc(x.fuera.join(", ")):`${num(x.u)} usadas, ${x.q>=INF?"todas":num(x.q)} incluidas`} · ${money(x.f$)}</div>`).join("")}
       <p class="note">${cm.pend?"Todavía no está definido qué insumos incluye este módulo: por ahora no se calcula nada para facturar aparte.":mo.id==="of"?"En oftalmología lo que queda fuera del módulo se cobra al costo sin IVA más 26 %.":"En plástica y oculoplástica lo que queda fuera del módulo se cobra al costo de la hoja de stock más 26 %. Es provisorio: queda a revisar y definir con los directores."}${(r=>r.length?` <b>Revisar valor:</b> el costo de ${r.map(id=>esc(P[id].n)).join(", ")} tiene más de 2 meses.`:"")(cm.cob.filter(id=>prViejo(id,d.fecha)))}</p>`:`<p class="note">Elegí el módulo para separar lo incluido de lo que se factura aparte.</p>`}
     </div>
-    <div class="btns"><button class="btn pri" data-a="cxsave" ${d.items.length?"":"disabled"}>${ENT?"Registrar entrega":CONS?"Guardar lo usado":"Guardar cirugía"}</button>
-      ${CONS?"":`<button class="btn" data-a="cxsave" data-rep="1" ${d.items.length?"":"disabled"}>${ENT?"Entregar y repetir igual":"Guardar y repetir igual"}</button>`}
+    <div class="btns"><button class="btn pri" data-a="cxsave" ${d.items.length?"":"disabled"}>${CCE?"Registrar entrega del canasto":ENT?"Registrar entrega":CONS?"Guardar lo usado":"Guardar cirugía"}</button>
+      ${CONS||CCE?"":`<button class="btn" data-a="cxsave" data-rep="1" ${d.items.length?"":"disabled"}>${ENT?"Entregar y repetir igual":CC?"Guardar y cargar otro paciente igual":"Guardar y repetir igual"}</button>`}
       ${can("kits")?`<button class="btn" data-a="kitsave" ${d.items.length?"":"disabled"}>Guardar como kit</button>`:""}
       <button class="btn" data-a="cxclear">Vaciar</button></div>
   </div>`;
@@ -559,7 +579,7 @@ function vIng(){
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
   </div><p class="note">Proveedor y remito quedan cargados para el siguiente producto del mismo remito. Si el precio cambia, se guarda la historia.</p></div>`;
 }
-const TIPOS={cx:"Cirugías",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos"};
+const TIPOS={cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos"};
 function vMov(){
   const F=S.movF, all=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   const us=[...new Set(all.map(m=>m.por).filter(Boolean))].sort(), pv=[...new Set(all.map(m=>m.prov).filter(Boolean))].sort();
@@ -759,7 +779,7 @@ function vConteo(){
   <div class="list">${l.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x.id].n)}</span><br><span class="s">${RUBRO[P[x.id].r]}${C.ctrl[x.id]?" · "+CTRL_N[C.ctrl[x.id]]:""}${x.rec?' · <span class="pill warn">Recuento pedido</span>':""}</span></span>${x.hecho?'<span class="pill ok">Contado</span>':`<span class="step"><input id="cnt-${x.id}" data-cnt="${x.id}" inputmode="decimal" aria-label="Cantidad contada" placeholder="¿Cuántos hay?" style="width:120px"></span>`}</div>`).join("")}</div>
   ${falta.length?`<button class="btn pri" data-a="cntsave">Guardar conteo</button>`:`<p class="note">Conteo de hoy completo. Gracias.</p>`}</div>`;
 }
-function concil(id){const o={ing:0,cx:0,baja:0,cnt:0};for(const x of C.movs[id]||[]){const m=x.m;if(m.t==="ing")o.ing+=x.d;else if(m.t==="cx")o.cx-=x.d;else if(m.tipo==="Conteo de inventario")o.cnt+=x.d;else o.baja-=x.d}return o}
+function concil(id){const o={ing:0,cx:0,baja:0,cnt:0};for(const x of C.movs[id]||[]){const m=x.m;if(m.t==="ing")o.ing+=x.d;else if(m.t==="cx"||m.t==="cxc")o.cx-=x.d;else if(m.tipo==="Conteo de inventario")o.cnt+=x.d;else o.baja-=x.d}return o}
 function anomalos(){
   const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul).sort((a,b)=>a.ts<b.ts?-1:1), hist={}, out=[];
   for(const m of cx){ for(const it of m.items){ const k=m.esp+"|"+it[0], h=hist[k]=hist[k]||[];
@@ -772,15 +792,15 @@ function vControl(){
   const conSt=PL.filter(p=>C.st[p.id]>0), cont30=conSt.filter(p=>(C.movs[p.id]||[]).some(x=>x.m.tipo==="Conteo de inventario"&&(x.m.ts||"").slice(0,10)>=lim)).length;
   const ids=[...new Set([...pend.map(m=>m.prod),...PL.filter(p=>concil(p.id).cnt!==0).map(p=>p.id)])];
   const rows=ids.map(id=>{const c=concil(id),pd=pend.filter(m=>m.prod===id).reduce((a,m)=>a+m.cont-m.sis,0);return {id,c,dif:c.cnt+pd,pd}}).filter(r=>r.dif!==0).sort((a,b)=>a.dif*C.pr[a.id]-b.dif*C.pr[b.id]);
-  const dcx=S.mov.filter(m=>m.t==="cx"&&!m.anul).flatMap(m=>cxDif(m).map(x=>({m,...x}))).sort((a,b)=>(a.m.cierre?.ts||"")<(b.m.cierre?.ts||"")?1:-1);
+  const dcx=S.mov.filter(m=>(m.t==="cx"||m.t==="cxc")&&!m.anul).flatMap(m=>cxDif(m).map(x=>({m,...x}))).sort((a,b)=>(a.m.cierre?.ts||"")<(b.m.cierre?.ts||"")?1:-1);
   const faltaV=rows.filter(r=>r.dif<0).reduce((a,r)=>a-r.dif*C.pr[r.id],0)+dcx.filter(x=>x.f>0).reduce((a,x)=>a+x.f*C.pr[x.id],0), an=anomalos();
   return `<div class="sec">${back}<h2>Control de stock</h2>
   <div class="kpis">${CONTEO_CIEGO?`<div class="kpi ${pend.length?"warn":""}"><b>${pend.length}</b><span>diferencias de conteo para revisar</span></div>`:`<div class="kpi"><b>${rows.length}</b><span>productos con diferencia de conteo</span></div>`}<div class="kpi ${faltaV>0?"crit":""}"><b>${money(faltaV)}</b><span>faltante sin explicar</span></div><div class="kpi"><b>${cont30} de ${conSt.length}</b><span>productos contados en 30 días</span></div><div class="kpi ${an.length?"warn":""}"><b>${an.length}</b><span>consumos fuera de lo habitual</span></div></div></div>
   ${CONTEO_CIEGO?`  <div class="sec"><h3>Diferencias para revisar</h3><div class="list">${pend.length?pend.map(m=>{const d=m.cont-m.sis;return `<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${fdate(m.fecha)} · contó ${esc(m.por)}: ${num(m.cont)} · el sistema decía ${num(m.sis)}</span></span><span class="q">${d>0?"+":""}${num(d)}<small><span class="pill ${d<0?"crit":"warn"}">${d<0?"Faltan":"Sobran"} · ${money(Math.abs(d)*C.pr[m.prod])}</span></small></span>
     <div class="btns" style="width:100%"><button class="btn sm" data-a="cntrec" data-id="${m.id}">Pedir recuento</button><button class="btn sm" data-a="cntaj" data-id="${m.id}">Aceptar y ajustar stock</button><button class="btn sm" data-a="prod" data-id="${m.prod}">Ver historia</button></div></div>`}).join(""):`<div class="empty">No hay diferencias pendientes.</div>`}</div>
   <p class="note">Quien cuenta no ve cuánto debería haber. Antes de ajustar conviene pedir un recuento: si la diferencia se repite, queda registrada como faltante.</p></div>`:""}
-  <div class="sec"><h3>Diferencias al cerrar cirugías (${dcx.length})</h3><div class="list">${dcx.length?dcx.slice(0,40).map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(P[x.id]?.n)}</span><br><span class="s">${fdate(x.m.fecha)} · ${esc(x.m.cirujano)} · entregado ${num(x.e)} · usado ${num(x.u)} · volvió ${num(x.d)}</span><br><span class="s">Entregó ${esc(x.m.por)} · cargó ${esc(x.m.cons?.por||"")} · cerró ${esc(x.m.cierre?.por||"")}</span></span><span class="q">${x.f>0?"−":"+"}${num(Math.abs(x.f))}<small><span class="pill ${x.f>0?"crit":"warn"}">${x.f>0?"Falta":"Sobra"} · ${money(Math.abs(x.f)*C.pr[x.id])}</span></small></span></button>`).join(""):`<div class="empty">Ninguna cirugía cerró con diferencias.</div>`}</div>
-  <p class="note">"Falta" es lo que salió en el canasto, no volvió y nadie cargó como usado.</p></div>
+  <div class="sec"><h3>Diferencias al cerrar cirugías (${dcx.length})</h3><div class="list">${dcx.length?dcx.slice(0,40).map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(P[x.id]?.n)}</span><br><span class="s">${fdate(x.m.fecha)} · ${x.m.t==="cxc"?"canasto compartido":esc(x.m.cirujano)} · entregado ${num(x.e)} · usado ${num(x.u)} · volvió ${num(x.d)}</span><br><span class="s">Entregó ${esc(x.m.por)}${x.m.t==="cxc"?"":" · cargó "+esc(x.m.cons?.por||"")} · cerró ${esc(x.m.cierre?.por||"")}</span></span><span class="q">${x.f>0?"−":"+"}${num(Math.abs(x.f))}<small><span class="pill ${x.f>0?"crit":"warn"}">${x.f>0?"Falta":"Sobra"} · ${money(Math.abs(x.f)*C.pr[x.id])}</span></small></span></button>`).join(""):`<div class="empty">Ninguna cirugía cerró con diferencias.</div>`}</div>
+  <p class="note">"Falta" es lo que salió en el canasto, no volvió y nadie cargó como usado. En un canasto compartido no se le cobra a nadie.</p></div>
   <div class="sec"><h3>Lo que entró, lo que salió y lo que hay</h3><div class="list">${rows.length?rows.map(r=>{const p=P[r.id],esp=p.s0+r.c.ing-r.c.cx-r.c.baja;return `<button class="row" data-a="prod" data-id="${r.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Inicial ${num(p.s0)} + entró ${num(r.c.ing)} − cirugías ${num(r.c.cx)} − bajas ${num(r.c.baja)} = debería haber ${num(esp)} · se contó ${num(esp+r.dif)}${r.pd?" (sin confirmar)":""}</span></span><span class="q">${r.dif>0?"+":""}${num(r.dif)}<small>${money(Math.abs(r.dif)*C.pr[r.id])}</small></span></button>`}).join(""):`<div class="empty">Sin diferencias entre lo registrado y lo contado.</div>`}</div>
   <p class="note">Solo aparecen los productos donde un conteo no coincidió con lo registrado. Una diferencia negativa es mercadería que salió sin cirugía ni baja que la explique. El conteo se carga desde la ficha de cada producto, en Stock.</p></div>
   <div class="sec"><h3>Consumos fuera de lo habitual</h3><div class="list">${an.length?an.slice(0,20).map(a=>`<button class="row" data-a="mov" data-id="${a.m.id}"><span class="g"><span class="n">${esc(P[a.id]?.n)}</span><br><span class="s">${fdate(a.m.fecha)} · ${esc(a.m.cirujano)} · registró ${esc(a.m.por)} · lo habitual en ${esc(a.m.esp)} es ${num(a.hab)}</span></span><span class="q">${num(a.q)}</span></button>`).join(""):`<div class="empty">Nada para revisar. El aviso aparece cuando una cirugía usa más del doble de lo habitual de un producto, con al menos tres cirugías previas para comparar.</div>`}</div></div>`;
@@ -792,7 +812,7 @@ function vLibro(){
   let saldo=p.s0; const hasta=C.libro[id]||"";
   const rows=(C.movs[id]||[]).map(x=>{const m=x.m; saldo=Math.round((saldo+x.d)*100)/100;
     const q=m.t==="cx"?(m.items.find(it=>it[0]===id)||[]):[];
-    const t=m.t==="cx"?[`Paciente ${m.pac||"sin dato"}`,`Dr. ${m.cirujano} · quirófano ${m.qx}${q[3]?" · abierta sin usar":""}${m.estado==="entregada"?" · entregadas, falta cargar lo usado":""}${(f=>f&&f.f>0?` · usadas ${num(f.u)} · FALTAN ${num(f.f)} sin justificar`:"")(cxDif(m).find(x=>x.id===id))}`]:m.t==="ing"?["Ingreso",`${m.prov||"sin proveedor"}${m.remito?" · remito "+m.remito:""}${m.lote?" · lote "+m.lote:""}`]:[m.tipo,m.motivo||""];
+    const t=m.t==="cx"?[`Paciente ${m.pac||"sin dato"}`,`Dr. ${m.cirujano} · quirófano ${m.qx}${q[3]?" · abierta sin usar":""}${m.estado==="entregada"?" · entregadas, falta cargar lo usado":""}${(f=>f&&f.f>0?` · usadas ${num(f.u)} · FALTAN ${num(f.f)} sin justificar`:"")(cxDif(m).find(x=>x.id===id))}`]:m.t==="cxc"?["Canasto compartido",`${m.nota?esc(m.nota)+" · ":""}sin asignar a ningún paciente${m.estado==="entregada"?" (canasto abierto)":""}`]:m.t==="ing"?["Ingreso",`${m.prov||"sin proveedor"}${m.remito?" · remito "+m.remito:""}${m.lote?" · lote "+m.lote:""}`]:[m.tipo,m.motivo||""];
     return {m,d:x.d,saldo,t,ok:!!hasta&&(m.ts||"")<=hasta}});
   const pend=rows.filter(r=>!r.ok).length;
   return `<div class="sec">${back}<h2>Libro de psicotrópicos</h2>
@@ -842,8 +862,9 @@ function shMov(id){ return ()=>{
   const t=movTxt(m);
   return `<div class="hd"><h2>${esc(t[0])}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">${fdate(m.fecha||m.ts)} · registró ${esc(m.por||"")} el ${fdate(m.ts)} ${esc((m.ts||"").slice(11,16))} UTC${t[1]?" · "+esc(t[1]):""}${m.pac?" · paciente "+esc(m.pac):""}</p>
+  ${m.t==="cx"&&m.cc?`<div class="btns"><button class="btn sm" data-a="ccver" data-id="${m.cc}">Ver el canasto compartido</button></div>`:""}${m.t==="cxc"?`<div class="btns"><button class="btn sm" data-a="ccver" data-id="${m.id}">Ver el canasto compartido</button></div>`:""}
   ${m.t==="cx"?eqTxt(m):""}${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span></span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
-  ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])} × ${money(it[2])}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}</span></span><span class="q">${money(it[1]*it[2])}</span></div>`).join("")}</div><div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>${m.mod?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
+  ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])} × ${money(it[2])}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}${it[5]?' · <span class="pill">compartido entre '+it[5]+' cirugías</span>':""}</span></span><span class="q">${money(it[1]*it[2])}</span></div>`).join("")}</div><div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>${m.mod?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
   ${m.anul?`<div class="banner">Anulado por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}. Motivo: ${esc(m.anul.motivo)}</div>`:
   !(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro"].includes(m.t)&&!can("admin"))?`<p class="note">Este registro lo cargó ${esc(m.por||"otra persona")}. Solo quien lo cargó o Paula pueden anularlo.</p>`:
   `<div class="card form"><label class="f full">Motivo de la anulación<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${m.id}">Anular este registro</button></div><p class="note full">El registro no se borra: queda tachado, con quién lo anuló y por qué, y el stock se recalcula.</p></div>`}`;
@@ -857,13 +878,41 @@ function shCierre(id){ return ()=>{
   <button class="btn pri" data-a="cierreok" data-id="${m.id}">Cerrar cirugía</button>
   <p class="note">Si dejás un casillero vacío se toma lo que debería haber vuelto. Lo que no volvió ni figura como usado queda como diferencia para Paula.</p>`;
 }}
+function shCC(id){ return ()=>{
+  const m=S.mov.find(x=>x.id===id), hd=`<div class="hd"><h2>Canasto compartido</h2><button class="btn sm" data-a="close">Cerrar</button></div>`; if(!m) return hd+'<p class="note">No se encontró.</p>';
+  const ab=!m.anul&&m.estado==="entregada", h=ccHijas(m.id), e=cxMap(m.ent), u=ccUsado(m.id), d=cxMap(m.dev), ids=[...new Set([...Object.keys(e),...Object.keys(u)])].filter(i=>P[i]);
+  return hd+`<p class="note">${fdate(m.fecha)} · ${esc(m.esp||"")}${m.nota?" · "+esc(m.nota):""} · entregó ${esc(m.por)}${m.cierre?" · cerró "+esc(m.cierre.por):""} · <span class="pill ${m.anul?"crit":ab?"warn":"ok"}">${m.anul?"Anulado":ab?"Abierto":"Cerrado"}</span></p>
+  ${ab?`<div class="btns">${can("cx")?`<button class="btn pri" data-a="ccnew" data-id="${m.id}">Agregar cirugía</button><button class="btn" data-a="cccomp" data-id="${m.id}" ${h.length<2?"disabled":""}>Repartir un insumo compartido</button>`:""}${can("farm")?`<button class="btn" data-a="cccerrar" data-id="${m.id}">Cerrar canasto</button>`:""}</div>`:""}
+  <h3>Cirugías (${h.length})</h3><div class="list">${h.length?h.map(c=>`<button class="row" data-a="mov" data-id="${c.id}"><span class="g"><span class="n">${esc(c.cirujano)} · ${esc(c.pac||"sin paciente")}</span><br><span class="s">Quirófano ${esc(c.qx)}${c.proc?" · "+esc(c.proc):""}${c.hIni?" · "+esc(c.hIni)+(c.hFin?" a "+esc(c.hFin):""):""} · cargó ${esc(c.por)}</span></span><span class="q">${(c.items||[]).length} insumos${can("fact")&&c.mod?`<small>a facturar ${money(c.fac??c.exc)}</small>`:""}</span></button>`).join(""):`<div class="empty">Todavía no se cargó ninguna cirugía.</div>`}</div>
+  <h3>Insumos</h3><div class="list">${ids.map(i=>{const r=Math.round(((e[i]||0)-(u[i]||0)-(ab?0:(d[i]||0)))*100)/100;return `<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · en cirugías ${num(u[i]||0)}${ab?"":" · volvió "+num(d[i]||0)}</span></span><span class="q">${ab?"quedan "+num(r):r>0?'<span class="pill crit">Falta '+num(r)+'</span>':r<0?'<span class="pill warn">Sobra '+num(-r)+'</span>':'<span class="pill ok">OK</span>'}</span></div>`}).join("")}</div>
+  ${!ab&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}${corrTxt(m)}
+  <div class="btns"><button class="btn sm" data-a="mov" data-id="${m.id}">Ver registro${!m.anul?" o anular":""}</button></div>
+  <p class="note">Cada cirugía se cobra con lo que tiene cargado, según su módulo. Lo que falte al cerrar y nadie cargó no se cobra a nadie: queda en Control de stock.</p>`;
+}}
+function shComp(id){ return ()=>{
+  const m=S.mov.find(x=>x.id===id), hd=`<div class="hd"><h2>Repartir un insumo compartido</h2><button class="btn sm" data-a="close">Cerrar</button></div>`; if(!m) return hd;
+  const h=ccHijas(m.id), ids=Object.keys(cxMap(m.ent)).filter(i=>P[i]).sort((a,b)=>P[a].n.localeCompare(P[b].n));
+  return hd+`<p class="note">Para lo que se usa entre varios pacientes, como una ampolla de fentanilo. Se divide en partes iguales solo entre las cirugías que marques. A cada médico se le cobra su parte solo si queda fuera del módulo.</p>
+  <div class="card form"><label class="f full">Insumo<select id="comp-prod">${ids.map(i=>`<option value="${i}">${esc(P[i].n)}</option>`).join("")}</select></label>
+  <label class="f">Cantidad total usada<input id="comp-q" inputmode="decimal" value="1"></label></div>
+  <h3>¿En qué cirugías se usó?</h3><div class="list">${h.map(c=>`<label class="row" style="cursor:pointer"><span class="g"><span class="n">${esc(c.cirujano)} · ${esc(c.pac||"sin paciente")}</span><br><span class="s">Quirófano ${esc(c.qx)}${c.proc?" · "+esc(c.proc):""}${c.hIni?" · "+esc(c.hIni):""}</span></span><input type="checkbox" data-compcx="${c.id}" style="width:22px;height:22px"></label>`).join("")}</div>
+  <button class="btn pri" data-a="compok" data-id="${m.id}">Repartir</button>`;
+}}
+function shCCCierre(id){ return ()=>{
+  const m=S.mov.find(x=>x.id===id), hd=`<div class="hd"><h2>Cerrar canasto compartido</h2><button class="btn sm" data-a="close">Cerrar</button></div>`; if(!m||m.anul||m.estado!=="entregada") return hd+'<p class="note">Este canasto ya no está abierto.</p>';
+  const e=cxMap(m.ent),u=ccUsado(m.id), ids=[...new Set([...Object.keys(e),...Object.keys(u)])].map(Number).filter(i=>P[i]);
+  return hd+`<p class="note">${fdate(m.fecha)}${m.nota?" · "+esc(m.nota):""} · ${ccHijas(m.id).length} cirugías cargadas. Contá lo que volvió y corregí donde no coincida. Si falta cargar alguna cirugía, hacelo antes de cerrar.</p>
+  <div class="list">${ids.map(i=>{const esp=Math.max(0,Math.round(((e[i]||0)-(u[i]||0))*100)/100);return `<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · en cirugías ${num(u[i]||0)}${(u[i]||0)>(e[i]||0)?' · <span class="pill warn">Se usó más de lo entregado</span>':""}</span></span><span class="step"><label class="s" style="margin-right:6px" for="dev-${i}">Volvió</label><input id="dev-${i}" data-dev="${i}" inputmode="decimal" placeholder="${esp}" aria-label="Cantidad devuelta" style="width:64px"></span></div>`}).join("")}</div>
+  <button class="btn pri" data-a="ccok" data-id="${m.id}">Cerrar canasto</button>
+  <p class="note">Si dejás un casillero vacío se toma lo que debería haber vuelto. Lo que no volvió ni está cargado en ninguna cirugía queda como "Falta" en Control de stock y no se le cobra a nadie.</p>`;
+}}
 function corrTxt(m){ if(!m.corr||!m.corr.length) return "";
   return `<div class="list">${m.corr.map(c=>{ const a=cxMap(c.antes),d=cxMap(c.despues), ch=[...new Set([...Object.keys(a),...Object.keys(d)])].filter(i=>(a[i]||0)!==(d[i]||0));
     return `<div class="row"><span class="g"><span class="n">Corregido por ${esc(c.por)} el ${fdate(c.ts)} ${esc((c.ts||"").slice(11,16))} UTC</span><br><span class="s">Motivo: ${esc(c.motivo)}</span><br><span class="s">Volvió: ${ch.map(i=>esc(P[i]?.n)+" "+num(a[i]||0)+" → "+num(d[i]||0)).join("; ")}</span></span></div>` }).join("")}</div>` }
 function shCorr(id){ return ()=>{
   const m=S.mov.find(x=>x.id===id); if(!m||m.estado!=="cerrada"||m.anul) return `<div class="hd"><h2>Corregir</h2><button class="btn sm" data-a="close">Cerrar</button></div><p class="note">Esta cirugía no está cerrada.</p>`;
-  const e=cxMap(m.ent),u=cxMap(m.items),d=cxMap(m.dev), ids=[...new Set([...Object.keys(e),...Object.keys(u)])].map(Number).filter(i=>P[i]);
-  return `<div class="hd"><h2>Corregir: ${esc(m.cirujano)} · quirófano ${esc(m.qx)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
+  const e=cxMap(m.ent),u=m.t==="cxc"?ccUsado(m.id):cxMap(m.items),d=cxMap(m.dev), ids=[...new Set([...Object.keys(e),...Object.keys(u)])].map(Number).filter(i=>P[i]);
+  return `<div class="hd"><h2>Corregir: ${m.t==="cxc"?"canasto compartido":esc(m.cirujano)+" · quirófano "+esc(m.qx)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">${fdate(m.fecha)} · cerró ${esc(m.cierre?.por||"")}. Cambiá solo el renglón que está mal. El valor anterior queda guardado con tu nombre y el motivo.</p>
   <div class="list">${ids.map(i=>`<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · usado ${num(u[i]||0)}</span></span><span class="step"><label class="s" style="margin-right:6px" for="cdev-${i}">Volvió</label><input id="cdev-${i}" data-cdev="${i}" inputmode="decimal" value="${num(d[i]||0)}" aria-label="Cantidad devuelta" style="width:64px"></span></div>`).join("")}</div>
   <label class="f">Motivo de la corrección<input id="corr-mot" placeholder="Obligatorio. Ej.: cargué como devueltas agujas que se usaron"></label>
@@ -928,6 +977,27 @@ const A={
   cxcons(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
     S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1]}))};saveCx();render();window.scrollTo(0,0)},
   cxcerrar(b){openSheet(shCierre(b.dataset.id))},
+  ccent(){S.cx={...nuevoCx(),paso:"cce",nota:""};saveCx();render();window.scrollTo(0,0)},
+  ccver(b){openSheet(shCC(b.dataset.id))},
+  ccnew(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada"){toast("Este canasto ya está cerrado.");return}
+    S.cx={...nuevoCx(),paso:"cc",cc:m.id,fecha:m.fecha,esp:m.esp||"Oftalmología",mod:(m.esp||"Oftalmología")==="Oftalmología"?"of":""};saveCx();closeSheet();render();window.scrollTo(0,0)},
+  ccadd(b){cxAdd(+b.dataset.id,1);render()},
+  cccomp(b){openSheet(shComp(b.dataset.id))},
+  async compok(b){
+    if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada"){toast("Este canasto ya está cerrado.");return}
+    const id=+($("#comp-prod")?.value||0), q=pf($("#comp-q")?.value||""); if(!P[id]){toast("Elegí el insumo.");return} if(!(q>0)){toast("Falta la cantidad.");return}
+    const sel=[...document.querySelectorAll("[data-compcx]")].filter(i=>i.checked).map(i=>i.dataset.compcx); if(sel.length<2){toast("Marcá al menos dos cirugías. Si lo usó un solo paciente, cargalo en su cirugía.");return}
+    const parte=Math.round(q/sel.length*10000)/10000, ts=new Date().toISOString(); let ok=true;
+    for(const cid of sel){ const c=S.mov.find(x=>x.id===cid); if(!c)continue;
+      const items=[...(c.items||[]),[id,parte,C.pr[id],0,0,sel.length]];
+      const k=calcMod(items.map(it=>({id:it[0],q:it[1],pr:it[2]||0})),c.mod);
+      ok=await updDoc("mov",cid,{items,inc:Math.round(k.inc),exc:Math.round(k.exc),fac:Math.round(k.fac),rev:k.cob.filter(i=>prViejo(i,c.fecha)),comp:[...(c.comp||[]),{por:S.user,ts,cc:m.id,id,q,n:sel.length}]})&&ok }
+    openSheet(shCC(m.id)); toast(ok?`Repartido: ${num(parte)} para cada una de las ${sel.length} cirugías.`:"No se pudo guardar en todas las cirugías. Revisá el canasto."); render() },
+  cccerrar(b){openSheet(shCCCierre(b.dataset.id))},
+  async ccok(b){
+    if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada")return; const dev=[];
+    for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
+    if(await updDoc("mov",m.id,{estado:"cerrada",dev,cierre:{por:S.user,ts:new Date().toISOString()}})){ const n=cxDif({...m,estado:"cerrada",dev}).length; closeSheet(); toast(n?"Canasto cerrado con "+n+" diferencia(s). Quedan en Control de stock.":"Canasto cerrado. Todo coincide."); render() } },
   cxcorr(b){openSheet(shCorr(b.dataset.id))},
   async corrok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.estado!=="cerrada"||m.anul)return;
@@ -935,7 +1005,7 @@ const A={
     const dev=[]; for(const i of document.querySelectorAll("[data-cdev]")){ const v=i.value.trim()===""?"0":i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades.");return} if(c>0)dev.push([+i.dataset.cdev,c]) }
     const a=cxMap(m.dev),d=cxMap(dev); if(![...new Set([...Object.keys(a),...Object.keys(d)])].some(i=>(a[i]||0)!==(d[i]||0))){toast("No cambiaste ninguna cantidad.");return}
     const corr=[...(m.corr||[]),{por:S.user,ts:new Date().toISOString(),motivo:mot,antes:m.dev||[],despues:dev}];
-    if(await updDoc("mov",m.id,{dev,corr})){ const n=cxDif({...m,dev}).length; openSheet(shMov(m.id)); toast(n?"Corregido. Quedan "+n+" diferencia(s).":"Corregido. Ahora todo coincide."); render() } },
+    if(await updDoc("mov",m.id,{dev,corr})){ const n=cxDif({...m,dev}).length; openSheet(m.t==="cxc"?shCC(m.id):shMov(m.id)); toast(n?"Corregido. Quedan "+n+" diferencia(s).":"Corregido. Ahora todo coincide."); render() } },
   async cierreok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.estado!=="consumo")return; const dev=[];
     for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
@@ -943,6 +1013,12 @@ const A={
   },
   async cxsave(b){
     if(needUser())return; const d=S.cx, repetir=!!b.dataset.rep, paso=d.paso||"dir";
+    if(paso==="cce"){
+      const ent=d.items.filter(it=>it.q>0).map(it=>[it.id,it.q]); if(!ent.length){toast("El canasto está vacío.");return}
+      if(await addDoc("mov",{t:"cxc",fecha:d.fecha,esp:d.esp,nota:String(d.nota||"").trim(),estado:"entregada",ent})){ S.cx=nuevoCx(); saveCx(); toast("Canasto compartido entregado. Ahora se cargan las cirugías."); render(); window.scrollTo(0,0) }
+      return }
+    if(paso==="cc"){ const c0=S.mov.find(x=>x.id===d.cc); if(!c0||c0.anul||c0.estado!=="entregada"){toast("El canasto ya está cerrado o anulado.");return}
+      if(!d.pac.trim()){toast("Falta el paciente.");$("#cx-pac")?.focus();return} }
     if(!d.cirujano.trim()){toast("Falta el cirujano.");return}
     const hdr={fecha:d.fecha,qx:d.qx,esp:d.esp,cirujano:d.cirujano.trim(),proc:d.proc.trim(),pac:d.pac.trim(),mod:d.mod||""};
     const moS=modById(d.mod); if(moS)hdr.modP=moS.precio;
@@ -957,6 +1033,9 @@ const A={
     const body={...hdr,inc:Math.round(c.inc),exc:Math.round(c.exc),fac:Math.round(c.fac),rev:c.cob.filter(id=>prViejo(id,d.fecha)),items:d.items.map(it=>[it.id,it.q,C.pr[it.id],it.nu?1:0,it.k?Math.max(0,Math.round((it.k-it.q)*100)/100):0])};
     if(paso==="cons"){
       if(await updDoc("mov",d.eid,{...body,estado:"consumo",cons:{por:S.user,ts:new Date().toISOString()}})){ S.cx=nuevoCx(); saveCx(); toast("Consumo guardado. Falta que farmacia cierre con la devolución."); render(); window.scrollTo(0,0) }
+      return }
+    if(paso==="cc"){ body.cc=d.cc; body.items=body.items.filter(it=>it[1]>0); if(!body.items.length){toast("No hay insumos cargados.");return}
+      if(await addDoc("mov",{t:"cx",...body})){ S.cx=repetir?{...d,pac:"",items:d.items.map(it=>({...it,nu:false}))}:nuevoCx(); saveCx(); toast(repetir?"Guardada. Cargá el siguiente paciente.":"Cirugía guardada en el canasto."); render(); window.scrollTo(0,0); if(!repetir)openSheet(shCC(d.cc)) }
       return }
     const ok=await addDoc("mov",{t:"cx",...body});
     if(ok){const keep={fecha:d.fecha,qx:d.qx,esp:d.esp,mod:d.mod,cirujano:d.cirujano,paso:"dir"};
@@ -1106,6 +1185,7 @@ const A={
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
     const propiaSinPedir=m.t==="oc"&&m.por===S.user&&ocParaPedir(m), deLista=m.t==="ped"&&can("armaoc");
     if(!(propiaSinPedir||deLista)&&(!(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro"].includes(m.t)&&!can("admin")))){toast("Tu usuario no puede anular este registro.");return}
+    if(m.t==="cxc"&&ccHijas(m.id).length){toast("Primero anulá las cirugías cargadas en este canasto.");return}
     let mot=m.t==="ped"?"Quitado de la lista":($("#an-mot")?.value.trim()||"");
     if(!mot){toast("El motivo es obligatorio.");return}
     if(await updDoc("mov",m.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:mot}})){toast(m.t==="ped"?"Quitado.":"Registro anulado."); if(m.t==="oc"){for(const x of S.mov.filter(x=>x.t==="ped"&&x.oc===m.id))await updDoc("mov",x.id,{estado:"pendiente",oc:""})} if(m.t!=="ped")closeSheet(); render()}
