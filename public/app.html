@@ -641,11 +641,12 @@ function shMed(id){ return ()=>{ const m=S.mov.find(x=>x.id===id), mo=m&&modById
   ${Math.abs(cm.fac-tot)>1?`<p class="note">El detalle está calculado con los precios de hoy (${money(cm.fac)}). El total es el que quedó guardado al cargar la cirugía.</p>`:""}
   ${MED?"":`<div class="btns"><button class="btn" data-a="mov" data-id="${m.id}">Ver todo lo usado en la cirugía</button></div>`}` }}
 /* detalle por producto de un cargo traído de la planilla de consumo en papel */
-function shCargo(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m||!Array.isArray(m.det))return ""; const r=1+(+m.rec||0), sum=m.det.reduce((a,d)=>a+d[1]*d[2]*r,0);
+function shCargo(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m||!Array.isArray(m.det))return ""; const r=1+(+m.rec||0), dia=m.det.reduce((a,d)=>a+d[1]*d[2]*r,0), pt=Array.isArray(m.parte)&&m.parte[1]>0?m.parte:null, sum=pt?dia*pt[0]/pt[1]:dia;
   return `<div class="hd"><h2>${esc(m.tipo==="otro"?(m.nota||"Cargo"):CARGOS[m.tipo]||"Cargo")}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">${fdate(m.fecha)} · ${esc(m.med||"")}${m.origen?" · "+esc(m.origen):""}</p>
   <div class="list">${m.det.map(d=>`<div class="row"><span class="g"><span class="n">${esc(d[0])}</span><br><span class="s">${num(d[1])} × ${money(d[2])}${m.rec?" + "+Math.round(m.rec*100)+" %":""}</span></span><span class="q">${money(d[1]*d[2]*r)}</span></div>`).join("")}</div>
-  <div class="total"><span>Suma del detalle</span><span>${money(sum)}</span></div>
+  ${pt?`<div class="total"><span>Total de la planilla del día</span><span>${money(dia)}</span></div><p class="note">La planilla de ese día es compartida entre médicos: ${pt[1]} cirugías en total, se reparte en partes iguales. A esta cuenta le tocan ${pt[0]} de ${pt[1]}.</p>`:""}
+  <div class="total"><span>${pt?"Parte de esta cuenta":"Suma del detalle"}</span><span>${money(sum)}</span></div>
   <div class="total"><span>Cobrado en la cuenta</span><span>${money(m.monto)}</span></div>
   ${Math.abs(sum-m.monto)>1?`<p class="note"><span class="pill warn">No coincide</span> La planilla de consumo suma ${money(sum)} y en la cuenta corriente figura ${money(m.monto)}. Diferencia: ${money(m.monto-sum)}.</p>`:""}
   ${MED?"":`<div class="btns"><button class="btn" data-a="mov" data-id="${m.id}">Ver el registro</button></div>`}` }}
@@ -1025,7 +1026,7 @@ const A={
       if(await updDoc("mov",id,{anul:{por:S.user,ts,motivo:String(j.motivoAnular||"Reemplazado por una carga nueva del historial")}})) na++ }
     for(const c of j.cargos||[]){ if(!ok(c)||!(c.tipo in CARGOS)||!isFinite(+c.monto))continue;
       const d={t:"mcargo",med:String(c.med),tipo:c.tipo,fecha:String(c.fecha),pac:String(c.pac||""),monto:+c.monto,nota:String(c.nota||""),origen:org,por:S.user,ts};
-      if(Array.isArray(c.det)){ d.det=c.det.filter(x=>Array.isArray(x)&&isFinite(+x[1])&&isFinite(+x[2])).map(x=>[String(x[0]),+x[1],+x[2]]); d.rec=+c.rec||0 }
+      if(Array.isArray(c.det)){ d.det=c.det.filter(x=>Array.isArray(x)&&isFinite(+x[1])&&isFinite(+x[2])).map(x=>[String(x[0]),+x[1],+x[2]]); d.rec=+c.rec||0; if(Array.isArray(c.parte)&&+c.parte[0]>0&&+c.parte[1]>0) d.parte=[+c.parte[0],+c.parte[1]] }
       await db.collection("mov").doc(c.id).set(d); nc++ }
     for(const c of j.pagos||[]){ if(!ok(c)||!(+c.monto>0))continue;
       await db.collection("mov").doc(c.id).set({t:"mcobro",med:String(c.med),fecha:String(c.fecha),monto:+c.monto,medio:String(c.medio||""),origen:org,por:S.user,ts}); np++ }
