@@ -1112,8 +1112,10 @@ const A={
       const d={t:"mcargo",med:String(c.med),tipo:c.tipo,fecha:String(c.fecha),pac:String(c.pac||""),monto:+c.monto,nota:String(c.nota||""),origen:org,por:S.user,ts};
       if(dt){ d.det=dt; d.rec=+c.rec||0; if(pt)d.parte=pt }
       await db.collection("mov").doc(c.id).set(d); nc++ }
-    for(const c of j.pagos||[]){ if(!ok(c)||!(+c.monto>0))continue;
-      await db.collection("mov").doc(c.id).set({t:"mcobro",med:String(c.med),fecha:String(c.fecha),monto:+c.monto,medio:String(c.medio||""),origen:org,por:S.user,ts}); np++ }
+    for(const c of j.pagos||[]){ if(!ok(c)||!(+c.monto>0||+c.usd>0)||!(+c.monto>=0))continue;
+      const d={t:"mcobro",med:String(c.med),fecha:String(c.fecha),monto:+c.monto,medio:String(c.medio||""),origen:org,por:S.user,ts};
+      if(+c.usd>0){ d.usd=+c.usd; d.tc=+c.tc>0?+c.tc:0 } if(c.fact==="A"||c.fact==="B")d.fact=c.fact; if(c.pac)d.pac=String(c.pac); if(c.nota)d.nota=String(c.nota);
+      await db.collection("mov").doc(c.id).set(d); np++ }
     for(const c of j.cirugias||[]){ if(!c.id||!/^h-[\w-]{1,60}$/.test(c.id)||ya.has(c.id)||!c.med||!c.fecha)continue;
       await db.collection("mov").doc(c.id).set({t:"mhist",med:String(c.med),fecha:String(c.fecha),pac:String(c.pac||""),proc:String(c.proc||""),esp:String(c.esp||""),qx:String(c.qx||""),hIni:String(c.hIni||""),hFin:String(c.hFin||""),mod:+c.mod||0,ext:+c.ext||0,ins:+c.ins||0,nota:String(c.nota||""),origen:String(c.origen||org),por:S.user,ts}); n++ }
     toast(n+nc+np+na+nd?`Historial cargado: ${n} cirugías, ${nc} cargos, ${np} pagos${na?", "+na+" registros anteriores reemplazados":""}${nd?", "+nd+" cargos con detalle por producto agregado":""}.`:"No había nada nuevo para cargar."); render() },
