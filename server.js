@@ -294,7 +294,7 @@ async function handleMed(req, res, url, p) {
   if (p === "/m/api/docs" && req.method === "GET") {
     const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
     const r = await pool.query(`SELECT col, id, data, seq FROM docs WHERE col = 'mov' AND seq > $1 AND (
-        (data->>'t' = 'cx' AND data->>'cirujano' = $2) OR (data->>'t' IN ('mcargo','mcobro','mficha') AND data->>'med' = $2))
+        (data->>'t' = 'cx' AND data->>'cirujano' = $2) OR (data->>'t' IN ('mcargo','mcobro','mficha','mhist') AND data->>'med' = $2))
       ORDER BY seq LIMIT 5000`, [since, med]);
     const max = r.rows.length ? r.rows[r.rows.length - 1].seq : since;
     return send(res, 200, { seq: String(max), docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
