@@ -26,3 +26,11 @@ DATABASE_URL=postgres://... APP_PASSWORD=algo npm start
 ## Actualizar la app
 
 La página es la misma del prototipo en Claude. Para actualizarla, reemplazar `public/app.html` y subir el cambio: Render vuelve a publicar solo.
+
+## Portal del médico
+
+Cada médico entra en `/medico` con un código personal y ve solo su cuenta (cirugías, medicación fuera del módulo, electrocardiogramas, cafetería, pagos y saldo) y su ficha (matrícula, títulos y seguro de mala praxis, opcionales). No usa la clave del equipo.
+
+- El código lo genera Juan desde Más > Cuenta de cada médico, con la clave de Dirección puesta. Se muestra una sola vez; en la tabla `medicos` se guarda solo su huella. Generar uno nuevo anula el anterior.
+- El servidor le manda al médico únicamente los registros con su nombre (`/m/api/docs`). Lo único que puede escribir son renglones nuevos de su ficha.
+- El nombre del médico tiene que ser igual al que se carga como cirujano en las cirugías.
