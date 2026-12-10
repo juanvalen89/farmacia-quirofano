@@ -299,7 +299,8 @@ function vencen(dias){
 const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"}];
 const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circulante: solo carga el consumo de la cirugía",adm:"Administración",dir:"Acceso total"};
 const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["anultodo","Anular registros de otra persona"]];
-const CTRL0={291:"E",325:"E",310:"E",308:"P",283:"P",277:"P",306:"P",347:"P"};
+// Drogas que van al libro (según farmacia: fentanilo, remifentanilo, morfina y ketamina). Paula o Juan pueden sumar o quitar otras desde la ficha del producto.
+const CTRL0={291:"E",325:"E",310:"E",306:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
 const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>p!=="armaoc"),dir:PERM_TXT.map(x=>x[0])};
 function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
@@ -785,7 +786,7 @@ function vLibro(){
     return {m,d:x.d,saldo,t,ok:!!hasta&&(m.ts||"")<=hasta}});
   const pend=rows.filter(r=>!r.ok).length;
   return `<div class="sec">${back}<h2>Libro de psicotrópicos</h2>
-  <p class="note">Se arma solo con lo registrado en cirugías, ingresos y bajas. Sirve para pasar al libro oficial, que sigue firmando el director médico. La lista de drogas controladas es una propuesta a validar.</p>
+  <p class="note">Se arma solo con lo registrado en cirugías, ingresos y bajas. Sirve para pasar al libro oficial, que sigue firmando el director médico. Hoy van al libro fentanilo, remifentanilo, morfina y ketamina.${can("ctrl")?" Para sumar o quitar una droga, abrí su ficha y cambiá \"Medicación controlada\".":""} Lo ya registrado de otras drogas no se borra: sigue en Movimientos.</p>
   <div class="seg">${ids.map(i=>`<button data-a="librosel" data-id="${i}" aria-pressed="${i===id}">${esc(P[i].n)}</button>`).join("")}</div></div>
   <div class="sec"><h3>${esc(p.n)} · ${CTRL_N[C.ctrl[id]]}</h3>
   <div class="kpis"><div class="kpi"><b>${num(C.st[id])}</b><span>saldo actual</span></div><div class="kpi ${pend?"warn":""}"><b>${pend}</b><span>líneas sin pasar al libro</span></div></div>
