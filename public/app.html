@@ -115,6 +115,12 @@ const HIST = [["May",15019737],["Jun",15309699],["Jul",20391345],["Ago",15974242
 const PROVS = ["GF Sur","Dnfarma","Farmacia Magister","Covidien","Icom","Atramat","Martorani","BS Medical","Lasante","Otro"];
 const MIN_MARTORANI = 400000;
 const DIAS_MIN = 10, DIAS_REPO = 30;
+/* Mínimo sugerido (pedido de Juan, 2026-12-10), calculado con el Excel de stock (salidas diarias del 4/5 al 26/11, 140 días hábiles).
+   id: [mínimo sugerido, criterio, días con salida, consumo promedio por mes (20 días hábiles)].
+   Criterio "r": lo que salió en 10 días hábiles seguidos, en las quincenas de más uso (9 de cada 10 quincenas quedan cubiertas).
+   Criterio "e": uso esporádico (menos de 5 días con salida): la mayor salida de un solo día. Productos sin salidas: sin mínimo.
+   No reemplaza nada hasta que Paula o Juan lo aprueban: se guarda como registro t:"min" con quién y cuándo. */
+const MIN_SUG = {"1":[2,"r",10,1.6],"2":[1,"e",1,0.1],"3":[1,"e",1,0.1],"4":[45,"r",108,67.0],"5":[39,"r",116,64.6],"6":[6,"r",21,5.6],"8":[8,"r",28,7.9],"9":[3,"r",11,2.1],"10":[62,"r",78,89.9],"11":[3,"r",5,1.7],"12":[168,"r",131,271.1],"13":[40,"r",55,46.7],"14":[62,"r",108,95.9],"15":[16,"r",68,18.1],"16":[98,"r",113,144.0],"17":[20,"r",79,25.7],"18":[33,"r",87,43.3],"19":[1,"e",1,0.1],"20":[1,"e",1,0.1],"21":[7,"r",7,3.1],"22":[9,"r",25,8.7],"23":[52,"r",67,66.0],"24":[2,"e",3,0.6],"25":[1,"e",2,0.3],"26":[1,"r",6,0.9],"27":[2,"r",12,2.3],"28":[2,"r",7,1.1],"29":[5,"r",18,4.1],"30":[10,"r",48,14.1],"31":[3,"r",11,2.0],"32":[3,"r",7,2.3],"33":[1,"e",1,0.1],"34":[3,"r",13,2.6],"35":[91,"r",39,116.0],"36":[3,"e",4,1.0],"37":[1,"e",2,0.3],"38":[2,"r",6,1.1],"39":[16,"r",66,20.4],"40":[1,"e",1,0.1],"41":[3,"r",14,2.9],"44":[76,"r",118,118.6],"45":[2,"e",4,0.7],"46":[6,"r",23,6.6],"47":[2,"e",2,0.6],"48":[4,"r",16,3.4],"49":[5,"r",19,4.9],"50":[288,"r",131,477.9],"51":[33,"r",44,45.4],"52":[5,"r",31,5.6],"53":[1,"r",6,0.9],"54":[12,"r",75,15.4],"55":[1,"e",2,0.3],"56":[35,"r",101,54.9],"57":[1,"e",2,0.3],"58":[10,"r",33,12.1],"59":[2,"e",3,0.6],"60":[6,"r",22,6.0],"61":[260,"r",133,385.6],"62":[66,"r",126,98.3],"63":[91,"r",122,136.1],"64":[1,"e",2,0.3],"65":[10,"r",34,10.7],"66":[20,"r",50,23.7],"67":[99,"r",114,149.4],"68":[49,"r",104,75.7],"69":[32,"r",85,43.6],"70":[92,"r",121,146.3],"71":[10,"r",54,13.9],"72":[21,"r",55,25.6],"73":[3,"r",9,1.6],"74":[3,"r",6,3.0],"75":[10,"e",2,1.6],"77":[86,"r",131,144.4],"78":[8,"r",32,6.9],"79":[33,"r",69,45.0],"80":[43,"r",111,61.7],"81":[12,"r",64,17.0],"82":[1,"e",1,0.1],"83":[5,"r",20,5.1],"84":[2,"r",5,0.9],"86":[17,"r",56,23.4],"87":[28,"r",47,38.0],"88":[64,"r",128,96.1],"89":[106,"r",132,163.3],"90":[32,"r",104,43.7],"91":[3,"r",14,4.4],"92":[4,"r",13,3.3],"93":[125,"r",114,200.9],"94":[95,"r",118,140.1],"95":[102,"r",123,160.6],"96":[79,"r",101,110.9],"97":[27,"r",90,37.7],"98":[6,"e",4,1.7],"99":[10,"e",2,1.6],"101":[10,"e",1,1.4],"102":[6,"r",11,5.9],"103":[6,"r",6,3.6],"106":[5,"r",31,5.6],"108":[7,"e",1,1.0],"109":[64,"r",120,107.1],"110":[5,"r",36,6.3],"111":[1,"e",3,0.4],"112":[24,"r",7,10.6],"113":[20,"r",36,25.7],"114":[11,"r",24,10.9],"116":[2,"r",9,1.4],"117":[4,"r",21,3.4],"118":[13,"r",92,19.3],"120":[20,"r",70,23.3],"121":[50,"r",11,23.9],"122":[48,"r",102,72.9],"123":[29,"e",1,4.1],"124":[2,"r",9,1.6],"125":[1,"e",1,0.1],"126":[2,"r",8,5.6],"128":[5,"r",29,5.0],"131":[1,"r",8,1.3],"133":[2,"e",2,0.4],"134":[89,"r",112,121.6],"135":[4,"r",17,4.0],"147":[1,"e",1,0.1],"148":[9,"r",56,9.7],"149":[3,"r",17,2.7],"150":[1,"e",3,0.4],"157":[2,"r",10,1.4],"158":[1,"r",5,0.7],"159":[1,"e",1,0.1],"160":[1,"e",1,0.1],"161":[5,"r",11,3.7],"164":[11,"r",64,14.3],"165":[12,"r",62,15.3],"166":[1,"e",1,0.1],"167":[18,"r",42,23.7],"170":[3,"e",1,0.4],"172":[1,"e",1,0.1],"174":[5,"r",12,3.9],"176":[4,"r",5,1.4],"177":[6,"r",10,3.0],"179":[1,"e",1,0.1],"180":[2,"e",3,0.6],"181":[4,"r",7,2.4],"182":[1,"e",1,0.1],"183":[17,"r",39,21.0],"186":[2,"r",11,1.9],"187":[3,"r",8,2.6],"190":[18,"r",47,22.0],"191":[1,"e",1,0.1],"192":[2,"e",3,0.7],"193":[5,"r",27,4.6],"195":[17,"r",45,19.1],"196":[1,"e",1,0.1],"199":[17,"r",43,16.6],"202":[4,"r",12,3.4],"204":[15,"r",40,17.0],"207":[2,"r",6,1.1],"208":[1,"e",1,0.1],"210":[19,"r",50,24.3],"211":[14,"r",60,16.1],"212":[3,"r",14,2.6],"213":[2,"e",2,0.4],"214":[16,"r",46,16.6],"215":[9,"r",40,9.4],"216":[7,"r",13,3.9],"219":[2,"e",4,1.0],"220":[1,"e",1,0.1],"224":[34,"r",56,39.9],"225":[9,"r",14,4.1],"226":[2,"e",2,0.6],"227":[2,"r",7,1.7],"229":[1,"r",5,0.7],"230":[1,"e",4,0.6],"233":[8,"r",7,4.3],"234":[18,"r",40,21.0],"235":[22,"e",1,3.1],"236":[6,"e",3,1.1],"237":[1,"e",1,0.1],"238":[2,"e",4,0.7],"241":[19,"r",45,25.1],"242":[3,"e",1,0.4],"244":[4,"r",18,3.6],"246":[5,"r",7,3.3],"247":[6,"e",2,1.0],"248":[3,"e",1,0.4],"250":[3,"r",6,1.3],"251":[4,"r",5,3.1],"252":[2,"e",4,0.7],"253":[3,"r",16,2.9],"254":[59,"r",96,84.6],"255":[4,"r",6,2.7],"256":[1,"e",1,0.1],"257":[32,"r",114,46.3],"258":[5,"e",3,1.0],"261":[1,"e",2,0.3],"262":[2,"r",7,1.3],"263":[13,"r",77,16.4],"264":[1,"e",1,0.1],"265":[15,"r",96,22.6],"266":[1,"e",1,0.1],"267":[34,"r",100,51.0],"270":[1,"e",3,0.4],"271":[12,"r",74,16.3],"272":[54,"r",124,78.6],"273":[1,"e",1,0.1],"274":[9,"r",58,11.6],"275":[21,"e",1,3.0],"276":[3,"r",11,6.7],"277":[1,"e",1,0.1],"278":[2,"r",9,1.3],"279":[20,"e",1,2.9],"280":[65,"r",130,104.4],"281":[2,"r",8,1.3],"284":[42,"r",75,60.4],"286":[14,"r",69,20.1],"287":[1,"e",1,0.1],"288":[24,"r",85,35.6],"289":[13,"r",72,17.7],"290":[15,"r",87,20.4],"291":[26,"r",120,41.4],"292":[27,"r",103,42.1],"293":[1,"r",6,1.1],"294":[23,"e",1,3.3],"295":[3,"r",12,2.1],"298":[1,"e",1,0.1],"301":[4,"r",27,4.0],"304":[5,"e",1,0.7],"305":[43,"r",103,61.7],"306":[4,"r",29,4.1],"307":[1,"e",2,0.3],"308":[40,"r",128,65.3],"309":[1,"e",2,0.3],"310":[1,"r",8,1.1],"311":[2,"r",10,1.4],"312":[20,"r",102,29.9],"313":[6,"r",10,5.1],"314":[13,"e",1,1.9],"315":[4,"r",31,4.7],"316":[29,"r",104,41.9],"318":[18,"e",2,2.7],"319":[2,"e",1,0.3],"320":[1,"e",3,0.4],"321":[90,"r",118,131.7],"322":[24,"r",106,32.9],"323":[55,"r",118,86.7],"324":[2,"e",4,0.7],"325":[13,"r",89,18.4],"326":[6,"r",45,7.1],"327":[2,"e",1,0.3],"328":[2,"e",1,0.3],"329":[1,"r",5,0.9],"330":[2,"e",4,0.7],"331":[1,"r",5,0.9],"333":[2,"e",2,0.4],"334":[7,"e",1,1.0],"335":[17,"r",82,20.0],"336":[24,"r",64,27.4],"337":[109,"e",3,18.6],"338":[2,"r",5,1.1],"339":[13,"r",36,10.9],"340":[43,"r",105,95.1],"341":[123,"r",114,177.1],"342":[3,"e",3,0.7],"343":[27,"r",101,33.7],"344":[15,"r",57,14.4],"345":[9,"e",2,1.4],"346":[1,"e",4,0.6],"347":[4,"r",23,3.6],"348":[2,"r",17,2.6],"349":[4,"r",26,4.0],"350":[12,"r",62,16.0],"351":[7,"e",3,1.3],"353":[1,"e",2,0.3],"354":[13,"r",34,8.1],"355":[37,"r",108,55.4],"356":[2,"r",11,1.6],"357":[1,"e",2,0.3],"358":[5,"e",2,1.3],"359":[1,"e",1,0.1]};
 const RUBRO = {D:"Descartables",S:"Suturas",M:"Medicación"};
 const KITS_BASE = [
   {id:"k-oft",nombre:"Oftalmología",esp:"Oftalmología",items:[[56,1]],base:true},
@@ -234,7 +240,7 @@ async function init(){
   if(d){
     db=d; S.mode="db"; window.claude.use("assets").then(a=>{assetsApi=a;render()}).catch(()=>{}); const t=setTimeout(()=>{S.stale=true;render()},10000);
     const onErr=()=>{clearTimeout(t);S.stale=true;render()};
-    db.collection("mov").onSnapshot(s=>{ if(!s.metadata.fromCache){clearTimeout(t);S.stale=false} S.mov=s.docs.map(x=>({id:x.id,...x.data()})); changed() },onErr);
+    db.collection("mov").onSnapshot(s=>{ if(!s.metadata.fromCache){clearTimeout(t);S.stale=false;S.synced=true} S.mov=s.docs.map(x=>({id:x.id,...x.data()})); changed() },onErr);
     db.collection("kits").onSnapshot(s=>{ S.kits=s.docs.map(x=>({id:x.id,...x.data()})); changed() },onErr);
   } else {
     S.mode="local"; S.mov=ls("fq_mov")||[]; S.kits=ls("fq_kits")||[];
@@ -288,19 +294,45 @@ function compute(){
     else if(m.t==="ing"){ if(st[m.prod]==null)continue; st[m.prod]+=m.cant; if(m.precio>0){pr[m.prod]=m.oc?m.precio:m.precio/(1+ivaDe(m.prod,iva0)/100);prF[m.prod]=(m.fecha||m.ts||"").slice(0,10)} if(m.venc)(lots[m.prod]=lots[m.prod]||[]).push(m); add(m.prod,{m,d:m.cant}) }
     else if(m.t==="aj"){ if(st[m.prod]==null)continue; st[m.prod]+=m.delta; add(m.prod,{m,d:m.delta}) }
   }
-  const ctrl={...CTRL0}, libro={}, cod={}, codOf={}, iva={};
+  const ctrl={...CTRL0}, libro={}, cod={}, codOf={}, iva={}, mins={}, minBy={};
   for(const m of ms){ if(m.anul)continue; if(m.t==="cod"){ if(codOf[m.prod])delete cod[codOf[m.prod]]; codOf[m.prod]=m.cod; if(m.cod)cod[m.cod]=m.prod } else if(m.t==="iva"){ iva[m.prod]=m.v } }
-  for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ if(m.v)ctrl[m.prod]=m.v; else delete ctrl[m.prod] } else if(m.t==="libro"){ libro[m.prod]=m.hasta } }
+  for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ if(m.v)ctrl[m.prod]=m.v; else delete ctrl[m.prod] } else if(m.t==="libro"){ libro[m.prod]=m.hasta } else if(m.t==="min"){ for(const k in m.mins||{}){ if(m.mins[k]===""||m.mins[k]==null){delete mins[k];delete minBy[k]} else {mins[k]=+m.mins[k];minBy[k]=m} } } }
   const modpr={}; for(const m of [...S.mov].filter(m=>m.t==="modpr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) modpr[m.esp+":"+m.mod]=m.precio;
-  C={st,pr,prF,lots,movs,ctrl,libro,cod,codOf,iva,modpr};
+  C={st,pr,prF,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr};
 }
-function minOf(p){return p.cd>0?Math.ceil(p.cd*DIAS_MIN):0}
+/* Mínimo vigente: el aprobado por Paula o Juan; si no hay, el automático de siempre (10 días hábiles de consumo). */
+function minAprob(id){return C.mins&&C.mins[id]!==undefined}
+function minAuto(p){return p.cd>0?Math.ceil(p.cd*DIAS_MIN):0}
+function minOf(p){return minAprob(p.id)?C.mins[p.id]:minAuto(p)}
+function minTxt(p){return minAprob(p.id)?"mínimo":"mínimo propuesto"}
 function estado(p){
   const s=C.st[p.id], mn=minOf(p);
-  if(p.cd<=0) return s>0?["mute","Sin consumo"]:["mute","Sin stock ni consumo"];
+  if(p.cd<=0&&!(mn>0)) return s>0?["mute","Sin consumo"]:["mute","Sin stock ni consumo"];
   if(s<=0) return ["crit","Sin stock"];
   if(s<mn) return ["warn","Bajo mínimo"];
   return ["ok","OK"];
+}
+/* Alerta automática de stock mínimo (pedido de Juan, 2026-12-10): cuando un producto queda por debajo del mínimo,
+   se anota solo en la lista de compras (t:"ped", auto:true, por:"Automático"), sin que nadie tenga que anotarlo.
+   No se anota si ya está en la lista o en una orden abierta, ni si alguien quitó la alerta automática después del último ingreso.
+   Id fijo por producto y día: si dos celulares lo detectan a la vez, queda un solo registro. */
+function sugCant(p){const s=C.st[p.id],mn=minOf(p);return Math.max(1,Math.ceil(p.cd*DIAS_REPO-s),Math.ceil(mn-s))}
+function bajoMin(){return PL.filter(p=>["crit","warn"].includes(estado(p)[0])&&minOf(p)>0)}
+function autoFaltantes(){
+  const pen=new Set(S.mov.filter(m=>m.t==="ped"&&!m.anul&&(m.estado||"pendiente")==="pendiente").map(m=>m.prod));
+  const enOc=new Set(S.mov.filter(m=>m.t==="oc"&&!m.anul&&ocEstado(m)[0]!=="ok").flatMap(o=>(o.lines||[]).map(l=>l[0])));
+  const ult={}; for(const m of S.mov) if(m.t==="ing"&&!m.anul&&(m.ts||"")>(ult[m.prod]||"")) ult[m.prod]=m.ts;
+  const quit=new Set(S.mov.filter(m=>m.t==="ped"&&m.auto&&m.anul&&(m.ts||"")>(ult[m.prod]||"")).map(m=>m.prod));
+  return bajoMin().filter(p=>!pen.has(p.id)&&!enOc.has(p.id)&&!quit.has(p.id));
+}
+let autoBusy=false;
+async function autoFalt(){
+  if(!db||MED||!S.synced||S.stale||!S.user||autoBusy) return;
+  const l=autoFaltantes(); if(!l.length) return;
+  autoBusy=true; const d=today().replace(/-/g,"");
+  try{ for(const p of l){ const id="auto-"+p.id+"-"+d; if(S.mov.some(m=>m.id===id)) continue; const s=C.st[p.id],mn=minOf(p);
+      await db.collection("mov").doc(id).set({t:"ped",prod:p.id,cant:sugCant(p),prov:"",estado:"pendiente",auto:true,motivo:"Quedó con "+num(s)+" y el mínimo es "+num(mn),por:"Automático",vio:S.user,ts:new Date().toISOString()}) } }
+  catch(e){} finally{ autoBusy=false }
 }
 function vencProd(id){ if(!(C.st[id]>0)||!C.lots[id])return null; const v=C.lots[id].map(l=>l.venc).sort()[0]; const d=Math.round((new Date(v)-new Date(today()))/864e5); return {v,d,c:d<0?"crit":d<=60?"warn":""} }
 function kitsAll(){
@@ -317,16 +349,16 @@ function vencen(dias){
 /* ---------- usuarios y permisos ---------- */
 const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"}];
 const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circulante: solo carga el consumo de la cirugía",adm:"Administración",dir:"Acceso total"};
-const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["anultodo","Anular registros de otra persona"]];
+const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["verctrl","Ver control de stock y diferencias al cerrar cirugías"],["min","Aprobar y cambiar el stock mínimo"],["anultodo","Anular registros de otra persona"]];
 // Drogas que van al libro (según farmacia: fentanilo, remifentanilo, morfina y ketamina). Paula o Juan pueden sumar o quitar otras desde la ficha del producto.
 const CTRL0={291:"E",325:"E",310:"E",306:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
-const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>p!=="armaoc"),dir:PERM_TXT.map(x=>x[0])};
+const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios","verctrl"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>p!=="armaoc"),dir:PERM_TXT.map(x=>x[0])};
 function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocped:"pedir",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
+const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocped:"pedir",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -340,7 +372,7 @@ function vUsers(){
 
 /* ---------- render ---------- */
 let dirty=false;
-function changed(){ compute(); const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){dirty=true;return} render() }
+function changed(){ compute(); setTimeout(autoFalt,0); const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){dirty=true;return} render() }
 document.addEventListener("focusout",()=>{ if(dirty) setTimeout(()=>{const a=document.activeElement; if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){dirty=false;render()}},50) });
 
 const TABS=[["inicio","Inicio"],["cx","Cirugía"],["stock","Stock"],["pedidos","Compras"],["mas","Más"]];
@@ -386,11 +418,12 @@ function vInicio(){
   </div>
   ${CONTEO_CIEGO&&can("control")&&difPend().length?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="go" data-v="mas" data-s="control">Hay ${difPend().length} diferencia(s) de conteo para revisar. Tocá para verlas.</button>`:""}
   ${CONTEO_CIEGO&&can("aj")&&conteoHoy().some(x=>!x.hecho)?`<button class="btn" data-a="go" data-v="mas" data-s="conteo">Conteo del día: faltan ${conteoHoy().filter(x=>!x.hecho).length} productos</button>`:""}
+  ${(can("armaoc")||can("ped"))&&(n=>n?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="pedtab" data-t="lista" data-go="1">${n} producto(s) quedaron por debajo del mínimo y ya se anotaron solos en la lista de compras. Tocá para armar la orden.</button>`:"")(vivos("ped").filter(m=>m.auto&&(m.estado||"pendiente")==="pendiente").length)}
   ${can("pedir")&&vivos("oc").some(o=>ocParaPedir(o))?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="pedtab" data-t="oc" data-go="1">Hay ${vivos("oc").filter(o=>ocParaPedir(o)).length} orden(es) de compra para pedir. Tocá para verlas.</button>`:""}
   ${can("cx")?`<button class="btn pri" data-a="go" data-v="cx">Cirugías${cxAbiertas().length+ccAbiertos().length?" · "+(cxAbiertas().length+ccAbiertos().length)+" abiertas":""}</button>`:""}
   <div class="sec"><h3>Para reponer primero</h3>
-    <div class="list">${urg.length?urg.map(p=>prodRow(p,"mínimo "+minOf(p))).join(""):`<div class="empty">No hay productos por debajo del mínimo.</div>`}</div>
-    <p class="note">El stock de partida es el del Excel al 26/11. El mínimo es una propuesta: ${DIAS_MIN} días hábiles de consumo real (promedio de los últimos 60).</p>
+    <div class="list">${urg.length?urg.map(p=>prodRow(p,minTxt(p)+" "+minOf(p))).join(""):`<div class="empty">No hay productos por debajo del mínimo.</div>`}</div>
+    <p class="note">El stock de partida es el del Excel al 26/11. ${Object.keys(C.mins).length?`${Object.keys(C.mins).length} productos tienen un mínimo aprobado; el resto usa`:"El mínimo es una propuesta:"} ${DIAS_MIN} días hábiles de consumo (promedio de los últimos 60). Cuando un producto queda por debajo, se anota solo en la lista de compras.</p>
   </div>
   <div class="sec"><h3>Últimos registros</h3><div class="list">${rec.length?rec.map(movRow).join(""):`<div class="empty">Todavía no hay registros. Empezá por registrar una cirugía o un ingreso.</div>`}</div></div>`;
 }
@@ -399,7 +432,8 @@ function movTxt(m){
   if(m.t==="cx") return ["Cirugía · "+(m.cirujano||"sin cirujano"), `Quirófano ${m.qx} · ${m.esp}${m.proc?" · "+m.proc:""} · ${(m.estado==="entregada"?m.ent:m.items||[]).length} insumos${m.estado?" · "+EST_CX[m.estado][1]:""}`, m.estado==="entregada"?"":money(cxTotal(m))];
   if(m.t==="ing") return ["Ingreso · "+(P[m.prod]?.n||"?"), `${m.prov||"sin proveedor"}${m.remito?" · remito "+m.remito:""}${m.lote?" · lote "+m.lote:""}${m.venc?" · vence "+fdate(m.venc):""}`, "+"+num(m.cant)];
   if(m.t==="aj") return [m.tipo+" · "+(P[m.prod]?.n||"?"), m.motivo||"", (m.delta>0?"+":"")+num(m.delta)];
-  if(m.t==="ped") return ["Pedido · "+(P[m.prod]?.n||"?"), (m.prov||"sin proveedor")+" · "+(m.estado||"pendiente")+(m.camb||[]).map(c=>" · cantidad "+(c.antes>0?num(c.antes):"vacía")+" → "+(c.despues>0?num(c.despues):"vacía")+" ("+c.por+" "+fdate(c.ts)+")").join(""), m.cant>0?num(m.cant):"sin cant."];
+  if(m.t==="min") return ["Stock mínimo"+(Object.keys(m.mins||{}).length===1?" · "+(P[Object.keys(m.mins)[0]]?.n||"?"):" · "+Object.keys(m.mins||{}).length+" productos"), Object.keys(m.mins||{}).length===1?(v=>v===""?"vuelve al automático":"queda en "+num(v))(Object.values(m.mins)[0]):(m.motivo||""), ""];
+  if(m.t==="ped") return [(m.auto?"Alerta de mínimo · ":"Pedido · ")+(P[m.prod]?.n||"?"), (m.prov||"sin proveedor")+" · "+(m.estado||"pendiente")+(m.camb||[]).map(c=>" · cantidad "+(c.antes>0?num(c.antes):"vacía")+" → "+(c.despues>0?num(c.despues):"vacía")+" ("+c.por+" "+fdate(c.ts)+")").join(""), m.cant>0?num(m.cant):"sin cant."];
   if(m.t==="oc") return [m.nro+" · "+(m.prov||""), (m.lines||[]).length+" productos · "+ocEstado(m)[1], money(ocTotal(m))];
   if(m.t==="fac") return ["Factura "+(m.nro||"s/n")+" · "+(m.prov||""), m.oc?"de "+(ocById(m.oc)?.nro||"orden"):"sin orden asociada", money(m.total)];
   if(m.t==="cnt") return ["Conteo · "+(P[m.prod]?.n||"?"), "contó "+num(m.cont)+(can("control")?" · el sistema decía "+num(m.sis):"")+(m.res?.a==="aj"?" · stock ajustado":m.res?.a==="rec"?" · se pidió recuento":""), can("control")&&m.cont!==m.sis?(m.cont>m.sis?"+":"")+num(m.cont-m.sis):""];
@@ -528,13 +562,13 @@ function vLista(){
   const groups=Object.keys(g).sort().map(pv=>{
     const tot=g[pv].reduce((a,m)=>a+(m.cant||0)*cIva(m.prod),0), sinC=g[pv].filter(m=>!(m.cant>0)).length;
     const mart=pv==="Martorani"?`<div class="card"><div class="total"><span>Mínimo de Martorani</span><span>${money(tot)} de ${money(MIN_MARTORANI)}</span></div><div class="bar"><i style="width:${Math.min(100,tot/MIN_MARTORANI*100)}%"></i></div><p class="note">${tot>=MIN_MARTORANI?"Ya se llegó al mínimo: se puede armar la orden.":"Faltan "+money(MIN_MARTORANI-tot)+" para llegar al pedido mínimo."}</p></div>`:"";
-    return `<div class="sec"><h3>${esc(pv||"Sin proveedor")} · ${money(tot)} con IVA</h3>${mart}<div class="list">${g[pv].map(m=>`<div class="row"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${m.cant>0?money(m.cant*cIva(m.prod))+" · ":'<span class="pill mute">Sin cantidad</span> · '}anotó ${esc(m.por)} ${fdate(m.ts)}${m.especial?' · <span class="pill warn">Especial</span>':""}${m.camb&&m.camb.length?" · cantidad cambiada por "+esc(m.camb[m.camb.length-1].por):""}</span>
+    return `<div class="sec"><h3>${esc(pv||"Sin proveedor")} · ${money(tot)} con IVA</h3>${mart}<div class="list">${g[pv].map(m=>`<div class="row"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${m.cant>0?money(m.cant*cIva(m.prod))+" · ":'<span class="pill mute">Sin cantidad</span> · '}${m.auto?`<span class="pill warn">Bajo el mínimo</span> anotado solo ${fdate(m.ts)}${m.motivo?" · "+esc(m.motivo):""}`:`anotó ${esc(m.por)} ${fdate(m.ts)}`}${m.especial?' · <span class="pill warn">Especial</span>':""}${m.camb&&m.camb.length?" · cantidad cambiada por "+esc(m.camb[m.camb.length-1].por):""}</span>
       ${pv||!can("armaoc")?"":`<br><select id="pp-${m.id}" data-pedprov="${m.id}" aria-label="Proveedor" style="margin-top:6px;padding:6px;font-size:14px">${opts(PROVS,"","Elegir proveedor")}</select>`}</span>
       ${can("armaoc")||m.por===S.user?`<input data-pedcant="${m.id}" inputmode="decimal" value="${m.cant>0?num(m.cant):""}" placeholder="Cant." aria-label="Cantidad" style="width:64px;text-align:center;padding:7px 2px"><button class="btn sm danger" data-a="anular" data-id="${m.id}">Quitar</button>`:`<span class="q">${m.cant>0?num(m.cant):"—"}</span>`}</div>`).join("")}</div>
       ${sinC?`<p class="note">${sinC} producto(s) sin cantidad: completala en el casillero antes de armar la orden.</p>`:""}
       ${!can("armaoc")?`<p class="note">La orden de compra la arman Johana y Brenda.</p>`:pv?`<button class="btn pri" data-a="ocnew" data-prov="${esc(pv)}">Armar orden de compra a ${esc(pv)}</button>`:`<p class="note">Elegí el proveedor de cada producto para poder armar la orden.</p>`}</div>`;
   }).join("");
-  return `<p class="note">Reemplaza al cuaderno: cualquiera anota lo que falta. Johana y Brenda completan cantidad y proveedor y arman la orden. Paula hace el llamado y la marca como pedida.</p>
+  return `<p class="note">Reemplaza al cuaderno: cualquiera anota lo que falta, y lo que queda por debajo del mínimo se anota solo. Johana y Brenda completan cantidad y proveedor y arman la orden. Paula hace el llamado y la marca como pedida.</p>
   <div class="sec"><h3>Anotar un faltante</h3><div class="card form">
     ${d.prod?`<div class="full"><b>${esc(P[d.prod].n)}</b> <button class="btn sm" data-a="pedx">Cambiar</button><div class="note">Hay ${num(C.st[d.prod])} · consumo ${num(P[d.prod].cd*20)} por mes</div></div>`:picker("ped","Producto")}
     <label class="f">Cantidad<input id="ped-cant" inputmode="decimal" data-ped="cant" value="${esc(d.cant)}" placeholder="Opcional"></label>
@@ -542,8 +576,8 @@ function vLista(){
     <label class="chk full"><input type="checkbox" id="ped-esp" data-pedchk="1" ${d.esp?"checked":""}>Especial o de alto costo (necesita presupuesto y autorización)</label>
     <div class="full"><button class="btn pri" data-a="pedadd" ${d.prod?"":"disabled"}>Agregar a la lista</button></div></div></div>
   ${groups||`<div class="list"><div class="empty">La lista de pedido está vacía.</div></div>`}
-  <div class="sec"><h3>Sugeridos por stock bajo (${sug.length})</h3><div class="list">${sug.slice(0,25).map(p=>{const q=Math.max(1,Math.ceil(p.cd*DIAS_REPO-C.st[p.id]));return `<div class="row"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Hay ${num(C.st[p.id])} · mínimo ${minOf(p)} · sugerido ${q} (${money(q*cIva(p.id))} con IVA)</span></span><button class="btn sm" data-a="pedsug" data-id="${p.id}" data-q="${q}">Agregar</button></div>`}).join("")||`<div class="empty">Nada por debajo del mínimo.</div>`}</div>
-  <p class="note">Cantidad sugerida: lo necesario para cubrir ${DIAS_REPO} días hábiles de consumo. Es una propuesta a validar.</p></div>`;
+  <div class="sec"><h3>Sugeridos por stock bajo (${sug.length})</h3><div class="list">${sug.slice(0,25).map(p=>{const q=sugCant(p);return `<div class="row"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Hay ${num(C.st[p.id])} · ${minTxt(p)} ${minOf(p)} · sugerido ${q} (${money(q*cIva(p.id))} con IVA)</span></span><button class="btn sm" data-a="pedsug" data-id="${p.id}" data-q="${q}">Agregar</button></div>`}).join("")||`<div class="empty">Nada por debajo del mínimo.</div>`}</div>
+  <p class="note">Acá quedan solo los que alguien quitó de la lista después de anotarse solos. Cantidad sugerida: lo necesario para cubrir ${DIAS_REPO} días hábiles de consumo y no quedar debajo del mínimo. Es una propuesta a validar.</p></div>`;
 }
 function vOrdenes(){
   const l=vivos("oc").sort((a,b)=>a.ts<b.ts?1:-1);
@@ -568,8 +602,8 @@ function vFacturas(){
 }
 function vMas(){
   const s=S.sub;
-  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="conteo"&&can("aj")&&CONTEO_CIEGO) return vConteo(); if(s==="control"&&can("control")) return vControl(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="dir"&&S.user==="Juan") return vDir();
-  const it=[["conteo","Conteo del día","Contar unos pocos productos por día para detectar faltantes"],["control","Control de stock","Lo que entró y salió contra lo que hay, faltantes sin explicar y consumos raros"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:can("aj")&&CONTEO_CIEGO,control:can("control"),libro:can("libro"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),dir:S.user==="Juan"})[x[0]]??true);
+  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="conteo"&&can("aj")&&CONTEO_CIEGO) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="dir"&&S.user==="Juan") return vDir();
+  const it=[["conteo","Conteo del día","Contar unos pocos productos por día para detectar faltantes"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:can("aj")&&CONTEO_CIEGO,control:can("control")||can("verctrl"),min:can("stock"),libro:can("libro"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),dir:S.user==="Juan"})[x[0]]??true);
   // Lo que ve solo Juan va aparte, abajo, con su título (pedido de Juan, 2026-12-10).
   const SOLO=["dir"], fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q">›</span></button>`, mio=it.filter(x=>SOLO.includes(x[0]));
   return `<div class="sec"><h2>Más</h2><div class="list">${it.filter(x=>!SOLO.includes(x[0])).map(fila).join("")}</div>
@@ -839,6 +873,33 @@ function anomalos(){
       else if(it[4]===0&&false){} h.push(it[1]) } }
   return out.reverse();
 }
+const CRIT_MIN={r:"lo que se usó en 10 días hábiles seguidos en las quincenas de más trabajo",e:"uso esporádico: la mayor salida de un solo día"};
+function minCard(p){ const sg=MIN_SUG[p.id], a=minAprob(p.id), by=C.minBy[p.id];
+  const info=`${a?`Mínimo aprobado por ${esc(by.por)} el ${fdate(by.ts)}.`:`Hoy usa el automático: ${DIAS_MIN} días hábiles de consumo.`}${sg?` Sugerido según el uso de mayo a noviembre: <b>${sg[0]}</b> (${CRIT_MIN[sg[1]]}).`:" No tuvo salidas de mayo a noviembre: no hay mínimo sugerido."}`;
+  if(!can("min")) return `<p class="note">${info}</p>`;
+  return `<div class="card form"><p class="note full">${info}</p><label class="f">Stock mínimo<input id="min-${p.id}" inputmode="numeric" value="${a?C.mins[p.id]:sg?sg[0]:minAuto(p)}"></label>
+    <div class="full btns"><button class="btn sm pri" data-a="minok" data-id="${p.id}">Guardar mínimo</button>${a?`<button class="btn sm" data-a="minauto" data-id="${p.id}">Volver al automático</button>`:""}</div></div>` }
+function vMin(){
+  const f=S.minF||"pend", all=PL.filter(p=>MIN_SUG[p.id]);
+  const pend=all.filter(p=>!minAprob(p.id)), ok=all.filter(p=>minAprob(p.id)), q=(S.minQ||"").toLowerCase();
+  const val=fn=>PL.reduce((a,p)=>a+fn(p)*(C.pr[p.id]||0),0);
+  const vHoy=val(p=>minOf(p)), vSug=val(p=>minAprob(p.id)?C.mins[p.id]:MIN_SUG[p.id]?MIN_SUG[p.id][0]:minOf(p));
+  const bajoSug=PL.filter(p=>{const m=minAprob(p.id)?C.mins[p.id]:MIN_SUG[p.id]?MIN_SUG[p.id][0]:0;return m>0&&C.st[p.id]<m}).length;
+  const list=(f==="ok"?ok:pend).filter(p=>!q||p.n.toLowerCase().includes(q)).sort((a,b)=>b.cd*C.pr[b.id]-a.cd*C.pr[a.id]);
+  const row=p=>{const sg=MIN_SUG[p.id], a=minAprob(p.id), by=C.minBy[p.id];
+    return `<div class="row" style="flex-wrap:wrap"><span class="g"><button class="n" data-a="prod" data-id="${p.id}" style="all:unset;cursor:pointer;font-weight:600">${esc(p.n)}</button><br>
+    <span class="s">Se usan unos ${num(sg[3])} por mes · salió ${sg[2]} de 140 días · hay ${num(C.st[p.id])}</span><br>
+    <span class="s">${a?`Aprobado <b>${num(C.mins[p.id])}</b> por ${esc(by.por)} el ${fdate(by.ts)} · sugerido ${sg[0]}`:`Hoy: ${minAuto(p)} (automático) · sugerido <b>${sg[0]}</b>`}${sg[1]==="e"?' · <span class="pill mute">Uso esporádico</span>':""}</span></span>
+    ${can("min")?`<input id="min-${p.id}" inputmode="numeric" value="${a?C.mins[p.id]:sg[0]}" aria-label="Mínimo" style="width:64px;text-align:center;padding:7px 2px"><button class="btn sm ${a?"":"pri"}" data-a="minok" data-id="${p.id}">${a?"Cambiar":"Aprobar"}</button>`:""}</div>`};
+  return `<div class="sec">${back}<h2>Stock mínimo</h2>
+  <p class="note">Cuando un producto queda por debajo de su mínimo, se anota solo en la lista de compras. El mínimo sugerido sale del Excel de stock (salidas de cada día del 4/5 al 26/11): es lo que se usó en 10 días hábiles seguidos en las quincenas de más trabajo, así que alcanza en 9 de cada 10 quincenas. Si un producto salió menos de 5 días, se sugiere la mayor salida de un solo día. Ningún sugerido se aplica hasta que Paula o Juan lo aprueban.</p>
+  <div class="kpis"><div class="kpi ${pend.length?"warn":""}"><b>${pend.length}</b><span>sugeridos sin aprobar</span></div><div class="kpi"><b>${ok.length}</b><span>mínimos aprobados</span></div><div class="kpi"><b>${money(vHoy)} → ${money(vSug)}</b><span>valor del stock mínimo, hoy y con los sugeridos (sin IVA)</span></div><div class="kpi"><b>${bajoSug}</b><span>quedarían hoy por debajo con los sugeridos</span></div></div>
+  ${can("min")&&pend.length?(S.minAll?`<div class="banner">Se van a aprobar ${pend.length} mínimos tal como están sugeridos. Los que ya aprobaste no cambian. <div class="btns"><button class="btn pri" data-a="minall" data-ok="1">Sí, aprobar ${pend.length}</button><button class="btn" data-a="minall" data-ok="0">Cancelar</button></div></div>`:`<button class="btn" data-a="minall">Aprobar todos los sugeridos (${pend.length})</button>`):""}
+  <div class="seg" style="margin-top:10px"><button data-a="minf" data-f="pend" aria-pressed="${f==="pend"}">Sin aprobar (${pend.length})</button><button data-a="minf" data-f="ok" aria-pressed="${f==="ok"}">Aprobados (${ok.length})</button></div>
+  <label class="f" style="margin-top:8px">Buscar<input type="search" id="min-q" data-minq="1" value="${esc(S.minQ||"")}" placeholder="Nombre del producto"></label></div>
+  <div class="sec"><div class="list">${list.length?list.slice(0,150).map(row).join(""):`<div class="empty">${f==="ok"?"Todavía no se aprobó ningún mínimo.":"No quedan sugeridos sin aprobar."}</div>`}</div>
+  <p class="note">${PL.length-all.length} productos no tuvieron salidas de mayo a noviembre y no tienen mínimo sugerido: se les puede poner uno a mano desde su ficha. Ordenados por lo que se gasta en cada uno.</p></div>`;
+}
 function vControl(){
   const pend=difPend(), u=ultCnt(), lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
   const conSt=PL.filter(p=>C.st[p.id]>0), cont30=conSt.filter(p=>(C.movs[p.id]||[]).some(x=>x.m.tipo==="Conteo de inventario"&&(x.m.ts||"").slice(0,10)>=lim)).length;
@@ -890,8 +951,9 @@ function shProd(id){ return ()=>{
   const p=P[id], e=estado(p), s=C.st[id], mv=(C.movs[id]||[]).slice().reverse();
   const cob=p.cd>0?Math.round(s/p.cd):null;
   return `<div class="hd"><h2>${esc(p.n)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
-  <div class="kpis"><div class="kpi"><b>${num(s)}</b><span>en stock · <span class="pill ${e[0]}">${e[1]}</span></span></div><div class="kpi"><b>${money(C.pr[id])}</b><span>último precio, sin IVA</span></div><div class="kpi"><b>${minOf(p)||"—"}</b><span>mínimo propuesto</span></div><div class="kpi"><b>${cob==null?"—":cob}</b><span>días hábiles de cobertura</span></div></div>
-  ${e[0]==="crit"||e[0]==="warn"?`<div class="banner">${e[0]==="crit"?"SIN STOCK":"BAJO STOCK"}: hay ${num(s)} y el mínimo propuesto es ${minOf(p)}.</div>`:""}
+  <div class="kpis"><div class="kpi"><b>${num(s)}</b><span>en stock · <span class="pill ${e[0]}">${e[1]}</span></span></div><div class="kpi"><b>${money(C.pr[id])}</b><span>último precio, sin IVA</span></div><div class="kpi"><b>${minOf(p)||"—"}</b><span>${minTxt(p)}</span></div><div class="kpi"><b>${cob==null?"—":cob}</b><span>días hábiles de cobertura</span></div></div>
+  ${e[0]==="crit"||e[0]==="warn"?`<div class="banner">${e[0]==="crit"?"SIN STOCK":"BAJO STOCK"}: hay ${num(s)} y el ${minTxt(p)} es ${minOf(p)}.</div>`:""}
+  ${minCard(p)}
   ${(v=>v&&v.c?`<div class="banner">${v.d<0?"Hay un lote VENCIDO el ":"El lote más próximo vence el "}${fdate(v.v)}.</div>`:"")(vencProd(id))}
   ${can("fact")?`<div class="card"><div class="hbar" style="grid-template-columns:1fr auto"><span>Costo sin IVA (último precio de compra)</span><span>${money(C.pr[id])}</span></div>
     <div class="hbar" style="grid-template-columns:1fr auto"><span>Costo con IVA (${String(ivaDe(id)).replace(".",",")} %${C.iva[id]===undefined||C.iva[id]===""?", supuesto":""})</span><span>${money(cIva(id))}</span></div>
@@ -1124,6 +1186,13 @@ const A={
     if(needUser())return; const d=S.ped,c=String(d.cant).trim()===""?null:pf(d.cant); if(c!==null&&!(c>0)){toast("Revisá la cantidad, o dejala vacía.");return}
     if(await addDoc("mov",{t:"ped",prod:d.prod,cant:c,prov:d.prov,especial:!!d.esp,estado:"pendiente"})){S.ped={prod:null,cant:"",prov:d.prov,esp:false};toast("Anotado en la lista.");render()}
   },
+  async minok(b){ if(needUser())return; const id=+b.dataset.id, el=document.getElementById("min-"+id), v=Math.round(pf(el?.value||""));
+    if(!(v>=0)){toast("Escribí un número.");return} if(await addDoc("mov",{t:"min",mins:{[id]:v},motivo:MIN_SUG[id]&&v===MIN_SUG[id][0]?"Sugerido aprobado":"Cargado a mano"})){toast("Mínimo guardado.");if(!$("#sheet").hidden)openSheet(shProd(id));render()} },
+  async minauto(b){ if(needUser())return; const id=+b.dataset.id; if(await addDoc("mov",{t:"min",mins:{[id]:""},motivo:"Vuelve al automático"})){toast("Vuelve al mínimo automático.");if(!$("#sheet").hidden)openSheet(shProd(id));render()} },
+  async minall(b){ if(needUser())return; if(b.dataset.ok===undefined){S.minAll=true;render();return} if(b.dataset.ok!=="1"){S.minAll=false;render();return}
+    const m={}; for(const p of PL) if(MIN_SUG[p.id]&&!minAprob(p.id)) m[p.id]=MIN_SUG[p.id][0];
+    if(await addDoc("mov",{t:"min",mins:m,motivo:"Sugeridos aprobados en bloque ("+Object.keys(m).length+")"})){S.minAll=false;toast("Mínimos aprobados.");render()} },
+  minf(b){S.minF=b.dataset.f;render()},
   async pedsug(b){ if(needUser())return; if(await addDoc("mov",{t:"ped",prod:+b.dataset.id,cant:+b.dataset.q,prov:"",estado:"pendiente"})){toast("Agregado a la lista.");render()} },
   pedtab(b){S.pedTab=b.dataset.t;if(b.dataset.go){S.view="pedidos";S.sub=null}render()},
   async subirlocal(b){ if(!db)return; b.disabled=true; let n=0,err=0;
@@ -1267,6 +1336,7 @@ document.addEventListener("input",e=>{
   else if(d.cx){ S.cx[d.cx]=t.value;
     const eq=EQ.find(x=>x[0]==="cirMat"?d.cx==="cirujano":x[0]===d.cx); if(eq){ const mk=eq[2]||"cirMat", nk=eq[2]?eq[0]:"cirujano", v=matDe(nk,mk,t.value.trim()); const el=$("#cx-"+mk); if(v&&el&&!el.value){el.value=v;S.cx[mk]=v} }
     saveCx() }
+  else if(d.minq){ S.minQ=t.value; render(); const n=$("#min-q"); if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)} }
   else if(d.ing){ S.ing[d.ing]=t.value }
   else if(d.ped){ S.ped[d.ped]=t.value }
   else if(d.pedchk){ S.ped.esp=t.checked }
@@ -1348,16 +1418,18 @@ function dMix(g){ // si Devoto no tiene reparto cargado, usa el de plástica; si
 }
 // Material por módulo. Devoto: el de plástica cambiando el equipo descartable (Excel de stock $ 21.950 vs $ 28.500 en la planilla de plástica). Supuesto hasta tener su consumo real.
 function dMatMod(id,g){ const m=dn("pm:"+id+":mat"); if(m==null)return 0; return g==="dev"?m-(dn("plEq")||0)+(dn("devEq")||0):m }
+// Parte del cobro que queda después del IVA: el 21 % va adentro del precio y se aplica solo sobre la parte que lleva IVA (g:<g>:fact, en %; vacío = todo).
+function dIvaF(g){ if(!dv("g:"+g+":iva"))return 1; const f=Math.min(100,Math.max(0,dn("g:"+g+":fact")??100))/100; return 1-f*0.21/1.21 }
 function dGrupo(g,ajPrecio){ // ingreso neto y costo variable por cirugía
   const cob=(dn("cobr")??100)/100, f=1+(ajPrecio||0)/100;
   const otros=["ester","resid","hab","otros"].reduce((a,c)=>a+(dn("g:"+g+":"+c)||0),0);
   let ing=0,mat=0,h=0;
   if(g==="pl"||g==="dev"){ const mx=dMix(g);
-    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; ing+=w*(dn("pm:"+r[0]+":precio")||0)/(dv("g:"+g+":iva")?1.21:1); mat+=w*dMatMod(r[0],g); h+=w*(dn("pm:"+r[0]+":horas")||0)} }
-  else { ing=(dn("g:"+g+":precio")||0)/(dv("g:"+g+":iva")?1.21:1); mat=0; h=null }
+    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; ing+=w*(dn("pm:"+r[0]+":precio")||0)*dIvaF(g); mat+=w*dMatMod(r[0],g); h+=w*(dn("pm:"+r[0]+":horas")||0)} }
+  else { ing=(dn("g:"+g+":precio")||0)*dIvaF(g); mat=0; h=null }
   // Si hay ingreso real promedio por cirugía (lo que efectivamente se cobra), reemplaza al precio de lista; se le descuentan los impuestos sobre ingresos.
   // Impuestos: si hay un % general cargado se usa ese; si no, se saca el IVA 21 % solo a los grupos cuyo precio lo trae adentro (plástica y Devoto).
-  const imp=(dn("imp")||0)/100, net=x=>imp?x*(1-imp):x/(dv("g:"+g+":iva")?1.21:1);
+  const imp=(dn("imp")||0)/100, net=x=>imp?x*(1-imp):x*dIvaF(g);
   const real=dn("g:"+g+":ingreso"); if(real!=null) ing=net(real);
   // Recupero: insumos fuera del módulo que se le cobran al médico (columna INSUMOS de la planilla diaria).
   const rec=dn("g:"+g+":recup")||0; ing+=net(rec);
@@ -1461,19 +1533,19 @@ function vDirMod(){
   const den=DG.reduce((a,[g])=>a+vol*e0.share[g]*(usaH?peso(g):1),0)||1;
   const fijoCx=g=>F*(usaH?peso(g):1)/den;
   const cob=(dn("cobr")??100)/100;
-  const fila=(l,precio,iva,v,fijo)=>{ const imp=(dn("imp")||0)/100, eqSin=(v+fijo)/cob, eqLista=imp?eqSin/(1-imp):eqSin*(iva?1.21:1), d=precio?eqLista/precio-1:null;
-    return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Variable ${money(v)} + fijos ${money(fijo)} · hoy ${precio?money(precio):"sin precio"}${iva?" con IVA":" sin IVA"}</span></span><span class="q">${money(eqLista)}<small>${d==null?"":d>0.005?`<span class="pill crit">subir ${pct(d)}</span>`:d<-0.005?`<span class="pill ok">margen para bajar ${pct(-d)}</span>`:`<span class="pill warn">justo</span>`}</small></span></div>` };
+  const fila=(l,precio,iva,v,fijo)=>{ const imp=(dn("imp")||0)/100, eqSin=(v+fijo)/cob, eqLista=imp?eqSin/(1-imp):eqSin/iva, d=precio?eqLista/precio-1:null;
+    return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Variable ${money(v)} + fijos ${money(fijo)} · hoy ${precio?money(precio):"sin precio"}${iva<1?" con IVA":" sin IVA"}</span></span><span class="q">${money(eqLista)}<small>${d==null?"":d>0.005?`<span class="pill crit">subir ${pct(d)}</span>`:d<-0.005?`<span class="pill ok">margen para bajar ${pct(-d)}</span>`:`<span class="pill warn">justo</span>`}</small></span></div>` };
   const mx=dMix("pl"), mxd=dMix("dev"), hpl=e0.G.pl.h||1, hdv=e0.G.dev.h||1;
   return `<div class="sec"><p class="note">El precio que cubre los costos depende de cuántas cirugías se hagan: los gastos fijos se reparten entre todas. Con más cirugías, cada una carga menos fijos y el módulo puede bajar; con menos, tiene que subir.</p>
   <div class="card form"><label class="f full">Cirugías por mes para el cálculo<input inputmode="decimal" data-dvol="1" value="${vol}"></label>
   <p class="note full">Por defecto, el promedio de los últimos 12 meses (${Math.round(e0.N)}). Mezcla de especialidades: la de ese promedio.</p></div>
   <div class="list">${[60,80,100,120,140].map(n=>`<div class="row"><span class="g"><span class="n">${n} cirugías/mes</span></span><span class="q">${money(F/n)}<small>fijos por cirugía (promedio)</small></span></div>`).join("")}</div>
   <h3>Precio mínimo del módulo con ${vol} cirugías/mes</h3>
-  <div class="list">${(()=>{const pr=dn("g:of:proc")||1;return fila("Oftalmología",dn("g:of:precio"),dv("g:of:iva"),(e0.G.of.v-e0.G.of.rec)/pr,fijoCx("of")/pr)})()}
+  <div class="list">${(()=>{const pr=dn("g:of:proc")||1;return fila("Oftalmología",dn("g:of:precio"),dIvaF("of"),(e0.G.of.v-e0.G.of.rec)/pr,fijoCx("of")/pr)})()}
   ${D_PM.filter(r=>mx.w[r[0]]>0||mxd.w[r[0]]>0||dn("pm:"+r[0]+":mat")!=null).map(r=>{const h=dn("pm:"+r[0]+":horas")||1;
     const vp=(g,modMat)=>{const pr=dn("g:"+g+":proc")||1, m=dn("g:"+g+":mat"); return (m!=null?(m-e0.G[g].rec)/pr:modMat)+e0.G[g].otros/pr};
-    return fila("Plástica · "+r[1],dn("pm:"+r[0]+":precio"),dv("g:pl:iva"),vp("pl",dn("pm:"+r[0]+":mat")||0),fijoCx("pl")*h/hpl)
-      +(mxd.w[r[0]]>0?fila("Devoto · "+r[1],dn("pm:"+r[0]+":precio"),dv("g:dev:iva"),vp("dev",dMatMod(r[0],"dev")),fijoCx("dev")*h/hdv):"")}).join("")}</div>
+    return fila("Plástica · "+r[1],dn("pm:"+r[0]+":precio"),dIvaF("pl"),vp("pl",dn("pm:"+r[0]+":mat")||0),fijoCx("pl")*h/hpl)
+      +(mxd.w[r[0]]>0?fila("Devoto · "+r[1],dn("pm:"+r[0]+":precio"),dIvaF("dev"),vp("dev",dMatMod(r[0],"dev")),fijoCx("dev")*h/hdv):"")}).join("")}</div>
   <p class="note">Por procedimiento facturado: los gastos fijos se reparten por hora de quirófano (${dHorasMes()?money(F/dHorasMes())+" por hora":"cargá las horas por cirugía"}) y cada módulo carga las horas de su tope. ${dn("imp")?"Al precio se le suman los impuestos sobre lo cobrado ("+num(dn("imp"))+" %).":""}</p>
   <p class="note">Precio mínimo = (costo variable + parte de los gastos fijos) ÷ cobranza${dn("imp")?", más impuestos sobre lo cobrado":dv("g:pl:iva")?", más IVA en plástica":""}. ${usaH?"Los fijos se reparten por horas de quirófano de cada especialidad.":"Los fijos se reparten igual por cirugía entre especialidades (cargá las horas promedio por cirugía en Datos para repartir por tiempo)."} Devoto paga los mismos módulos con su propio material. Dentro de plástica, cada módulo carga fijos según su tope de horas (1 a 4 h; capilar 6 h), hasta tener la duración real de las hojas de consumo.</p></div>`;
 }
@@ -1493,7 +1565,8 @@ function vDirDat(){
     <div class="row"><span class="g"><span class="n">Oftalmología: módulo sin IVA</span></span>${dIn("g:of:precio","$")}</div>
     <div class="row"><span class="g"><span class="n">Cobranza real (% de lo facturado que se cobra)</span></span>${dIn("cobr","100")}</div>
     <div class="row"><span class="g"><span class="n">Impuestos sobre lo cobrado, % parejo sobre todo el ingreso</span><br><span class="s">Dejalo vacío para usar la regla de abajo: IVA 21 % solo en los grupos tildados.</span></span>${dIn("imp","%")}</div>
-    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">El precio trae IVA 21 % adentro</span></span>${DG.map(([g,l])=>`<label class="chk"><input type="checkbox" data-dchk="g:${g}:iva" ${dv("g:"+g+":iva")?"checked":""}> ${l}</label>`).join("")}</div></div>
+    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">El precio trae IVA 21 % adentro</span></span>${DG.map(([g,l])=>`<label class="chk"><input type="checkbox" data-dchk="g:${g}:iva" ${dv("g:"+g+":iva")?"checked":""}> ${l}</label>`).join("")}</div>
+    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">Parte del cobro que lleva IVA (%)</span><br><span class="s">Vacío = todo el cobro. Solo cuenta en los grupos tildados arriba. Supuesto ajustable.</span></span>${DG.filter(([g])=>dv("g:"+g+":iva")).map(([g,l])=>`<label class="f" style="width:120px">${l}${dIn("g:"+g+":fact","100")}</label>`).join("")}</div></div>
     <div class="list">${g3("proc","Procedimientos facturados por cada cirugía de Treelan (la planilla diaria cuenta más que la agenda)","")}${g3("recup","Insumos fuera del módulo que se cobran al médico, por cirugía (recupero)","$")}${g3("ingreso","Ingreso real promedio por cirugía (lo que se cobra, con horas extra). Si está cargado, reemplaza al precio de lista","$")}</div></div>
   <div class="sec"><h3>Módulos de plástica y Devoto (lista mayo 2026, con IVA)</h3><div class="list">${D_PM.map(r=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${r[1]}</span></span><span class="form" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr));flex:1 1 100%">
     <label class="f">Precio${dIn("pm:"+r[0]+":precio","$")}</label><label class="f">Material${dIn("pm:"+r[0]+":mat","$")}</label><label class="f">% plástica${dIn("pm:"+r[0]+":mix","%")}</label><label class="f">% Devoto${dIn("pm:"+r[0]+":mixdev","%")}</label><label class="f">Horas${dIn("pm:"+r[0]+":horas","h")}</label></span></div>`).join("")}</div>
