@@ -384,6 +384,7 @@ function movTxt(m){
   if(m.t==="iva") return ["Alícuota de IVA · "+(P[m.prod]?.n||"?"), m.v===""?"sin definir":m.v+" %", ""];
   if(m.t==="ctrl") return ["Marca de controlado · "+(P[m.prod]?.n||"?"), m.v?CTRL_N[m.v]:"Deja de ser controlado", ""];
   if(m.t==="libro") return ["Pasado al libro · "+(P[m.prod]?.n||"?"), "hasta el "+fdate(m.hasta), ""];
+  if(m.t==="mhist") return ["Cirugía anterior a la app · "+(m.med||""), (m.pac||"")+(m.proc?" · "+m.proc:"")+" · módulo "+money(m.mod)+(m.ext?" · horas extra "+money(m.ext):"")+" · insumos "+money(m.ins)+" · "+(m.origen||""), money((m.mod||0)+(m.ext||0)+(m.ins||0))];
   if(m.t==="mcargo") return [CARGOS[m.tipo]+" · "+(m.med||""), (m.pac||"")+(m.nota?" · "+m.nota:""), money(m.monto)];
   if(m.t==="mcobro") return ["Pago del médico · "+(m.med||""), m.medio||"", money(m.monto)];
   if(m.t==="pago") return ["Pago · "+(m.prov||""), (m.medio||"")+(m.fac?" · factura "+(S.mov.find(x=>x.id===m.fac)?.nro||""):""), money(m.monto)];
@@ -411,7 +412,7 @@ function vCx(){
   const ENT=d.paso==="ent", CONS=d.paso==="cons";
   if(d.mod===undefined)d.mod=d.esp==="Oftalmología"?"of":"";
   const cm=calcMod(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]})),d.mod), tot=cm.tot, mo=modById(d.mod);
-  const cir=[...new Set(S.mov.filter(m=>m.t==="cx"&&m.cirujano).map(m=>m.cirujano))];
+  const cir=[...new Set(S.mov.filter(m=>(m.t==="cx"&&m.cirujano)||(m.t==="mhist"&&m.med)).map(m=>m.cirujano||m.med))].sort();
   const kits=kitsAll().filter(k=>!k.esp||k.esp===d.esp);
   return `
   <div class="sec"><button class="btn sm" data-a="cxback">‹ Volver a la lista</button><h2>${ENT?"Entregar canasto":CONS?"Cargar lo usado":"Cirugía sin entrega previa"}</h2>
@@ -552,7 +553,7 @@ function vIng(){
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
   </div><p class="note">Proveedor y remito quedan cargados para el siguiente producto del mismo remito. Si el precio cambia, se guarda la historia.</p></div>`;
 }
-const TIPOS={cx:"Cirugías",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos"};
+const TIPOS={cx:"Cirugías",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos"};
 function vMov(){
   const F=S.movF, all=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   const us=[...new Set(all.map(m=>m.por).filter(Boolean))].sort(), pv=[...new Set(all.map(m=>m.prov).filter(Boolean))].sort();
@@ -614,10 +615,14 @@ function ctaLineas(med){ const l=[];
       l.push({f,o:0,id:m.id,txt:(m.pac||"Paciente sin nombre")+(x.mo?" · "+x.mo.n:" · sin módulo"),sub:m.proc||"",v:x.mod,pac:1});
       if(x.ext) l.push({f,o:1,id:m.id,txt:"Tiempo excedido",sub:x.dur+" min",v:x.ext});
       if(x.ins) l.push({f,o:2,id:m.id,txt:"Medicación",sub:"fuera del módulo · tocá para ver el detalle",v:x.ins,k:"med"}) }
+    else if(m.t==="mhist"&&m.med===med){ const f=m.fecha||"";
+      l.push({f,o:0,id:m.id,txt:(m.pac||"Paciente sin nombre")+(m.mod?" · módulo":" · sin módulo cobrado"),sub:(m.proc||"")+" · cargado de la planilla diaria",v:m.mod||0,pac:1});
+      if(m.ext) l.push({f,o:1,id:m.id,txt:"Horas extra",sub:m.hIni&&m.hFin?m.hIni+" a "+m.hFin:"",v:m.ext,k:"hx"});
+      if(m.ins) l.push({f,o:2,id:m.id,txt:"Medicación",sub:"total de la planilla, sin detalle por producto",v:m.ins,k:"hx"}) }
     else if(m.t==="mcargo"&&m.med===med) l.push({f:m.fecha||"",o:m.tipo==="saldo"?-1:3,id:m.id,txt:CARGOS[m.tipo]||"Cargo",sub:(m.pac||"")+(m.nota?(m.pac?" · ":"")+m.nota:""),v:m.monto,k:m.tipo})
     else if(m.t==="mcobro"&&m.med===med) l.push({f:m.fecha||"",o:9,id:m.id,txt:"Pago",sub:m.medio||"",v:-m.monto,k:"pago"}) }
   l.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:a.o-b.o); let s=0; for(const x of l){s+=x.v;x.s=s} return l }
-function ctaMeds(){ const s=new Set(); for(const m of S.mov){ if(m.anul)continue; if(m.t==="cx"&&m.estado!=="entregada")s.add(m.cirujano||"Sin dato"); else if(m.t==="mcargo"||m.t==="mcobro")s.add(m.med) } return [...s].sort() }
+function ctaMeds(){ const s=new Set(); for(const m of S.mov){ if(m.anul)continue; if(m.t==="cx"&&m.estado!=="entregada")s.add(m.cirujano||"Sin dato"); else if(m.t==="mcargo"||m.t==="mcobro"||m.t==="mhist")s.add(m.med) } return [...s].sort() }
 /* detalle de lo que se cobra aparte en una cirugía, a precio de cobro */
 function shMed(id){ return ()=>{ const m=S.mov.find(x=>x.id===id), mo=m&&modById(m.mod); if(!m)return "";
   const cm=calcMod(m.items.map(it=>({id:it[0],q:it[1],pr:it[2]||0})),m.mod), tot=(m.fac??m.exc)||0;
@@ -633,6 +638,7 @@ function vCta(){
     return `<div class="sec">${back}<h2>Cuenta de cada médico</h2>
     ${rows.length?`<div class="kpis"><div class="kpi"><b>${money(rows.reduce((a,r)=>a+Math.max(0,r[1]),0))}</b><span>falta cobrar a los médicos</span></div></div>
     <div class="list">${rows.map(r=>`<button class="row" data-a="ctamed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[2]} cirugías</span></span><span class="q">${money(r[1])}<small><span class="pill ${r[1]>0.5?"warn":"ok"}">${r[1]>0.5?"Debe":r[1]<-0.5?"A favor":"Al día"}</span></small></span></button>`).join("")}</div>`:`<div class="empty">La cuenta aparece cuando se carga la primera cirugía.</div>`}
+    ${S.user==="Juan"&&S.mode==="db"?`<div class="sec"><h3>Solo Juan</h3><div class="card"><p class="note">Cargar el historial trae las cirugías anteriores a la app desde un archivo preparado con la planilla diaria. Se puede repetir: lo ya cargado no se duplica. Los códigos de acceso necesitan la clave de Dirección puesta.</p><label class="f full">Archivo de historial<input type="file" id="hist-file" accept=".json,application/json"></label><div class="btns"><button class="btn" data-a="histimp">Cargar historial</button><button class="btn" data-a="medcodall">Generar códigos para los médicos sin acceso</button></div></div></div>`:""}
     <p class="note">Cada cuenta suma los módulos, el tiempo excedido, la medicación fuera del módulo, los electrocardiogramas y la cafetería, y resta los pagos. Los montos de plástica llevan IVA y los de oftalmología no.</p></div>`; }
   const pacs=[...new Set(S.mov.filter(m=>m.t==="cx"&&!m.anul&&(m.cirujano||"Sin dato")===K.med&&m.pac).map(m=>m.pac))];
   return `<div class="sec"><button class="btn sm" data-a="ctamed" data-n="">‹ Volver a las cuentas</button><h2>${esc(K.med)}</h2></div>${ctaCuerpo(K.med)}
@@ -656,8 +662,9 @@ function vCta(){
 function ctaCuerpo(med){ const l=ctaLineas(med), saldo=l.length?l[l.length-1].s:0; let mes="";
   return `<div class="sec"><div class="kpis"><div class="kpi"><b>${money(saldo)}</b><span>${saldo>0.5?"saldo que debe":saldo<-0.5?"saldo a favor":"al día"}</span></div></div></div>
    <div class="sec"><div class="list">${l.length?l.map(x=>{const h=x.f.slice(0,7)!==mes?(mes=x.f.slice(0,7),`<div class="row" style="background:var(--line)"><span class="g"><span class="n">${mes?mesTxt(mes):"Sin fecha"}</span></span></div>`):"";
-     return h+`<button class="row" data-a="${x.k==="med"?"ctadet":MED?"":"mov"}" data-id="${x.id}"><span class="g"><span class="n">${x.pac?fdate(x.f)+" · ":""}${esc(x.txt)}${x.k==="pago"||(x.k&&x.k!=="med"&&!x.pac)?" · "+fdate(x.f):""}</span>${x.sub?`<br><span class="s">${esc(x.sub)}</span>`:""}</span><span class="q" ${x.v<0?'style="color:var(--ok)"':""}>${money(x.v)}<small>saldo ${money(x.s)}</small></span></button>`}).join(""):`<div class="empty">Sin movimientos.</div>`}</div></div>` }
+     return h+`<button class="row" data-a="${x.k==="med"?"ctadet":MED?"":"mov"}" data-id="${x.id}"><span class="g"><span class="n">${x.pac?fdate(x.f)+" · ":""}${esc(x.txt)}${x.k==="pago"||(x.k&&x.k!=="med"&&x.k!=="hx"&&!x.pac)?" · "+fdate(x.f):""}</span>${x.sub?`<br><span class="s">${esc(x.sub)}</span>`:""}</span><span class="q" ${x.v<0?'style="color:var(--ok)"':""}>${money(x.v)}<small>saldo ${money(x.s)}</small></span></button>`}).join(""):`<div class="empty">Sin movimientos.</div>`}</div></div>` }
 /* ficha del médico: datos opcionales. Cada cambio es un renglón nuevo; vale el último. */
+let COD_LISTA=[];
 const FICHA=[["mat","Matrícula","txt"],["tmed","Título de médico","file"],["tesp","Título de especialista","file"],["seg","Seguro de mala praxis","file"]];
 function fichaDe(med,campo){ return S.mov.filter(m=>m.t==="mficha"&&!m.anul&&m.med===med&&m.campo===campo).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0]||null }
 function vFicha(med,edit){
@@ -991,6 +998,23 @@ const A={
     if(fi){ if(fi.files&&fi.files[0]){ try{ toast("Subiendo el archivo…"); body.blob=(await assetsApi.upload(fi.files[0])).id }catch(e){ toast("No se pudo subir el archivo. Probá de nuevo.");return } } else if(prev&&prev.blob&&body.venc!==(prev.venc||"")) body.blob=prev.blob; else {toast("Elegí el archivo.");return} }
     else if(campo==="mat"&&!body.v){toast("Falta el número.");return}
     if(await addDoc("mov",body)){closeSheet();toast("Guardado.");render()} },
+  async histimp(){ if(S.user!=="Juan"||!db)return; const f=$("#hist-file")?.files?.[0]; if(!f){toast("Elegí el archivo.");return}
+    let j; try{ j=JSON.parse(await f.text()) }catch(e){ toast("El archivo no se pudo leer.");return }
+    if(!j||j.tipo!=="historial-cuentas-medicos"||!Array.isArray(j.cirugias)){toast("Ese archivo no es de historial de cuentas.");return}
+    const ya=new Set(S.mov.map(m=>m.id)), ts=new Date().toISOString(); let n=0;
+    for(const c of j.cirugias){ if(!c.id||!/^h-[\w-]{1,60}$/.test(c.id)||ya.has(c.id)||!c.med||!c.fecha)continue;
+      await db.collection("mov").doc(c.id).set({t:"mhist",med:String(c.med),fecha:String(c.fecha),pac:String(c.pac||""),proc:String(c.proc||""),esp:String(c.esp||""),qx:String(c.qx||""),hIni:String(c.hIni||""),hFin:String(c.hFin||""),mod:+c.mod||0,ext:+c.ext||0,ins:+c.ins||0,origen:String(j.origen||"Planilla diaria"),por:S.user,ts}); n++ }
+    toast(n?n+" cirugías cargadas al historial.":"No había nada nuevo para cargar."); render() },
+  async medcodall(){ if(S.user!=="Juan")return; const jf=u=>fetch(u,{credentials:"same-origin"}).catch(()=>null);
+    const r=await jf("/api/dir/medicos"); if(!r){toast("Sin conexión.");return} if(r.status===403){toast("Primero entrá a Dirección con tu clave (Más > Dirección).");return} if(!r.ok){toast("No se pudo. Probá de nuevo.");return}
+    const tienen=new Set((await r.json()).medicos.map(x=>x.nombre)), faltan=ctaMeds().filter(n=>n&&n!=="Sin dato"&&!tienen.has(n)), out=[];
+    if(!faltan.length){toast("Todos los médicos de la lista ya tienen acceso.");return}
+    toast("Generando "+faltan.length+" códigos…");
+    for(const nombre of faltan){ const x=await fetch("/api/dir/medico",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre})}).catch(()=>null); if(x&&x.ok) out.push([nombre,(await x.json()).codigo]) }
+    COD_LISTA=out;
+    openSheet(()=>`<div class="hd"><h2>Códigos de acceso</h2><button class="btn sm" data-a="close">Cerrar</button></div><p class="note">Cada médico entra en <b>${esc(location.origin)}/medico</b> con su código. Descargá la lista ahora: los códigos no se vuelven a mostrar.</p><div class="btns"><button class="btn pri" data-a="medcodcsv">Descargar la lista</button></div><div class="list">${COD_LISTA.map(c=>`<div class="row"><span class="g"><span class="n">${esc(c[0])}</span></span><span class="q" style="font-family:monospace">${esc(c[1])}</span></div>`).join("")}</div>`) },
+  medcodcsv(){ const q=v=>'"'+String(v).replace(/"/g,'""')+'"', a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob(["\ufeff"+[["Médico","Código","Dónde entra"],...COD_LISTA.map(c=>[c[0],c[1],location.origin+"/medico"])].map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="codigos-medicos-"+today()+".csv"; document.body.appendChild(a); a.click(); a.remove() },
   async medcod(b){ if(S.user!=="Juan")return; const quitar=!!b.dataset.q, med=S.cta.med;
     const r=await fetch("/api/dir/medico",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre:med,quitar})}).catch(()=>null);
     if(!r){toast("Sin conexión.");return} if(r.status===403){toast("Primero entrá a Dirección con tu clave (Más > Dirección).");return} if(!r.ok){toast("No se pudo. Probá de nuevo.");return}
