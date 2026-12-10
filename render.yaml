@@ -16,6 +16,10 @@ services:
         sync: false
       - key: DIR_PASSWORD
         sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
 
