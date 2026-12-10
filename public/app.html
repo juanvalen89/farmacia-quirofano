@@ -358,7 +358,7 @@ function movTxt(m){
   if(m.t==="cx") return ["Cirugía · "+(m.cirujano||"sin cirujano"), `Quirófano ${m.qx} · ${m.esp}${m.proc?" · "+m.proc:""} · ${(m.estado==="entregada"?m.ent:m.items||[]).length} insumos${m.estado?" · "+EST_CX[m.estado][1]:""}`, m.estado==="entregada"?"":money(cxTotal(m))];
   if(m.t==="ing") return ["Ingreso · "+(P[m.prod]?.n||"?"), `${m.prov||"sin proveedor"}${m.remito?" · remito "+m.remito:""}${m.lote?" · lote "+m.lote:""}${m.venc?" · vence "+fdate(m.venc):""}`, "+"+num(m.cant)];
   if(m.t==="aj") return [m.tipo+" · "+(P[m.prod]?.n||"?"), m.motivo||"", (m.delta>0?"+":"")+num(m.delta)];
-  if(m.t==="ped") return ["Pedido · "+(P[m.prod]?.n||"?"), (m.prov||"sin proveedor")+" · "+(m.estado||"pendiente"), num(m.cant)];
+  if(m.t==="ped") return ["Pedido · "+(P[m.prod]?.n||"?"), (m.prov||"sin proveedor")+" · "+(m.estado||"pendiente")+(m.camb||[]).map(c=>" · cantidad "+(c.antes>0?num(c.antes):"vacía")+" → "+(c.despues>0?num(c.despues):"vacía")+" ("+c.por+" "+fdate(c.ts)+")").join(""), m.cant>0?num(m.cant):"sin cant."];
   if(m.t==="oc") return [m.nro+" · "+(m.prov||""), (m.lines||[]).length+" productos · "+ocEstado(m)[1], money(ocTotal(m))];
   if(m.t==="fac") return ["Factura "+(m.nro||"s/n")+" · "+(m.prov||""), m.oc?"de "+(ocById(m.oc)?.nro||"orden"):"sin orden asociada", money(m.total)];
   if(m.t==="cnt") return ["Conteo · "+(P[m.prod]?.n||"?"), "contó "+num(m.cont)+(can("control")?" · el sistema decía "+num(m.sis):"")+(m.res?.a==="aj"?" · stock ajustado":m.res?.a==="rec"?" · se pidió recuento":""), can("control")&&m.cont!==m.sis?(m.cont>m.sis?"+":"")+num(m.cont-m.sis):""];
@@ -468,17 +468,18 @@ function vLista(){
   const g={}; for(const m of pen){(g[m.prov||""]=g[m.prov||""]||[]).push(m)}
   const d=S.ped;
   const groups=Object.keys(g).sort().map(pv=>{
-    const tot=g[pv].reduce((a,m)=>a+m.cant*cIva(m.prod),0);
+    const tot=g[pv].reduce((a,m)=>a+(m.cant||0)*cIva(m.prod),0), sinC=g[pv].filter(m=>!(m.cant>0)).length;
     const mart=pv==="Martorani"?`<div class="card"><div class="total"><span>Mínimo de Martorani</span><span>${money(tot)} de ${money(MIN_MARTORANI)}</span></div><div class="bar"><i style="width:${Math.min(100,tot/MIN_MARTORANI*100)}%"></i></div><p class="note">${tot>=MIN_MARTORANI?"Ya se llegó al mínimo: se puede armar la orden.":"Faltan "+money(MIN_MARTORANI-tot)+" para llegar al pedido mínimo."}</p></div>`:"";
-    return `<div class="sec"><h3>${esc(pv||"Sin proveedor")} · ${money(tot)} con IVA</h3>${mart}<div class="list">${g[pv].map(m=>`<div class="row"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${num(m.cant)} u · ${money(m.cant*cIva(m.prod))} · anotó ${esc(m.por)} ${fdate(m.ts)}${m.especial?' · <span class="pill warn">Especial</span>':""}</span>
+    return `<div class="sec"><h3>${esc(pv||"Sin proveedor")} · ${money(tot)} con IVA</h3>${mart}<div class="list">${g[pv].map(m=>`<div class="row"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${m.cant>0?money(m.cant*cIva(m.prod))+" · ":'<span class="pill mute">Sin cantidad</span> · '}anotó ${esc(m.por)} ${fdate(m.ts)}${m.especial?' · <span class="pill warn">Especial</span>':""}${m.camb&&m.camb.length?" · cantidad cambiada por "+esc(m.camb[m.camb.length-1].por):""}</span>
       ${pv||!can("compra")?"":`<br><select id="pp-${m.id}" data-pedprov="${m.id}" aria-label="Proveedor" style="margin-top:6px;padding:6px;font-size:14px">${opts(PROVS,"","Elegir proveedor")}</select>`}</span>
-      ${can("compra")||m.por===S.user?`<button class="btn sm danger" data-a="anular" data-id="${m.id}">Quitar</button>`:""}</div>`).join("")}</div>
+      ${can("compra")||m.por===S.user?`<input data-pedcant="${m.id}" inputmode="decimal" value="${m.cant>0?num(m.cant):""}" placeholder="Cant." aria-label="Cantidad" style="width:64px;text-align:center;padding:7px 2px"><button class="btn sm danger" data-a="anular" data-id="${m.id}">Quitar</button>`:`<span class="q">${m.cant>0?num(m.cant):"—"}</span>`}</div>`).join("")}</div>
+      ${sinC?`<p class="note">${sinC} producto(s) sin cantidad: completala en el casillero antes de armar la orden.</p>`:""}
       ${!can("compra")?`<p class="note">La orden de compra la arma Paula.</p>`:pv?`<button class="btn pri" data-a="ocnew" data-prov="${esc(pv)}">Armar orden de compra a ${esc(pv)}</button>`:`<p class="note">Elegí el proveedor de cada producto para poder armar la orden.</p>`}</div>`;
   }).join("");
   return `<p class="note">Reemplaza al cuaderno: cualquiera anota lo que falta. Paula elige proveedor y arma la orden.</p>
   <div class="sec"><h3>Anotar un faltante</h3><div class="card form">
     ${d.prod?`<div class="full"><b>${esc(P[d.prod].n)}</b> <button class="btn sm" data-a="pedx">Cambiar</button><div class="note">Hay ${num(C.st[d.prod])} · consumo ${num(P[d.prod].cd*20)} por mes</div></div>`:picker("ped","Producto")}
-    <label class="f">Cantidad<input id="ped-cant" inputmode="decimal" data-ped="cant" value="${esc(d.cant)}"></label>
+    <label class="f">Cantidad<input id="ped-cant" inputmode="decimal" data-ped="cant" value="${esc(d.cant)}" placeholder="Opcional"></label>
     ${can("compra")?`<label class="f">Proveedor<select id="ped-prov" data-ped="prov">${opts(PROVS,d.prov,"Sin definir")}</select></label>`:""}
     <label class="chk full"><input type="checkbox" id="ped-esp" data-pedchk="1" ${d.esp?"checked":""}>Especial o de alto costo (necesita presupuesto y autorización)</label>
     <div class="full"><button class="btn pri" data-a="pedadd" ${d.prod?"":"disabled"}>Agregar a la lista</button></div></div></div>
@@ -824,7 +825,7 @@ const A={
   pedx(){S.ped.prod=null;render()},
   pedfrom(b){S.ped.prod=+b.dataset.id;closeSheet();S.view="pedidos";S.sub=null;render()},
   async pedadd(){
-    if(needUser())return; const d=S.ped,c=pf(d.cant); if(!(c>0)){toast("Falta la cantidad.");return}
+    if(needUser())return; const d=S.ped,c=String(d.cant).trim()===""?null:pf(d.cant); if(c!==null&&!(c>0)){toast("Revisá la cantidad, o dejala vacía.");return}
     if(await addDoc("mov",{t:"ped",prod:d.prod,cant:c,prov:d.prov,especial:!!d.esp,estado:"pendiente"})){S.ped={prod:null,cant:"",prov:d.prov,esp:false};toast("Anotado en la lista.");render()}
   },
   async pedsug(b){ if(needUser())return; if(await addDoc("mov",{t:"ped",prod:+b.dataset.id,cant:+b.dataset.q,prov:"",estado:"pendiente"})){toast("Agregado a la lista.");render()} },
@@ -853,6 +854,7 @@ const A={
   async ocnew(b){
     if(needUser())return; const prov=b.dataset.prov;
     const pen=vivos("ped").filter(m=>(m.estado||"pendiente")==="pendiente"&&(m.prov||"")===prov); if(!pen.length)return;
+    const sc=pen.find(m=>!(m.cant>0)); if(sc){toast("Falta la cantidad de "+(P[sc.prod]?.n||"un producto")+".");$('[data-pedcant="'+sc.id+'"]')?.focus();return}
     const by={}; for(const m of pen) by[m.prod]=(by[m.prod]||0)+m.cant;
     const nro="OC-"+String(S.mov.filter(m=>m.t==="oc").length+1).padStart(4,"0"), id=newId();
     const data={t:"oc",nro,prov,especial:pen.some(m=>m.especial),lines:Object.keys(by).map(k=>[+k,by[k],C.pr[k]]),por:S.user,ts:new Date().toISOString()};
@@ -918,7 +920,11 @@ document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1")
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const mf=e.target.dataset.movf; if(mf){ S.movF[mf]=e.target.value; render() }
   const cs=e.target.dataset.ctrlset; if(cs){ if(!can("ctrl"))return; const pid=+cs; addDoc("mov",{t:"ctrl",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
-  const pp=e.target.dataset.pedprov; if(pp&&e.target.value){ updDoc("mov",pp,{prov:e.target.value}).then(()=>render()) } });
+  const pp=e.target.dataset.pedprov; if(pp&&e.target.value){ updDoc("mov",pp,{prov:e.target.value}).then(()=>render()) }
+  const pc=e.target.dataset.pedcant; if(pc){ const m=S.mov.find(x=>x.id===pc); if(!m||needUser())return; const v=e.target.value.trim(), c=v===""?null:pf(v);
+    if(c!==null&&!(c>0)){toast("Revisá la cantidad.");e.target.value=m.cant>0?num(m.cant):"";return}
+    if((m.cant||null)===c)return;
+    updDoc("mov",pc,{cant:c,camb:[...(m.camb||[]),{por:S.user,ts:new Date().toISOString(),antes:m.cant??null,despues:c}]}).then(ok=>{if(ok)toast("Cantidad actualizada.");render()}) } });
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter")return; const t=e.target;
   if(t.dataset.picker){ const r=$("#res-"+t.dataset.picker).querySelector("button"); if(r){e.preventDefault();r.click();const n=$("#pk-"+t.dataset.picker);if(n)n.focus()} }
   else if(t.dataset.stockq){ const id=C.cod[t.value.trim()]; if(id){e.preventDefault();openSheet(shProd(id))} } });
