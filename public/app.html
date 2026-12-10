@@ -297,15 +297,15 @@ function vencen(dias){
 /* ---------- usuarios y permisos ---------- */
 const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"}];
 const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circulante: solo carga el consumo de la cirugía",adm:"Administración",dir:"Acceso total"};
-const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["compra","Armar, autorizar y anular órdenes de compra"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["anultodo","Anular registros de otra persona"]];
+const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["anultodo","Anular registros de otra persona"]];
 const CTRL0={291:"E",325:"E",310:"E",308:"P",283:"P",277:"P",306:"P",347:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
-const PERM={circ:["cx","farm","stock","ing","aj","ped","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]),dir:PERM_TXT.map(x=>x[0])};
+const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>p!=="armaoc"),dir:PERM_TXT.map(x=>x[0])};
 function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"compra",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
+const NEED={cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocped:"pedir",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -365,6 +365,7 @@ function vInicio(){
   </div>
   ${CONTEO_CIEGO&&can("control")&&difPend().length?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="go" data-v="mas" data-s="control">Hay ${difPend().length} diferencia(s) de conteo para revisar. Tocá para verlas.</button>`:""}
   ${CONTEO_CIEGO&&can("aj")&&conteoHoy().some(x=>!x.hecho)?`<button class="btn" data-a="go" data-v="mas" data-s="conteo">Conteo del día: faltan ${conteoHoy().filter(x=>!x.hecho).length} productos</button>`:""}
+  ${can("pedir")&&vivos("oc").some(o=>ocParaPedir(o))?`<button class="banner" style="width:100%;text-align:left;cursor:pointer" data-a="pedtab" data-t="oc" data-go="1">Hay ${vivos("oc").filter(o=>ocParaPedir(o)).length} orden(es) de compra para pedir. Tocá para verlas.</button>`:""}
   ${can("cx")?`<button class="btn pri" data-a="go" data-v="cx">Cirugías${cxAbiertas().length?" · "+cxAbiertas().length+" abiertas":""}</button>`:""}
   <div class="sec"><h3>Para reponer primero</h3>
     <div class="list">${urg.length?urg.map(p=>prodRow(p,"mínimo "+minOf(p))).join(""):`<div class="empty">No hay productos por debajo del mínimo.</div>`}</div>
@@ -462,12 +463,15 @@ function vStock(){
 function stockList(l){return l.length?l.slice(0,80).map(p=>prodRow(p,money(C.pr[p.id]))).join("")+(l.length>80?`<div class="empty">Se muestran 80 de ${l.length}. Usá el buscador para acotar.</div>`:""):`<div class="empty">Ningún producto coincide.</div>`}
 const vivos=t=>S.mov.filter(m=>m.t===t&&!m.anul);
 function ocById(id){return S.mov.find(m=>m.id===id)}
+/* Desde 2026-12-10 las órdenes las arman Johana y Brenda y Paula las pide (paso:"armada" hasta que se registra "pedida").
+   Las órdenes anteriores no tienen "paso" y se muestran como antes. */
+function ocParaPedir(oc){return oc.paso==="armada"&&!oc.pedida&&!oc.anul}
 function ocRec(oc){const r={};for(const m of S.mov)if(m.t==="ing"&&!m.anul&&m.oc===oc.id)r[m.prod]=(r[m.prod]||0)+m.cant;return r}
 function ocTotal(oc){return (oc.lines||[]).reduce((a,l)=>a+l[1]*l[2]*(1+ivaDe(l[0])/100),0)}
 function ocRecVal(oc){const r=ocRec(oc);return (oc.lines||[]).reduce((a,l)=>a+(r[l[0]]||0)*l[2]*(1+ivaDe(l[0])/100),0)}
 function ocEstado(oc){
   if(oc.especial&&!oc.aut) return ["warn","Falta autorización"];
-  const r=ocRec(oc), L=oc.lines||[]; if(!L.some(l=>r[l[0]]>0)) return ["mute","Enviada"];
+  const r=ocRec(oc), L=oc.lines||[]; if(!L.some(l=>r[l[0]]>0)) return ocParaPedir(oc)?["warn","Para pedir"]:["mute",oc.pedida?"Pedida":"Enviada"];
   return L.every(l=>(r[l[0]]||0)>=l[1])?["ok","Recibida completa"]:["warn","Recibida parcial"];
 }
 function facPagado(f){return vivos("pago").filter(p=>p.fac===f.id).reduce((a,p)=>a+p.monto,0)}
@@ -492,26 +496,26 @@ function vLista(){
     const tot=g[pv].reduce((a,m)=>a+(m.cant||0)*cIva(m.prod),0), sinC=g[pv].filter(m=>!(m.cant>0)).length;
     const mart=pv==="Martorani"?`<div class="card"><div class="total"><span>Mínimo de Martorani</span><span>${money(tot)} de ${money(MIN_MARTORANI)}</span></div><div class="bar"><i style="width:${Math.min(100,tot/MIN_MARTORANI*100)}%"></i></div><p class="note">${tot>=MIN_MARTORANI?"Ya se llegó al mínimo: se puede armar la orden.":"Faltan "+money(MIN_MARTORANI-tot)+" para llegar al pedido mínimo."}</p></div>`:"";
     return `<div class="sec"><h3>${esc(pv||"Sin proveedor")} · ${money(tot)} con IVA</h3>${mart}<div class="list">${g[pv].map(m=>`<div class="row"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${m.cant>0?money(m.cant*cIva(m.prod))+" · ":'<span class="pill mute">Sin cantidad</span> · '}anotó ${esc(m.por)} ${fdate(m.ts)}${m.especial?' · <span class="pill warn">Especial</span>':""}${m.camb&&m.camb.length?" · cantidad cambiada por "+esc(m.camb[m.camb.length-1].por):""}</span>
-      ${pv||!can("compra")?"":`<br><select id="pp-${m.id}" data-pedprov="${m.id}" aria-label="Proveedor" style="margin-top:6px;padding:6px;font-size:14px">${opts(PROVS,"","Elegir proveedor")}</select>`}</span>
-      ${can("compra")||m.por===S.user?`<input data-pedcant="${m.id}" inputmode="decimal" value="${m.cant>0?num(m.cant):""}" placeholder="Cant." aria-label="Cantidad" style="width:64px;text-align:center;padding:7px 2px"><button class="btn sm danger" data-a="anular" data-id="${m.id}">Quitar</button>`:`<span class="q">${m.cant>0?num(m.cant):"—"}</span>`}</div>`).join("")}</div>
+      ${pv||!can("armaoc")?"":`<br><select id="pp-${m.id}" data-pedprov="${m.id}" aria-label="Proveedor" style="margin-top:6px;padding:6px;font-size:14px">${opts(PROVS,"","Elegir proveedor")}</select>`}</span>
+      ${can("armaoc")||m.por===S.user?`<input data-pedcant="${m.id}" inputmode="decimal" value="${m.cant>0?num(m.cant):""}" placeholder="Cant." aria-label="Cantidad" style="width:64px;text-align:center;padding:7px 2px"><button class="btn sm danger" data-a="anular" data-id="${m.id}">Quitar</button>`:`<span class="q">${m.cant>0?num(m.cant):"—"}</span>`}</div>`).join("")}</div>
       ${sinC?`<p class="note">${sinC} producto(s) sin cantidad: completala en el casillero antes de armar la orden.</p>`:""}
-      ${!can("compra")?`<p class="note">La orden de compra la arma Paula.</p>`:pv?`<button class="btn pri" data-a="ocnew" data-prov="${esc(pv)}">Armar orden de compra a ${esc(pv)}</button>`:`<p class="note">Elegí el proveedor de cada producto para poder armar la orden.</p>`}</div>`;
+      ${!can("armaoc")?`<p class="note">La orden de compra la arman Johana y Brenda.</p>`:pv?`<button class="btn pri" data-a="ocnew" data-prov="${esc(pv)}">Armar orden de compra a ${esc(pv)}</button>`:`<p class="note">Elegí el proveedor de cada producto para poder armar la orden.</p>`}</div>`;
   }).join("");
-  return `<p class="note">Reemplaza al cuaderno: cualquiera anota lo que falta. Paula elige proveedor y arma la orden.</p>
+  return `<p class="note">Reemplaza al cuaderno: cualquiera anota lo que falta. Johana y Brenda completan cantidad y proveedor y arman la orden. Paula hace el llamado y la marca como pedida.</p>
   <div class="sec"><h3>Anotar un faltante</h3><div class="card form">
     ${d.prod?`<div class="full"><b>${esc(P[d.prod].n)}</b> <button class="btn sm" data-a="pedx">Cambiar</button><div class="note">Hay ${num(C.st[d.prod])} · consumo ${num(P[d.prod].cd*20)} por mes</div></div>`:picker("ped","Producto")}
     <label class="f">Cantidad<input id="ped-cant" inputmode="decimal" data-ped="cant" value="${esc(d.cant)}" placeholder="Opcional"></label>
-    ${can("compra")?`<label class="f">Proveedor<select id="ped-prov" data-ped="prov">${opts(PROVS,d.prov,"Sin definir")}</select></label>`:""}
+    ${can("armaoc")?`<label class="f">Proveedor<select id="ped-prov" data-ped="prov">${opts(PROVS,d.prov,"Sin definir")}</select></label>`:""}
     <label class="chk full"><input type="checkbox" id="ped-esp" data-pedchk="1" ${d.esp?"checked":""}>Especial o de alto costo (necesita presupuesto y autorización)</label>
     <div class="full"><button class="btn pri" data-a="pedadd" ${d.prod?"":"disabled"}>Agregar a la lista</button></div></div></div>
   ${groups||`<div class="list"><div class="empty">La lista de pedido está vacía.</div></div>`}
   <div class="sec"><h3>Sugeridos por stock bajo (${sug.length})</h3><div class="list">${sug.slice(0,25).map(p=>{const q=Math.max(1,Math.ceil(p.cd*DIAS_REPO-C.st[p.id]));return `<div class="row"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Hay ${num(C.st[p.id])} · mínimo ${minOf(p)} · sugerido ${q} (${money(q*cIva(p.id))} con IVA)</span></span><button class="btn sm" data-a="pedsug" data-id="${p.id}" data-q="${q}">Agregar</button></div>`}).join("")||`<div class="empty">Nada por debajo del mínimo.</div>`}</div>
-  <p class="note">Cantidad sugerida: lo necesario para cubrir ${DIAS_REPO} días hábiles de consumo. Es una propuesta a validar con Paula.</p></div>`;
+  <p class="note">Cantidad sugerida: lo necesario para cubrir ${DIAS_REPO} días hábiles de consumo. Es una propuesta a validar.</p></div>`;
 }
 function vOrdenes(){
   const l=vivos("oc").sort((a,b)=>a.ts<b.ts?1:-1);
-  return `<div class="list">${l.length?l.map(o=>{const e=ocEstado(o);return `<button class="row" data-a="ocopen" data-id="${o.id}"><span class="g"><span class="n">${esc(o.nro)} · ${esc(o.prov)}</span><br><span class="s">${fdate(o.ts)} · ${o.lines.length} productos · armó ${esc(o.por)}</span></span><span class="q">${money(ocTotal(o))}<small><span class="pill ${e[0]}">${e[1]}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay órdenes de compra. Se arman desde la Lista, agrupando lo pendiente de un proveedor.</div>`}</div>
-  <p class="note">Tocá una orden para registrar lo que llegó. Si llega una parte, la orden queda como recibida parcial hasta completarse.</p>`;
+  return `<div class="list">${l.length?l.map(o=>{const e=ocEstado(o);return `<button class="row" data-a="ocopen" data-id="${o.id}"><span class="g"><span class="n">${esc(o.nro)} · ${esc(o.prov)}</span><br><span class="s">${fdate(o.ts)} · ${o.lines.length} productos · armó ${esc(o.por)}${o.pedida?" · pidió "+esc(o.pedida.por):""}</span></span><span class="q">${money(ocTotal(o))}<small><span class="pill ${e[0]}">${e[1]}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay órdenes de compra. Se arman desde la Lista, agrupando lo pendiente de un proveedor.</div>`}</div>
+  <p class="note">Las órdenes "Para pedir" las arman Johana y Brenda: Paula llama al proveedor y la marca como pedida. Tocá una orden para registrar lo que llegó. Si llega una parte, la orden queda como recibida parcial hasta completarse.</p>`;
 }
 function vFacturas(){
   const facs=vivos("fac").sort((a,b)=>a.ts<b.ts?1:-1), d=S.fac;
@@ -856,7 +860,8 @@ function shOc(id){ return ()=>{
   const e=ocEstado(o), r=ocRec(o), falta=o.lines.some(l=>(r[l[0]]||0)<l[1]), bloqueada=o.especial&&!o.aut;
   const facs=vivos("fac").filter(f=>f.oc===o.id);
   return `<div class="hd"><h2>${esc(o.nro)} · ${esc(o.prov)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
-  <p class="note">Armada por ${esc(o.por)} el ${fdate(o.ts)} · ${money(ocTotal(o))} · <span class="pill ${e[0]}">${e[1]}</span>${o.aut?" · autorizó "+esc(o.aut.quien)+" (registró "+esc(o.aut.por)+")":""}</p>
+  <p class="note">Armada por ${esc(o.por)} el ${fdate(o.ts)} · ${money(ocTotal(o))} · <span class="pill ${e[0]}">${e[1]}</span>${o.aut?" · autorizó "+esc(o.aut.quien)+" (registró "+esc(o.aut.por)+")":""}${o.pedida?" · pedida por "+esc(o.pedida.por)+" el "+fdate(o.pedida.ts)+(o.pedida.medio?" por "+esc(o.pedida.medio):"")+(o.pedida.nota?" ("+esc(o.pedida.nota)+")":""):""}</p>
+  ${ocParaPedir(o)&&!bloqueada?(can("pedir")?`<div class="card form"><p class="note full">Johana o Brenda armaron esta orden. Llamá al proveedor con este detalle y marcala como pedida.</p><label class="f">Cómo se pidió<select id="oc-medio">${opts(["Teléfono","WhatsApp","Mail","Otro"],"","Elegir")}</select></label><label class="f">Observación<input id="oc-nota" placeholder="Opcional. Ej.: llega el jueves"></label><div class="full"><button class="btn pri" data-a="ocped" data-id="${o.id}">Marcar como pedida</button></div></div>`:`<div class="banner">Falta que Paula llame al proveedor y la marque como pedida.</div>`):""}
   ${bloqueada&&!can("compra")?`<div class="banner">Esta orden tiene insumos especiales y todavía no fue autorizada. No se puede recibir hasta que Paula registre la autorización.</div>`:bloqueada?`<div class="card form"><p class="note full">Esta orden tiene insumos especiales o de alto costo. Necesita presupuesto aprobado por Administración y autorización del Dr. Devoto antes de enviarse.</p><label class="f full">Quién autorizó<input id="oc-aut" value="Dr. Devoto"></label><div class="full"><button class="btn pri" data-a="ocaut" data-id="${o.id}">Registrar autorización</button></div></div>`:""}
   <div class="sec"><h3>${falta&&!bloqueada&&can("ing")?"Registrar lo que llegó":"Detalle"}</h3>
   ${falta&&!bloqueada&&can("ing")?`<div class="card form"><label class="f full">N° de remito<input id="rc-rem"></label></div>`:""}
@@ -864,7 +869,7 @@ function shOc(id){ return ()=>{
     ${pend&&!bloqueada&&can("ing")?`<div class="form" style="width:100%;grid-template-columns:1fr 1fr 1.3fr"><label class="f">Llegó<input id="rc-q-${i}" inputmode="decimal" placeholder="${num(pend)}"></label><label class="f">Lote<input id="rc-l-${i}"></label><label class="f">Vence<input type="date" id="rc-v-${i}"></label></div>`:""}</div>`}).join("")}</div>
   ${falta&&!bloqueada&&can("ing")?`<button class="btn pri" data-a="ocrec" data-id="${o.id}">Registrar recepción</button><p class="note">Completá solo lo que llegó. Lo recibido entra al stock con su lote y vencimiento.</p>`:""}</div>
   ${facs.length&&can("admin")?`<div class="sec"><h3>Facturas de esta orden</h3><div class="list">${facs.map(f=>`<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)}</span></span><span class="q">${money(f.total)}</span></button>`).join("")}</div></div>`:""}
-  ${can("compra")?`<div class="card form"><label class="f full">Motivo para anular la orden<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${o.id}">Anular orden</button></div></div>`:""}`;
+  ${can("compra")||(o.por===S.user&&ocParaPedir(o))?`<div class="card form"><label class="f full">Motivo para anular la orden<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${o.id}">Anular orden</button></div></div>`:""}`;
 }}
 function shFac(id){ return ()=>{
   const f=ocById(id); if(!f) return `<div class="hd"><h2>Factura</h2><button class="btn sm" data-a="close">Cerrar</button></div>`;
@@ -975,7 +980,7 @@ const A={
     if(await addDoc("mov",{t:"ped",prod:d.prod,cant:c,prov:d.prov,especial:!!d.esp,estado:"pendiente"})){S.ped={prod:null,cant:"",prov:d.prov,esp:false};toast("Anotado en la lista.");render()}
   },
   async pedsug(b){ if(needUser())return; if(await addDoc("mov",{t:"ped",prod:+b.dataset.id,cant:+b.dataset.q,prov:"",estado:"pendiente"})){toast("Agregado a la lista.");render()} },
-  pedtab(b){S.pedTab=b.dataset.t;render()},
+  pedtab(b){S.pedTab=b.dataset.t;if(b.dataset.go){S.view="pedidos";S.sub=null}render()},
   async subirlocal(b){ if(!db)return; b.disabled=true; let n=0,err=0;
     for(const col of ["mov","kits"]){ const l=ls("fq_"+col)||[], queda=[];
       for(const x of l){ const {id,...data}=x; try{ await db.collection(col).doc(id).set(data); n++ }catch(e){ err++; queda.push(x) } }
@@ -1044,11 +1049,13 @@ const A={
     const sc=pen.find(m=>!(m.cant>0)); if(sc){toast("Falta la cantidad de "+(P[sc.prod]?.n||"un producto")+".");$('[data-pedcant="'+sc.id+'"]')?.focus();return}
     const by={}; for(const m of pen) by[m.prod]=(by[m.prod]||0)+m.cant;
     const nro="OC-"+String(S.mov.filter(m=>m.t==="oc").length+1).padStart(4,"0"), id=newId();
-    const data={t:"oc",nro,prov,especial:pen.some(m=>m.especial),lines:Object.keys(by).map(k=>[+k,by[k],C.pr[k]]),por:S.user,ts:new Date().toISOString()};
+    const data={t:"oc",nro,prov,especial:pen.some(m=>m.especial),lines:Object.keys(by).map(k=>[+k,by[k],C.pr[k]]),paso:"armada",por:S.user,ts:new Date().toISOString()};
     let ok=true; if(db){ try{ await db.collection("mov").doc(id).set(data) }catch(e){ ok=fail(e) } } else { S.mov.push({id,...data}); ls("fq_mov",S.mov) }
     if(!ok)return; for(const m of pen) await updDoc("mov",m.id,{estado:"pedido",oc:id});
-    S.pedTab="oc"; toast(nro+" armada."+(data.especial?" Falta la autorización.":"")); changed(); render();
+    S.pedTab="oc"; toast(nro+" armada. Queda para que Paula la pida."+(data.especial?" Antes falta la autorización.":"")); changed(); render();
   },
+  async ocped(b){ if(needUser())return; const o=ocById(b.dataset.id); if(!o||o.pedida)return;
+    if(await updDoc("mov",o.id,{pedida:{por:S.user,ts:new Date().toISOString(),medio:$("#oc-medio")?.value||"",nota:$("#oc-nota")?.value.trim()||""}})){toast(o.nro+" marcada como pedida.");openSheet(shOc(o.id));render()} },
   async ocaut(b){ if(needUser())return; const q=$("#oc-aut").value.trim(); if(!q){toast("Indicá quién autorizó.");return}
     if(await updDoc("mov",b.dataset.id,{aut:{quien:q,por:S.user,ts:new Date().toISOString()}})){toast("Autorización registrada.");openSheet(shOc(b.dataset.id));render()} },
   async ocrec(b){
@@ -1072,7 +1079,8 @@ const A={
   },
   async anular(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
-    if(!(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro"].includes(m.t)&&!can("admin"))){toast("Tu usuario no puede anular este registro.");return}
+    const propiaSinPedir=m.t==="oc"&&m.por===S.user&&ocParaPedir(m), deLista=m.t==="ped"&&can("armaoc");
+    if(!(propiaSinPedir||deLista)&&(!(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro"].includes(m.t)&&!can("admin")))){toast("Tu usuario no puede anular este registro.");return}
     let mot=m.t==="ped"?"Quitado de la lista":($("#an-mot")?.value.trim()||"");
     if(!mot){toast("El motivo es obligatorio.");return}
     if(await updDoc("mov",m.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:mot}})){toast(m.t==="ped"?"Quitado.":"Registro anulado."); if(m.t==="oc"){for(const x of S.mov.filter(x=>x.t==="ped"&&x.oc===m.id))await updDoc("mov",x.id,{estado:"pendiente",oc:""})} if(m.t!=="ped")closeSheet(); render()}
