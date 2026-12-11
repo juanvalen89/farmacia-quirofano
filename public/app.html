@@ -1769,14 +1769,14 @@ function vCaja(){
   const K=cajaS(), l=cajaMes(K.mes), vivo=l.filter(x=>!x.m.anul), carga=can("caja");
   const tot={ia:0,iu:0,sa:0}; for(const x of vivo){ if(x.sal)tot.sa+=x.ars; else {tot.ia+=x.ars;tot.iu+=x.usd} }
   const sinComp=vivo.filter(x=>!x.prov&&!isBlob(x.m.foto)).length, fij=cajaFijos(), faltan=fij.filter(t=>!cajaPagadoEn(t,K.mes).length);
-  const tabs=[...(carga?[["egr","Cargar una salida"],["ing","Cargar una entrada"]]:[]),["mov","Movimientos del mes"],["cat","Por categoría"],["fij","Gastos fijos"+(faltan.length?" ("+faltan.length+")":"")]];
+  const tabs=[...(carga?[["egr","Cargar una salida"],["ing","Cargar una entrada"]]:[]),["sue","Sueldos y aguinaldos"],["mov","Movimientos del mes"],["cat","Por categoría"],["fij","Gastos fijos"+(faltan.length?" ("+faltan.length+")":"")]];
   if(!tabs.some(t=>t[0]===K.tab))K.tab="mov";
   /* Orden (auditoría 2026-12-11): al cargar, el formulario va primero; los totales del mes, después. */
   const seg=`<div class="seg">${tabs.map(t=>`<button data-a="cajatab" data-t="${t[0]}" aria-pressed="${K.tab===t[0]}">${t[1]}</button>`).join("")}</div>`;
   const resumen=`<div class="sec"><div class="card form"><label class="f">Mes<input type="month" data-cajames="1" value="${esc(K.mes)}"></label><div class="f"><span class="note">${carga?"Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.":"Solo para ver. Carga administración."}</span></div></div>
   <div class="kpis" style="margin-top:8px"><div class="kpi"><b>${money(tot.ia)}</b><span>entró en pesos</span></div>${tot.iu?`<div class="kpi"><b>U$S ${num(tot.iu)}</b><span>entró en dólares</span></div>`:""}<div class="kpi"><b>${money(tot.sa)}</b><span>salió en pesos</span></div><div class="kpi ${tot.ia-tot.sa<0?"crit":""}"><b>${money(tot.ia-tot.sa)}</b><span>diferencia en pesos</span></div></div>
   ${sinComp||faltan.length?`<p class="note">${sinComp?`<span class="pill warn">${sinComp} sin comprobante</span> `:""}${faltan.length?`<span class="pill warn">${faltan.length} gasto(s) fijo(s) sin cargar en ${mesTxt(K.mes)}</span>`:""}</p>`:""}</div>`;
-  const form=K.tab==="egr"?vCajaEgr():K.tab==="ing"?vCajaIng():"";
+  const form=K.tab==="egr"?vCajaEgr():K.tab==="ing"?vCajaIng():K.tab==="sue"?vCajaSue():"";
   return `<div class="sec"><h2>Caja: lo que entra y lo que sale</h2>${seg}</div>
   ${form?form+resumen:resumen+(K.tab==="mov"?vVencidos():"")+(K.tab==="cat"?vCajaCat(vivo):K.tab==="fij"?vCajaFij(fij):vCajaMov(l))}`;
 }
@@ -1810,6 +1810,53 @@ function vCajaIng(){ const d=S.caja.i, meds=ctaMeds(), usd=d.moneda==="USD";
     ${d.tipo==="med"?`<label class="f full">Nota<input data-caja="i.nota" value="${esc(d.nota)}" placeholder="Opcional"></label>`:""}
     <div class="full"><button class="btn pri" data-a="cajaing">Guardar entrada</button></div></div>
     <p class="note">El pago de un cirujano es el mismo que se ve en Más › Cuenta de cada médico: no hace falta cargarlo dos veces.${usd?" En dólares: si se pone la cotización, se descuenta de la cuenta en pesos; si no, queda anotado en dólares y la cuenta no cambia hasta que se defina.":""}</p></div>` }
+/* ---------- Sueldos y aguinaldos (pedido de Juan, 2026-12-11) ----------
+   Cada pago a una persona se guarda como salidas de caja (t:"egr"): la parte directa (cat "Sueldos") y la parte en sobre
+   (cat "Sobres al personal", efectivo), unidas por sue.grp. El período es el mes que se paga, no la fecha del pago.
+   No alimenta el tablero de Dirección (ese tiene sus propios datos de personal): no hay doble conteo. */
+const SUE_TIPOS=["Sueldo","Aguinaldo"];
+function sueNuevo(){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return {persona:"",tipo:"Sueldo",periodo:d.toISOString().slice(0,7),fecha:today(),dir:"",medio:"Transferencia",sobre:"",nota:""} }
+function sueS(){ const K=cajaS(); return K.s=K.s||sueNuevo() }
+function sueDocs(){ return S.mov.filter(m=>m.t==="egr"&&m.sue&&!m.anul) }
+// Agrupa por persona + tipo + período: lo directo y lo del sobre de un mismo pago (o varios pagos del mismo período) se suman.
+function suePer(periodo){ const g={}; for(const m of sueDocs()){ if(m.sue.periodo!==periodo)continue; const k=m.aquien+"|"+m.sue.tipo, x=g[k]=g[k]||{p:m.aquien,tipo:m.sue.tipo,dir:0,sobre:0,ids:[]}; x[m.sue.parte==="sobre"?"sobre":"dir"]+=m.monto; x.ids.push(m.id) } return Object.values(g).sort((a,b)=>a.p.localeCompare(b.p)||a.tipo.localeCompare(b.tipo)) }
+function mesAnt(p){ const [y,m]=p.split("-").map(Number); return m===1?(y-1)+"-12":y+"-"+String(m-1).padStart(2,"0") }
+function vCajaSue(){ const K=cajaS(), d=sueS(), per=K.mes, l=suePer(per), carga=can("caja");
+  const ant=suePer(mesAnt(per)).filter(x=>x.tipo==="Sueldo"), ya=new Set(l.filter(x=>x.tipo==="Sueldo").map(x=>x.p)), faltan=ant.filter(x=>!ya.has(x.p));
+  const tot=l.reduce((a,x)=>(a.d+=x.dir,a.s+=x.sobre,a),{d:0,s:0}), gente=[...new Set(sueDocs().map(m=>m.aquien))].sort();
+  return `${carga?`<div class="sec"><h3>Cargar un sueldo o aguinaldo</h3><div class="card form">
+    <label class="f">Persona<input data-caja="s.persona" list="dl-sue" value="${esc(d.persona)}" placeholder="Nombre y apellido"><datalist id="dl-sue">${gente.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+    <label class="f">Qué se paga<select data-caja="s.tipo">${opts(SUE_TIPOS,d.tipo)}</select></label>
+    <label class="f">Mes que se paga<input type="month" data-caja="s.periodo" value="${esc(d.periodo)}"></label>
+    <label class="f">Fecha de pago<input type="date" data-caja="s.fecha" value="${esc(d.fecha)}"></label>
+    <label class="f">Parte directa<input inputmode="decimal" data-caja="s.dir" data-m value="${esc(d.dir)}" placeholder="Lo que se paga por recibo">${mh(d.dir)}</label>
+    <label class="f">Forma de la parte directa<select data-caja="s.medio">${opts(MEDIOS,d.medio)}</select></label>
+    <label class="f">Parte en sobre (efectivo)<input inputmode="decimal" data-caja="s.sobre" data-m value="${esc(d.sobre)}" placeholder="0 si no hay sobre">${mh(d.sobre)}</label>
+    ${compInput("sue-comp")}
+    <label class="f full">Nota<input data-caja="s.nota" value="${esc(d.nota)}" placeholder="Opcional"></label>
+    <div class="full"><button class="btn pri" data-a="suesave">Guardar</button></div></div>
+    <p class="note">Se guardan como dos salidas de caja: la parte directa en "Sueldos" y el sobre en "Sobres al personal". La foto (recibo o transferencia) queda en las dos. Para corregir, anulá cada parte con el motivo y cargalo de nuevo.</p></div>`:""}
+  <div class="sec"><h3>Sueldos y aguinaldos de ${mesTxt(per)}</h3>
+  <div class="kpis"><div class="kpi"><b>${money(tot.d)}</b><span>parte directa</span></div><div class="kpi"><b>${money(tot.s)}</b><span>en sobre</span></div><div class="kpi"><b>${money(tot.d+tot.s)}</b><span>total</span></div></div>
+  <div class="list" style="margin-top:8px">${l.length?l.map(x=>`<button class="row" data-a="cajaver" data-id="${x.ids[0]}"><span class="g"><span class="n">${esc(x.p)}</span><br><span class="s">${esc(x.tipo)} · directo ${money(x.dir)} · sobre ${money(x.sobre)}</span></span><span class="q">${money(x.dir+x.sobre)}</span></button>`).join(""):`<div class="empty">No hay sueldos cargados para ${mesTxt(per)}.</div>`}</div>
+  ${faltan.length?`<h3>Cobraron sueldo en ${mesTxt(mesAnt(per))} y no figura en ${mesTxt(per)}</h3><div class="list">${faltan.map(x=>`<div class="row"><span class="g"><span class="n">${esc(x.p)}</span><br><span class="s">el mes anterior: directo ${money(x.dir)} · sobre ${money(x.sobre)}</span></span><span class="q">${carga?`<button class="btn sm pri" data-a="suecopy" data-p="${esc(x.p)}">Cargar</button>`:""}</span></div>`).join("")}</div><p class="note">Es solo un recordatorio: si alguien dejó de trabajar, no hace falta hacer nada.</p>`:""}
+  <p class="note">El mes de arriba elige el mes que se paga (no la fecha del pago). En Movimientos y en la diferencia del mes cada pago cuenta por la fecha en que salió la plata.</p></div>` }
+Object.assign(A,{
+  suecopy(b){ const p=b.dataset.p, K=cajaS(), x=suePer(mesAnt(K.mes)).find(y=>y.p===p&&y.tipo==="Sueldo"); const ult=sueDocs().filter(m=>m.aquien===p&&m.sue.parte!=="sobre").sort((a,c)=>(a.fecha<c.fecha?1:-1))[0];
+    K.s={...sueNuevo(),persona:p,periodo:K.mes,dir:x?String(x.dir||""):"",sobre:x?String(x.sobre||""):"",medio:ult?ult.medio:"Transferencia"}; render(); window.scrollTo(0,0); toast("Revisá los montos y adjuntá el comprobante.") },
+  async suesave(){ if(needUser()||!can("caja"))return; const d=sueS(), dir=String(d.dir).trim()?pm(d.dir):0, sob=String(d.sobre).trim()?pm(d.sobre):0;
+    if(!d.persona.trim()){bad('[data-caja="s.persona"]',"Falta la persona.");return} if(!/^\d{4}-\d\d$/.test(d.periodo||"")){toast("Falta el mes que se paga.");return} if(!d.fecha){toast("Falta la fecha de pago.");return}
+    if(!(dir>=0)){bad('[data-caja="s.dir"]',"No se entiende el monto.");return} if(!(sob>=0)){bad('[data-caja="s.sobre"]',"No se entiende el monto.");return} if(!(dir+sob>0)){bad('[data-caja="s.dir"]',"Falta el monto.");return}
+    const dup=suePer(d.periodo).find(x=>x.p===d.persona.trim()&&x.tipo===d.tipo); if(dup&&!confirmar2(d)){return}
+    const c=await tomarComp("#sue-comp"), grp=newId(), base={t:"egr",fecha:d.fecha,aquien:d.persona.trim(),concepto:d.tipo+" "+mesTxt(d.periodo),nota:d.nota.trim(),fijo:false,...c};
+    let ok=true;
+    if(dir>0) ok=await addDoc("mov",{...base,monto:dir,cat:"Sueldos",medio:d.medio,sue:{tipo:d.tipo,periodo:d.periodo,parte:"directo",grp}})&&ok;
+    if(sob>0) ok=await addDoc("mov",{...base,monto:sob,cat:"Sobres al personal",medio:"Efectivo",sue:{tipo:d.tipo,periodo:d.periodo,parte:"sobre",grp}})&&ok;
+    if(ok){ cajaS().s={...sueNuevo(),periodo:d.periodo,fecha:d.fecha}; toast(d.tipo+" guardado."); render() } }
+});
+// Segundo pago del mismo tipo y período para la misma persona: se avisa una vez y con otro toque se guarda igual.
+let sueAviso="";
+function confirmar2(d){ const k=d.persona+"|"+d.tipo+"|"+d.periodo; if(sueAviso===k){sueAviso="";return true} sueAviso=k; toast("Ya hay un "+d.tipo.toLowerCase()+" de "+d.persona+" para "+mesTxt(d.periodo)+". Si es otro pago, tocá Guardar de nuevo."); return false }
 function cajaRow(x){ const m=x.m;
   return `<button class="row ${m.anul?"anul":""}" data-a="cajaver" data-id="${m.id}"><span class="g"><span class="n">${esc(x.txt)}</span><br><span class="s">${fdate(x.f)}${x.quien?" · "+esc(x.quien):""}${m.medio?" · "+esc(m.medio):""}${m.fact?" · "+FACT_AB[m.fact]:""}${m.fijo?' · <span class="pill">fijo</span>':""}${x.prov?"":isBlob(m.foto)?' · <span class="pill ok">con comprobante</span>':' · <span class="pill warn">sin comprobante</span>'}${m.anul?" · ANULADO: "+esc(m.anul.motivo):""}</span></span><span class="q" style="color:${x.sal?"var(--crit)":"var(--ok)"}">${x.sal?"−":"+"}${x.usd?"U$S "+num(x.usd):money(x.ars)}</span></button>` }
 function vCajaMov(l){ return `<div class="sec"><div class="btns"><button class="btn sm" data-a="cajacsv">Bajar a Excel</button></div><div class="list">${l.length?l.map(cajaRow).join(""):`<div class="empty">No hay movimientos cargados en ${mesTxt(S.caja.mes)}.</div>`}</div></div>` }
@@ -1821,7 +1868,7 @@ function vCajaFij(fij){ const mes=S.caja.mes;
 function shCaja(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m)return `<div class="hd"><h2>Movimiento</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>`;
   const x=cajaMes((m.fecha||m.ts||"").slice(0,7)).find(y=>y.m.id===id)||{txt:"",quien:"",sal:1,ars:m.monto,usd:0}, ok=can("caja")&&!x.prov;
   return `<div class="hd"><h2>${x.sal?"Salida":"Entrada"} · ${x.usd?"U$S "+num(x.usd):money(x.ars)}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
-  <div class="list">${[["Fecha",fdate(m.fecha)],[x.sal?"A quién":"De quién",x.quien],["Concepto",x.txt],["Categoría",m.cat],["Paciente",m.t==="mcobro"?m.pac:""],["Forma de pago",m.medio],["Factura",FACT_AB[m.fact]],["Cotización",m.usd&&m.tc?money(m.tc)+" por dólar · "+money(m.monto)+" en la cuenta":m.usd?"sin definir: no se descontó de la cuenta":""],["Gasto fijo",m.fijo?(m.finFijo?"dejó de repetirse ("+esc(m.finFijo.motivo)+")":"sí, todos los meses"):""],["Nota",m.nota],["Cargó",(m.por||"")+" el "+fdate(m.ts)]].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="s">${r[0]}</span><br><span class="n">${esc(r[1])}</span></span></div>`).join("")}</div>
+  <div class="list">${[["Fecha",fdate(m.fecha)],[x.sal?"A quién":"De quién",x.quien],["Concepto",x.txt],["Categoría",m.cat],["Sueldo",m.sue?m.sue.tipo+" de "+mesTxt(m.sue.periodo)+" · parte "+(m.sue.parte==="sobre"?"en sobre":"directa")+((o=>o?" · la otra parte: "+money(o.monto)+(o.anul?" (anulada)":""):"")(S.mov.find(o=>o.sue&&o.sue.grp===m.sue.grp&&o.id!==m.id))):""],["Paciente",m.t==="mcobro"?m.pac:""],["Forma de pago",m.medio],["Factura",FACT_AB[m.fact]],["Cotización",m.usd&&m.tc?money(m.tc)+" por dólar · "+money(m.monto)+" en la cuenta":m.usd?"sin definir: no se descontó de la cuenta":""],["Gasto fijo",m.fijo?(m.finFijo?"dejó de repetirse ("+esc(m.finFijo.motivo)+")":"sí, todos los meses"):""],["Nota",m.nota],["Cargó",(m.por||"")+" el "+fdate(m.ts)]].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="s">${r[0]}</span><br><span class="n">${esc(r[1])}</span></span></div>`).join("")}</div>
   ${(m.comps||[]).map(c=>`<p class="note">Comprobante cambiado por ${esc(c.por)} el ${fdate(c.ts)}${c.motivo?": "+esc(c.motivo):""}.</p>`).join("")}
   ${isBlob(m.foto)?(/pdf/.test(m.fotoTipo||"")?`<p><a class="btn" href="${BLOB+m.foto}" target="_blank" rel="noopener">Ver el comprobante (PDF)</a></p>`:`<a href="${BLOB+m.foto}" target="_blank" rel="noopener"><img src="${BLOB+m.foto}" alt="Comprobante" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></a>`):x.prov?`<p class="note">Pago a proveedor de farmacia: el detalle y la foto de la factura están en Compras › Facturas.</p>`:`<p class="note"><span class="pill warn">Sin comprobante</span></p>`}
   ${ok&&!m.anul?`<div class="card form">${compInput("cj-comp2")}${isBlob(m.foto)?`<label class="f full">Por qué se cambia<input id="cj-compmot" placeholder="Obligatorio para reemplazar"></label>`:""}<div class="full"><button class="btn" data-a="cajacomp" data-id="${m.id}">${isBlob(m.foto)?"Reemplazar el comprobante":"Agregar el comprobante"}</button></div></div>`:""}
