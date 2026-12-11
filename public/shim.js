@@ -12,6 +12,7 @@
 
   let cache = get(LS_CACHE, {});      // { "col/id": data } tal como lo tiene el servidor
   let seq = get(LS_SEQ, "0");
+  let nk = get(LSP + "nk", null);     // portal: nombres unidos a la cuenta; si cambian, se vuelve a leer todo
   let pend = get(LS_PEND, []);        // [{k, op, col, id, data}] en orden
   let rech = get(LS_RECH, []);        // registros que el servidor rechazó: se guardan y se avisa, no se pierden en silencio
   let online = false, synced = false, flushing = false;
@@ -39,7 +40,8 @@
     try {
       let more = true, changed = false;
       while (more) {
-        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq));
+        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : ""));
+        if (MED && r.nk != null && r.nk !== nk) { nk = r.nk; put(LSP + "nk", nk); changed = true; }
         for (const d of r.docs) { cache[d.col + "/" + d.id] = d.data; changed = true; }
         more = r.docs.length >= 5000; seq = r.seq;
       }
