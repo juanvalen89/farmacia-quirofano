@@ -2035,7 +2035,7 @@ function vDir(){
     +(f.length&&DIR.tab!=="dat"?`<details class="fold"><summary>Qué datos faltan (${f.length})</summary><p class="note">${f.map(esc).join(" · ")}.</p><div class="btns"><button class="btn" data-a="dirtab" data-t="dat">Cargar datos</button></div></details>`:"");
 }
 function vDirSem(){
-  const hoy=dHoyMes(), ops=[hoy,dMesMas(hoy,1),dMesMas(hoy,2)]; if(!DIR.mes)DIR.mes=ops[1]; const p=dProy(DIR.mes);
+  const hoy=dHoyMes(), ops=[hoy,dMesMas(hoy,1),dMesMas(hoy,2)]; if(!DIR.mes)DIR.mes=ops[0]; /* abre en el mes actual (Juan, 2026-12-11) */ const p=dProy(DIR.mes);
   const txt={ok:"Verde: cubre los gastos",warn:"Amarillo: pérdida chica",crit:"Rojo: pérdida grande",mute:"Sin gastos fijos cargados"}[p.color];
   const col={ok:"var(--ok)",warn:"var(--warn)",crit:"var(--crit)",mute:"var(--muted)"}[p.color];
   return `<div class="sec"><div class="seg">${ops.map(m=>`<button data-a="dirmes" data-m="${m}" aria-pressed="${DIR.mes===m}">${dMesTxt(m)}</button>`).join("")}</div>
