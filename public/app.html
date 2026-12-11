@@ -127,7 +127,9 @@ select{font-size:16px!important}
 .card,.list,.kpi,.res{box-shadow:none;border-color:#d3d2d2}
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:620px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.kpi b{white-space:nowrap;font-size:clamp(20px,6.2vw,26px);overflow:hidden;text-overflow:ellipsis}
+.kpi b{white-space:nowrap;font-size:clamp(16px,4.9vw,26px);overflow:hidden;text-overflow:ellipsis}
+.kpis>.kpi:only-child{grid-column:1/-1}
+@media(max-width:619px){.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}}
 .seg{flex-wrap:wrap;overflow:visible}
 .seg button{min-height:44px}
 .sec+.sec{margin-top:8px}
@@ -137,6 +139,7 @@ html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 76px)}a.btn{text-dec
 .actbar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--surface);padding:10px 0;margin-top:4px;border-top:1px solid var(--line)}
 .actbar .btn{width:100%}
 body.unatab .actbar{bottom:env(safe-area-inset-bottom,0px)}
+#toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 72px);max-width:calc(100% - 32px);text-align:center} /* arriba, para no tapar el botón de guardar */
 .mh{display:block;font-size:13px;font-weight:600;color:var(--muted);min-height:1em}
 .mh.bad{color:var(--crit)}
 #syncbar{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:8;padding:9px 16px;font:600 13.5px var(--font);text-align:center;cursor:pointer}
@@ -753,7 +756,7 @@ function vMas(){
   ${mio.length?`<div class="sec"><h3>Solo vos · dirección</h3><p class="note">Aparece solo con tu usuario y pide la clave de dirección.</p><div class="list">${mio.map(fila).join("")}</div></div>`:""}
   <p class="note">Productos, precios y stock inicial salen del Excel de farmacia (al 26/11). ${S.mode==="local"?"En este dispositivo los registros no se comparten con otros.":""}</p>`;
 }
-const back=`<button class="btn sm" data-a="go" data-v="mas">‹ Volver</button>`;
+const back=`<button class="btn ter" data-a="go" data-v="mas" style="align-self:flex-start">‹ Volver</button>`;
 /* Montos para revisar (auditoría 2026-12-11): hasta el arreglo de pm(), "85.430" se guardaba como 85,43. Solo lista; corregir = anular y volver a cargar. */
 function revMontos(){ const out=[], ms=[...S.mov].filter(m=>!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1);
   const chico=v=>typeof v==="number"&&v>0&&v<1000;
