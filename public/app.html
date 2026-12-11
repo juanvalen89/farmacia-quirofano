@@ -661,7 +661,7 @@ function vFacturas(){
     <label class="f">Proveedor<select id="fac-prov" data-fac="prov" data-rr="3">${opts(PROVS,d.prov,"Elegir")}</select></label>
     <label class="f">N° de factura<input id="fac-nro" data-fac="nro" value="${esc(d.nro)}"></label>
     <label class="f">Fecha<input type="date" id="fac-fecha" data-fac="fecha" value="${esc(d.fecha)}"></label>
-    <label class="f">Total con IVA<input id="fac-total" inputmode="decimal" data-fac="total" value="${esc(d.total)}"></label>
+    <label class="f">Total con IVA<input id="fac-total" inputmode="decimal" data-fac="total" data-m value="${esc(d.total)}">${mh(d.total)}</label>
     <label class="f full">Orden de compra<select id="fac-oc" data-fac="oc"><option value="">Sin orden asociada</option>${ocs.map(o=>`<option value="${o.id}" ${o.id===d.oc?"selected":""}>${esc(o.nro)} · ${esc(o.prov)} · ${money(ocTotal(o))}</option>`).join("")}</select></label>
     ${assetsApi?`<label class="f full">Foto de la factura<input type="file" id="fac-foto" accept="image/*,application/pdf"></label>`:`<p class="note full">La foto de la factura se puede adjuntar cuando el prototipo se usa con datos compartidos.</p>`}
     <div class="full"><button class="btn pri" data-a="facsave">Guardar factura</button></div></div></div>
@@ -670,15 +670,31 @@ function vFacturas(){
 }
 function vMas(){
   const s=S.sub;
-  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="conteo"&&can("aj")&&CONTEO_CIEGO) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="dir"&&S.user==="Juan") return vDir();
-  const it=[["conteo","Conteo del día","Contar unos pocos productos por día para detectar faltantes"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:can("aj")&&CONTEO_CIEGO,control:can("control")||can("verctrl"),min:can("stock"),libro:can("libro"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),dir:S.user==="Juan"})[x[0]]??true);
-  // Lo que ve solo Juan va aparte, abajo, con su título (pedido de Juan, 2026-12-10).
-  const SOLO=["dir"], fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q">›</span></button>`, mio=it.filter(x=>SOLO.includes(x[0]));
-  return `<div class="sec"><h2>Más</h2><div class="list">${it.filter(x=>!SOLO.includes(x[0])).map(fila).join("")}</div>
-  ${mio.length?`<h3 style="margin-top:28px">Solo vos · dirección</h3><p class="note">Esto no lo ve nadie más: aparece solo con tu usuario y pide la clave de dirección.</p><div class="list">${mio.map(fila).join("")}</div>`:""}
-  <p class="note">Prototipo para mostrar y probar. Productos, precios y stock inicial salen del Excel de farmacia (al 26/11). ${S.mode==="local"?"En este dispositivo los registros no se comparten con otros.":""}</p></div>`;
+  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="conteo"&&can("aj")&&CONTEO_CIEGO) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM();
+  const it=[["conteo","Conteo del día","Contar unos pocos productos por día para detectar faltantes"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:can("aj")&&CONTEO_CIEGO,control:can("control")||can("verctrl"),min:can("stock"),libro:can("libro"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
+  // Más en bandas por tema (auditoría 2026-12-11). Lo que ve solo Juan va aparte, abajo (pedido de Juan, 2026-12-10).
+  const fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q" aria-hidden="true">›</span></button>`;
+  const GR=[["Farmacia del día",["ing","conteo","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Médicos y plata",["cta","liq","farm","revm"]],["Reportes y ajustes",["rep","users"]]];
+  const ok=it.filter(x=>x[0]!=="dir"), mio=it.filter(x=>x[0]==="dir");
+  return `<div class="sec"><h2>Más</h2></div>${GR.map(([t,ks])=>{const l=ks.map(k=>ok.find(x=>x[0]===k)).filter(Boolean); return l.length?`<div class="sec"><h3>${t}</h3><div class="list">${l.map(fila).join("")}</div></div>`:""}).join("")}
+  ${mio.length?`<div class="sec"><h3>Solo vos · dirección</h3><p class="note">Aparece solo con tu usuario y pide la clave de dirección.</p><div class="list">${mio.map(fila).join("")}</div></div>`:""}
+  <p class="note">Productos, precios y stock inicial salen del Excel de farmacia (al 26/11). ${S.mode==="local"?"En este dispositivo los registros no se comparten con otros.":""}</p>`;
 }
 const back=`<button class="btn sm" data-a="go" data-v="mas">‹ Volver</button>`;
+/* Montos para revisar (auditoría 2026-12-11): hasta el arreglo de pm(), "85.430" se guardaba como 85,43. Solo lista; corregir = anular y volver a cargar. */
+function revMontos(){ const out=[], ms=[...S.mov].filter(m=>!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1);
+  const chico=v=>typeof v==="number"&&v>0&&v<1000;
+  for(const m of ms){ if(/^h-/.test(m.id))continue;
+    if(m.t==="fac"&&chico(m.total)) out.push([m,"Total de "+money(m.total)]);
+    else if((m.t==="pago"||m.t==="egr"||m.t==="mcobro"||m.t==="ingr")&&!m.usd&&chico(m.monto)) out.push([m,"Monto de "+money(m.monto)]);
+    else if(m.t==="mcargo"&&m.tipo!=="ecg"&&chico(m.monto)) out.push([m,"Monto de "+money(m.monto)]); }
+  const ult={}; for(const p of PL) ult[p.id]=p.p0;
+  for(const m of ms){ if(m.t!=="ing"||!(m.precio>0)||ult[m.prod]==null)continue; const sin=m.oc?m.precio:m.precio/(1+ivaDe(m.prod)/100), a=ult[m.prod];
+    if(a>0&&(sin<a/5||sin>a*5)) out.push([m,"Precio "+money(m.precio)+" contra "+money(a*(m.oc?1:1+ivaDe(m.prod)/100))+" del anterior"]); ult[m.prod]=sin }
+  return out.reverse() }
+function vRevM(){ const l=revMontos();
+  return `<div class="sec">${back}<h2>Montos para revisar</h2><p class="note">Montos menores a $ 1.000 en facturas, pagos, caja y cuentas de médicos, y precios de ingreso 5 veces más bajos o más altos que el anterior. Si alguno quedó mal (por ejemplo "85.430" guardado como $ 85,43), abrilo, anulalo con el motivo y cargalo de nuevo. Si está bien, no hace falta hacer nada.</p>
+  <div class="list">${l.length?l.map(([m,why])=>{const t=movTxt(m);return `<button class="row" data-a="mov" data-id="${m.id}"><span class="g"><span class="n">${esc(t[0])}</span><br><span class="s">${fdate(m.fecha||m.ts)} · cargó ${esc(m.por||"")} · ${esc(why)}</span></span><span class="q">${esc(t[2])}</span></button>`}).join(""):`<div class="empty">No hay montos sospechosos.</div>`}</div></div>` }
 function vIng(){
   const d=S.ing;
   return `<div class="sec">${back}<h2>Ingreso de mercadería</h2><div class="card form">
@@ -686,7 +702,7 @@ function vIng(){
     <label class="f">N° de remito<input id="ing-rem" data-ing="remito" value="${esc(d.remito)}"></label>
     ${d.prod?`<div class="full"><b>${esc(P[d.prod].n)}</b> <button class="btn sm" data-a="ingx">Cambiar</button><div class="note">Hay ${num(C.st[d.prod])} · último precio ${money(cIva(d.prod))} con IVA</div></div>`:picker("ing","Producto")}
     <label class="f">Cantidad<input id="ing-cant" inputmode="decimal" data-ing="cant" value="${esc(d.cant)}"></label>
-    <label class="f">Precio unitario con IVA<input id="ing-precio" inputmode="decimal" data-ing="precio" value="${esc(d.precio)}" placeholder="${d.prod?Math.round(cIva(d.prod)):""}"></label>
+    <label class="f">Precio unitario con IVA<input id="ing-precio" inputmode="decimal" data-ing="precio" data-m value="${esc(d.precio)}" placeholder="${d.prod?Math.round(cIva(d.prod)):""}">${mh(d.precio)}</label>
     <label class="f">Lote<input id="ing-lote" data-ing="lote" value="${esc(d.lote)}"></label>
     <label class="f">Vencimiento<input type="date" id="ing-venc" data-ing="venc" value="${esc(d.venc)}"></label>
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
@@ -832,17 +848,17 @@ function vModPr(){ if(S.user!=="Juan")return "";
   <div class="card form"><label class="f">Parte del neto que lleva IVA (%)<input id="ivp-v" inputmode="decimal" value="${num(ivaPlPct())}"></label><label class="f">Motivo<input id="ivp-mot" placeholder="Obligatorio"></label>
    <div class="full"><button class="btn" data-a="ivaplsave">Guardar la proporción</button></div>
    <p class="note full">Cada módulo de plástica se cobra así: valor con IVA completo ÷ 1,21 = neto; al neto se le suma el 21 % sobre esta parte. Con 100 se cobra el valor completo. Con 50, el módulo I de ${money(598000)} queda en ${money(598000/1.21*(1+0.21*0.5))}. Hoy: ${num(ivaPlPct())} %.${(()=>{const u=S.mov.filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0];return u?` Lo cambió ${esc(u.por||"")} el ${fdate(u.ts)} (antes ${num(u.antes)} %).`:""})()} No se aplica al tiempo excedido ni a los insumos fuera del módulo.</p></div>
-  <div class="card form"><label class="f">Margen para pasar al módulo siguiente ($)<input id="smg-v" inputmode="decimal" value="${Math.round(saltoMg())}"></label>
+  <div class="card form"><label class="f">Margen para pasar al módulo siguiente ($)<input id="smg-v" inputmode="decimal" data-m value="${Math.round(saltoMg())}">${mh("")}</label>
    <div class="full"><button class="btn" data-a="saltomgsave">Guardar el margen</button></div>
    <p class="note full">En plástica, si el módulo cargado más el tiempo excedido llega al valor del módulo siguiente, o le falta este margen o menos, se cobra directamente el módulo siguiente con sus insumos incluidos y queda anotado en la cirugía. Ejemplo: módulo I más una hora excedida suma ${money(modPrecio("Plástica","p1")+T_EXC)} y el módulo II vale ${money(modPrecio("Plástica","p2"))}. Hoy: ${money(saltoMg())}.${(()=>{const u=S.mov.filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0];return u?` Lo cambió ${esc(u.por||"")} el ${fdate(u.ts)} (antes ${money(u.antes)}).`:""})()} No se aplica a Devoto ni a cirugía menor o implante capilar.</p></div>
-  <div class="card form"><label class="f">Módulo de Fusavi ($)<input id="fus-v" inputmode="decimal" value="${fusPrecio()?Math.round(fusPrecio()):""}" placeholder="Sin cargar"></label><label class="f">Motivo<input id="fus-mot" placeholder="Obligatorio"></label>
+  <div class="card form"><label class="f">Módulo de Fusavi ($)<input id="fus-v" inputmode="decimal" data-m value="${fusPrecio()?Math.round(fusPrecio()):""}" placeholder="Sin cargar">${mh("")}</label><label class="f">Motivo<input id="fus-mot" placeholder="Obligatorio"></label>
    <div class="full"><button class="btn" data-a="fusprsave">Guardar el valor de Fusavi</button></div>
    <p class="note full">Es el valor de módulo que toma una cirugía cuando administración la pasa a la cuenta de Fusavi. ${fusPrecio()?`Hoy: ${money(fusPrecio())}.`:"Todavía no está cargado: al pasar una cirugía a Fusavi queda el valor con el que se cargó, con aviso para revisar."}${(()=>{const u=S.mov.filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0];return u?` Lo cambió ${esc(u.por||"")} el ${fdate(u.ts)}${u.antes?" (antes "+money(u.antes)+")":""}.`:""})()} No cambia las cirugías que ya estaban en la cuenta de Fusavi.</p></div>
   <p class="note">El valor nuevo se usa en las cirugías que se carguen desde ese momento. Las ya guardadas conservan el valor con el que se cargaron. Cada cambio queda en Movimientos con quién lo hizo y cuándo.</p></div>` }
 function shModPr(esp,id){ return ()=>{ const mo=modById(id); if(!mo)return ""; const h=S.mov.filter(m=>m.t==="modpr"&&m.esp===esp&&m.mod===id).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   return `<div class="hd"><h2>${esc(mo.n)} · ${esc((ESP_MODPR.find(e=>e[0]===esp)||[])[1]||esp)}</h2><button class="btn sm" data-a="close">Cerrar</button></div>
   <p class="note">Valor vigente con IVA completo ${money(modBase(esp,id))}. Tarifario ${money(mo.precio)}. Se cobra ${money(modPrecio(esp,id))} (IVA sobre el ${num(ivaPlPct())} % del neto).</p>
-  <div class="card form"><label class="f full">Valor nuevo con IVA completo<input id="mp-v" inputmode="decimal" placeholder="${Math.round(modBase(esp,id))}"></label>
+  <div class="card form"><label class="f full">Valor nuevo con IVA completo<input id="mp-v" inputmode="decimal" data-m placeholder="${Math.round(modBase(esp,id))}">${mh("")}</label>
    <label class="f full">Motivo<input id="mp-mot" placeholder="Ej.: definido con los directores"></label>
    <div class="full"><button class="btn pri" data-a="modprsave" data-e="${esc(esp)}" data-m="${id}">Guardar el valor</button></div></div>
   ${h.length?`<h3>Cambios anteriores</h3><div class="list">${h.map(m=>`<div class="row ${m.anul?"anul":""}"><span class="g"><span class="n">${money(m.precio)}</span><br><span class="s">${esc(m.por||"")} · ${fdate(m.ts)} · antes ${money(m.antes)}${m.motivo?" · "+esc(m.motivo):""}${m.anul?" · ANULADO: "+esc(m.anul.motivo):""}</span></span></div>`).join("")}</div>`:""}` }}
@@ -862,12 +878,12 @@ function vCta(){
      <label class="f">Qué es<select id="cg-tipo">${Object.entries(CARGOS).filter(e=>e[0]!=="med").map(e=>`<option value="${e[0]}">${e[1]}${e[0]==="ecg"?" ("+money(ECG)+")":""}</option>`).join("")}</select></label>
      <label class="f">Fecha<input type="date" id="cg-fecha" value="${today()}"></label>
      <label class="f">Paciente<input id="cg-pac" list="dl-cgpac" placeholder="Nombre y apellido"><datalist id="dl-cgpac">${pacs.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
-     <label class="f">Monto<input id="cg-monto" inputmode="decimal" placeholder="El electro es fijo"></label>
+     <label class="f">Monto<input id="cg-monto" inputmode="decimal" data-m placeholder="El electro es fijo">${mh("")}</label>
      <label class="f full">Nota<input id="cg-nota" placeholder="Opcional. En &quot;Otro cargo&quot; es el concepto: moto, suturas, IVA…"></label>
      <div class="full"><button class="btn pri" data-a="ctacargo">Guardar cargo</button></div></div></div>
    <div class="sec"><h3>Registrar un pago del médico</h3><div class="card form">
      <label class="f">Fecha<input type="date" id="cp-fecha" value="${today()}"></label>
-     <label class="f">Monto<input id="cp-monto" inputmode="decimal"></label>
+     <label class="f">Monto<input id="cp-monto" inputmode="decimal" data-m>${mh("")}</label>
      <label class="f full">Forma de pago<select id="cp-medio">${opts(MEDIOS,"Transferencia")}</select></label>
      ${compInput("cp-comp")}
      <div class="full"><button class="btn pri" data-a="ctapago">Guardar pago</button></div></div>
@@ -1206,7 +1222,7 @@ function shFac(id){ return ()=>{
   <div class="card"><span class="pill ${c[0]}">${esc(c[1])}</span>${oc?`<p class="note">${esc(oc.nro)}: pedido ${money(ocTotal(oc))} · recibido ${money(ocRecVal(oc))} · facturado ${money(f.total)}</p>`:`<p class="note">Sin orden asociada: no hay contra qué comparar.</p>`}<p class="note">Cargó ${esc(f.por)} el ${fdate(f.ts)}.</p></div>
   ${/^[0-9a-f]{32}$/.test(f.foto||"")?`<img src="/_blob/${f.foto}" alt="Foto de la factura" style="border-radius:10px;border:1px solid var(--line)">`:""}
   <div class="sec"><h3>Pagos</h3><div class="list">${pag.length?pag.map(p=>`<div class="row"><span class="g"><span class="n">${esc(p.medio)}</span><br><span class="s">${fdate(p.fecha)} · registró ${esc(p.por)}</span></span><span class="q">${money(p.monto)}</span></div>`).join(""):`<div class="empty">Sin pagos registrados.</div>`}</div>
-  ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" placeholder="${Math.round(saldo)}"></label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio">${opts(["Transferencia","Cuenta corriente","Cheque","Efectivo"],"Transferencia")}</select></label><div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
+  ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio">${opts(["Transferencia","Cuenta corriente","Cheque","Efectivo"],"Transferencia")}</select></label><div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
   <div class="card form"><label class="f full">Motivo para anular la factura<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${f.id}">Anular factura</button></div></div>`;
 }}
 function shUser(){ return `<div class="hd"><h2>Cambiar de usuario</h2><button class="btn sm" data-a="close">Cerrar</button></div>
@@ -1217,8 +1233,20 @@ function shKit(){ return `<div class="hd"><h2>Guardar como kit</h2><button class
 
 /* ---------- acciones ---------- */
 let toastT;
-function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
+function toast(t,ms){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,ms||2600)}
 function pf(v){const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:NaN}
+/* Montos en pesos (auditoría 2026-12-11): pf() leía "85.430" como 85,43. pm() entiende el formato argentino:
+   punto = miles cuando separa grupos de 3 cifras, coma = decimales; acepta "$" y espacios. Solo para plata: cantidades siguen con pf(). */
+function pm(v){ let s=String(v==null?"":v).trim().replace(/u\$s|usd|ars/gi,"").replace(/[\s$]/g,""); if(!s)return NaN;
+  if(s.includes(",")) s=s.replace(/\./g,"").replace(",",".");
+  else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,"");
+  if(!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN; const n=parseFloat(s); return isFinite(n)?n:NaN }
+/* Lectura en vivo debajo del campo: "= $ 85.430". */
+function mhTxt(v,usd){ if(String(v==null?"":v).trim()==="")return ""; const n=pm(v); return isFinite(n)?"Se guarda: "+(usd?"U$S "+num(n):money(n)):"No se entiende el número: usá solo cifras, punto para miles y coma para decimales" }
+function mh(v,usd){ return `<small class="mh${isFinite(pm(v))||String(v==null?"":v).trim()===""?"":" bad"}" aria-live="polite">${esc(mhTxt(v,usd))}</small>` }
+/* Montos chicos: se pide tocar Guardar dos veces, para que "85.430" escrito de otra forma no pase como $ 85. */
+let lowOk=null;
+function okChico(m,key){ if(!(m>0&&m<1000))return true; if(lowOk===key+":"+m){lowOk=null;return true} lowOk=key+":"+m; toast("Es un monto chico: "+money(m)+". Si está bien, tocá Guardar de nuevo.",6000); return false }
 function saveCx(){ls("fq_cx",S.cx)}
 function needUser(){ if(S.user) return false; render(); toast("Primero elegí tu usuario."); return true }
 function cxAdd(id,q){const it=S.cx.items.find(x=>x.id===id); if(it)it.q+=q; else S.cx.items.push({id,q}); saveCx()}
@@ -1320,7 +1348,8 @@ const A={
   async ingsave(){
     if(needUser())return; const d=S.ing, c=pf(d.cant);
     if(!(c>0)){toast("Falta la cantidad.");return}
-    const pr=pf(d.precio);
+    const pr=pm(d.precio); if(String(d.precio).trim()!==""&&!(pr>0)){toast("No se entiende el precio. Usá punto para miles y coma para decimales.");return}
+    { const ant=cIva(d.prod); if(pr>0&&ant>0&&(pr<ant/5||pr>ant*5)&&lowOk!=="ing:"+pr){ lowOk="ing:"+pr; toast("El precio ("+money(pr)+") es muy distinto del último ("+money(ant)+"). Si está bien, tocá Guardar de nuevo.",6000); return } }
     const ok=await addDoc("mov",{t:"ing",prov:d.prov,remito:d.remito.trim(),prod:d.prod,cant:c,lote:d.lote.trim(),venc:d.venc,precio:pr>0?pr:Math.round(cIva(d.prod)*100)/100});
     if(ok){S.ing={prov:d.prov,remito:d.remito,prod:null,cant:"",lote:"",venc:"",precio:""};toast("Ingreso guardado.");render()}
   },
@@ -1426,10 +1455,10 @@ const A={
     const j=r?await r.json().catch(()=>({})):{};
     if(!r||!r.ok){ b.disabled=false; toast(!r?"Sin conexión. No se envió.":j.error==="sin-configurar"?"Falta configurar la cuenta de mail de la clínica.":j.error==="sin-mail"?"Falta el mail del médico en su ficha.":"No se pudo enviar. Probá de nuevo."); return }
     await addDoc("mov",{t:"mmail",med,sem,to:j.to,saldo:Math.round(D.cierre)}); toast("Enviado a "+j.to+"."); openSheet(shSem(med,sem)); render() },
-  async fusprsave(){ if(S.user!=="Juan")return; const v=pf($("#fus-v").value), mot=($("#fus-mot").value||"").trim(), antes=fusPrecio();
+  async fusprsave(){ if(S.user!=="Juan")return; const v=pm($("#fus-v").value), mot=($("#fus-mot").value||"").trim(), antes=fusPrecio();
     if(!(v>0)){toast("Escribí el valor del módulo de Fusavi.");return} if(Math.round(v)===Math.round(antes)){toast("Es el mismo valor.");return} if(!mot){toast("Escribí el motivo del cambio.");return}
     if(await addDoc("mov",{t:"fuspr",precio:Math.round(v),antes:Math.round(antes),motivo:mot})){toast("Valor de Fusavi guardado.");render()} },
-  async saltomgsave(){ if(S.user!=="Juan")return; const v=pf($("#smg-v").value), antes=saltoMg();
+  async saltomgsave(){ if(S.user!=="Juan")return; const v=pm($("#smg-v").value), antes=saltoMg();
     if(!(v>=0)||v>T_EXC){toast("El margen va entre 0 y "+money(T_EXC)+".");return} if(Math.round(v)===Math.round(antes)){toast("Es el mismo margen.");return}
     if(await addDoc("mov",{t:"saltomg",mg:Math.round(v),antes:Math.round(antes)})){toast("Margen guardado.");render()} },
   async ivaplsave(){ if(S.user!=="Juan")return; const v=pf($("#ivp-v").value), mot=($("#ivp-mot").value||"").trim(), antes=ivaPlPct();
@@ -1438,15 +1467,15 @@ const A={
   async vencdsave(){ if(needUser()||!can("admin"))return; const v=Math.round(pf($("#vd-v").value)); if(!(v>=0&&v<=120)){toast("Poné los días, de 0 a 120.");return} if(v===C.vencD)return;
     if(await addDoc("mov",{t:"vencd",dias:v,antes:C.vencD})){toast("Guardado.");render()} },
   modpred(b){ if(S.user==="Juan")openSheet(shModPr(b.dataset.e,b.dataset.m)) },
-  async modprsave(b){ if(S.user!=="Juan")return; const esp=b.dataset.e, mod=b.dataset.m, v=pf($("#mp-v").value), mot=($("#mp-mot").value||"").trim(), antes=modBase(esp,mod);
-    if(!(v>0)){toast("Escribí el valor nuevo.");return} if(Math.abs(v-antes)<0.5){toast("Es el mismo valor que ya está.");return} if(!mot){toast("Escribí el motivo del cambio.");return}
+  async modprsave(b){ if(S.user!=="Juan")return; const esp=b.dataset.e, mod=b.dataset.m, v=pm($("#mp-v").value), mot=($("#mp-mot").value||"").trim(), antes=modBase(esp,mod);
+    if(!(v>0)){toast("Escribí el valor nuevo.");return} if(!okChico(v,"mp"))return; if(Math.abs(v-antes)<0.5){toast("Es el mismo valor que ya está.");return} if(!mot){toast("Escribí el motivo del cambio.");return}
     if(await addDoc("mov",{t:"modpr",esp,mod,precio:v,antes,motivo:mot})){closeSheet();toast("Valor guardado. Vale para las cirugías nuevas.");render()} },
   ctadet(b){const m=S.mov.find(x=>x.id===b.dataset.id); openSheet(m&&m.t==="mcargo"?shCargo(m.id):shMed(b.dataset.id))},
-  async ctacargo(){ if(needUser()||!can("admin"))return; const tipo=$("#cg-tipo").value, monto=tipo==="ecg"?ECG:pf($("#cg-monto").value), fecha=$("#cg-fecha").value, pac=$("#cg-pac").value.trim();
-    if(!fecha){toast("Falta la fecha.");return} if(!(monto>0)&&!(tipo==="saldo"&&monto<0)){toast("Falta el monto.");return} if(tipo==="otro"&&!$("#cg-nota").value.trim()){toast("Escribí el concepto en la nota.");return} if(tipo!=="saldo"&&tipo!=="otro"&&!pac){toast("Falta el paciente.");return}
+  async ctacargo(){ if(needUser()||!can("admin"))return; const tipo=$("#cg-tipo").value, monto=tipo==="ecg"?ECG:pm($("#cg-monto").value), fecha=$("#cg-fecha").value, pac=$("#cg-pac").value.trim();
+    if(!fecha){toast("Falta la fecha.");return} if(!(monto>0)&&!(tipo==="saldo"&&monto<0)){toast("Falta el monto.");return} if(tipo==="otro"&&!$("#cg-nota").value.trim()){toast("Escribí el concepto en la nota.");return} if(tipo!=="saldo"&&tipo!=="otro"&&!pac){toast("Falta el paciente.");return} if(tipo!=="ecg"&&!okChico(monto,"cg"))return;
     if(await addDoc("mov",{t:"mcargo",med:S.cta.med,tipo,fecha,pac,monto,nota:$("#cg-nota").value.trim()})){toast("Cargo guardado.");render()} },
-  async ctapago(){ if(needUser()||!can("admin"))return; const monto=pf($("#cp-monto").value), fecha=$("#cp-fecha").value;
-    if(!fecha){toast("Falta la fecha.");return} if(!(monto>0)){toast("Falta el monto.");return}
+  async ctapago(){ if(needUser()||!can("admin"))return; const monto=pm($("#cp-monto").value), fecha=$("#cp-fecha").value;
+    if(!fecha){toast("Falta la fecha.");return} if(!(monto>0)){toast($("#cp-monto").value.trim()?"No se entiende el monto.":"Falta el monto.");return} if(!okChico(monto,"cp"))return;
     const c=await tomarComp("#cp-comp");
     if(await addDoc("mov",{t:"mcobro",med:S.cta.med,fecha,monto,medio:$("#cp-medio").value,...c})){toast("Pago registrado.");render()} },
   liqmed(b){S.liq.med=b.dataset.n||null;render();window.scrollTo(0,0)},
@@ -1482,15 +1511,15 @@ const A={
     closeSheet(); openSheet(shOc(o.id)); toast(n+" producto(s) ingresados al stock."); render();
   },
   async facsave(){
-    if(needUser())return; const d=S.fac, tot=pf(d.total);
-    if(!d.prov){toast("Elegí el proveedor.");return} if(!(tot>0)){toast("Falta el total.");return}
+    if(needUser())return; const d=S.fac, tot=pm(d.total);
+    if(!d.prov){toast("Elegí el proveedor.");return} if(!(tot>0)){toast(String(d.total).trim()?"No se entiende el total.":"Falta el total.");return} if(!okChico(tot,"fac"))return;
     let foto=""; const fi=$("#fac-foto"); 
     if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); foto=(await assetsApi.upload(fi.files[0])).id }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
     if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
   },
   async pagosave(b){
     if(needUser())return; const f=ocById(b.dataset.id); if(!f)return; const saldo=f.total-facPagado(f);
-    const m=pf($("#pg-monto").value||String(Math.round(saldo*100)/100)); if(!(m>0)){toast("Revisá el monto.");return}
+    const m=$("#pg-monto").value.trim()?pm($("#pg-monto").value):Math.round(saldo*100)/100; if(!(m>0)){toast("Revisá el monto.");return} if(!okChico(m,"pg"))return;
     if(await addDoc("mov",{t:"pago",fac:f.id,prov:f.prov,monto:m,fecha:$("#pg-fecha").value,medio:$("#pg-medio").value})){toast("Pago registrado.");openSheet(shFac(f.id));render()}
   },
   async anular(b){
@@ -1551,7 +1580,7 @@ function vCaja(){
 function vCajaEgr(){ const d=S.caja.e, quien=[...new Set(vivos("egr").map(m=>m.aquien).filter(Boolean))].sort(), cats=[...new Set([...CAT_EGR,...vivos("egr").map(m=>m.cat).filter(Boolean)])];
   return `<div class="sec"><h3>Cargar una salida de plata</h3><div class="card form">
     <label class="f">Fecha<input type="date" data-caja="e.fecha" value="${esc(d.fecha)}"></label>
-    <label class="f">Monto en pesos<input inputmode="decimal" data-caja="e.monto" value="${esc(d.monto)}"></label>
+    <label class="f">Monto en pesos<input inputmode="decimal" data-caja="e.monto" data-m value="${esc(d.monto)}">${mh(d.monto)}</label>
     <label class="f">A quién se le pagó<input data-caja="e.aquien" list="dl-cjq" value="${esc(d.aquien)}" placeholder="Persona o empresa"><datalist id="dl-cjq">${quien.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
     <label class="f">Concepto<input data-caja="e.concepto" value="${esc(d.concepto)}" placeholder="Qué se pagó"></label>
     <label class="f">Categoría<input data-caja="e.cat" list="dl-cjc" value="${esc(d.cat)}" placeholder="Elegir o escribir"><datalist id="dl-cjc">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
@@ -1570,7 +1599,7 @@ function vCajaIng(){ const d=S.caja.i, meds=ctaMeds(), usd=d.moneda==="USD";
     <label class="f">Paciente<input data-caja="i.pac" value="${esc(d.pac)}" placeholder="Opcional"></label>`:`<label class="f">De quién<input data-caja="i.de" value="${esc(d.de)}"></label>
     <label class="f">Concepto<input data-caja="i.nota" value="${esc(d.nota)}" placeholder="Aporte, reintegro…"></label>`}
     <label class="f">Moneda<select data-caja="i.moneda" data-cajarr="1"><option value="ARS" ${!usd?"selected":""}>Pesos</option><option value="USD" ${usd?"selected":""}>Dólares</option></select></label>
-    <label class="f">Monto${usd?" en dólares":" en pesos"}<input inputmode="decimal" data-caja="i.monto" value="${esc(d.monto)}"></label>
+    <label class="f">Monto${usd?" en dólares":" en pesos"}<input inputmode="decimal" data-caja="i.monto" data-m="${usd?"usd":""}" value="${esc(d.monto)}">${mh(d.monto,usd)}</label>
     ${usd?`<label class="f">Cotización usada<input inputmode="decimal" data-caja="i.tc" value="${esc(d.tc)}" placeholder="Pesos por dólar, si se acordó"></label>`:""}
     <label class="f">Forma de pago<select data-caja="i.medio">${opts(MEDIOS,d.medio)}</select></label>
     <label class="f">¿Con factura?<select data-caja="i.fact"><option value="">Sin indicar</option>${Object.entries(FACT_AB).map(e=>`<option value="${e[0]}" ${d.fact===e[0]?"selected":""}>${e[1]}</option>`).join("")}</select></label>
@@ -1604,12 +1633,12 @@ async function tomarComp(sel){ const fi=$(sel); if(!(assetsApi&&fi&&fi.files&&fi
 Object.assign(A,{
   cajatab(b){cajaS().tab=b.dataset.t;render()},
   cajaver(b){openSheet(shCaja(b.dataset.id))},
-  async cajaegr(){ if(needUser()||!can("caja"))return; const d=S.caja.e, monto=pf(d.monto);
-    if(!d.fecha){toast("Falta la fecha.");return} if(!(monto>0)){toast("Falta el monto.");return} if(!d.aquien.trim()){toast("Falta a quién se le pagó.");return} if(!d.concepto.trim()&&!d.cat.trim()){toast("Falta el concepto.");return}
+  async cajaegr(){ if(needUser()||!can("caja"))return; const d=S.caja.e, monto=pm(d.monto);
+    if(!d.fecha){toast("Falta la fecha.");return} if(!(monto>0)){toast(String(d.monto).trim()?"No se entiende el monto.":"Falta el monto.");return} if(!okChico(monto,"egr"))return; if(!d.aquien.trim()){toast("Falta a quién se le pagó.");return} if(!d.concepto.trim()&&!d.cat.trim()){toast("Falta el concepto.");return}
     const c=await tomarComp("#cj-comp");
     if(await addDoc("mov",{t:"egr",fecha:d.fecha,monto,aquien:d.aquien.trim(),concepto:d.concepto.trim(),cat:d.cat.trim(),medio:d.medio,fact:d.fact,fijo:!!d.fijo,nota:d.nota.trim(),...c})){S.caja.e=cajaNuevaE();toast("Salida guardada.");render()} },
-  async cajaing(){ if(needUser()||!can("caja"))return; const d=S.caja.i, v=pf(d.monto), usd=d.moneda==="USD", tc=usd?pf(d.tc):NaN;
-    if(!d.fecha){toast("Falta la fecha.");return} if(!(v>0)){toast("Falta el monto.");return} if(usd&&d.tc.trim()&&!(tc>0)){toast("Revisá la cotización.");return}
+  async cajaing(){ if(needUser()||!can("caja"))return; const d=S.caja.i, v=pm(d.monto), usd=d.moneda==="USD", tc=usd?pm(d.tc):NaN;
+    if(!d.fecha){toast("Falta la fecha.");return} if(!(v>0)){toast(String(d.monto).trim()?"No se entiende el monto.":"Falta el monto.");return} if(!usd&&!okChico(v,"ingr"))return; if(usd&&d.tc.trim()&&!(tc>0)){toast("Revisá la cotización.");return}
     if(d.tipo==="med"&&!d.med.trim()){toast("Falta el cirujano.");return} if(d.tipo!=="med"&&!d.de.trim()){toast("Falta de quién.");return}
     const c=await tomarComp("#cj-comp"), mon=usd?{usd:v,tc:tc>0?tc:0,monto:tc>0?Math.round(v*tc*100)/100:0}:{monto:v};
     const doc=d.tipo==="med"?{t:"mcobro",med:d.med.trim(),pac:d.pac.trim(),fecha:d.fecha,medio:d.medio,fact:d.fact,nota:d.nota.trim(),...mon,...c}:{t:"ingr",de:d.de.trim(),concepto:d.nota.trim(),fecha:d.fecha,medio:d.medio,fact:d.fact,...mon,...c};
@@ -1629,6 +1658,7 @@ Object.assign(A,{
     for(const x of cajaMes(mes).reverse()){ const m=x.m; out.push([fdate(x.f),x.sal?"Salida":"Entrada",x.cat,x.txt,x.quien,m.medio,FACT_AB[m.fact]||"",Math.round(x.usd?(m.monto||0):x.ars),x.usd||"",m.tc||"",m.fijo?"Sí":"",isBlob(m.foto)?location.origin+"/_blob/"+m.foto:x.prov?"en Facturas":"",m.nota||"",m.por||"",m.anul?m.anul.motivo:""]) }
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+out.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="caja-"+mes+".csv"; document.body.appendChild(a); a.click(); a.remove() }
 });
+document.addEventListener("input",e=>{ const t=e.target; if(t.dataset&&t.dataset.m!==undefined){ const h=t.parentElement&&t.parentElement.querySelector(".mh"); if(h){ h.textContent=mhTxt(t.value,t.dataset.m==="usd"); h.classList.toggle("bad",t.value.trim()!==""&&!isFinite(pm(t.value))) } } });
 document.addEventListener("input",e=>{ const k=e.target.dataset.caja; if(!k)return; const [f,c]=k.split("."); cajaS()[f][c]=e.target.type==="checkbox"?e.target.checked:e.target.value });
 document.addEventListener("change",e=>{ const t=e.target; if(t.dataset.cajames&&t.value){cajaS().mes=t.value;render()} else if(t.dataset.caja&&t.type==="checkbox"){const [f,c]=t.dataset.caja.split(".");cajaS()[f][c]=t.checked} if(t.dataset.cajarr){const [f,c]=t.dataset.caja.split(".");cajaS()[f][c]=t.value;render()} });
 document.addEventListener("click",e=>{
@@ -2041,15 +2071,15 @@ Object.assign(A,{
 });
 function confirmSoft(b){ if(b.dataset.ok)return true; b.dataset.ok="1"; b.textContent="¿Quitar?"; setTimeout(()=>{delete b.dataset.ok;b.textContent="✕"},3000); return false }
 document.addEventListener("change",async e=>{ const t=e.target, d=t.dataset;
-  if(d.dk){ let v=t.tagName==="SELECT"?t.value:t.value.trim()===""?null:pf(t.value); if(v!==null&&typeof v==="number"&&!isFinite(v)){toast("Ese número no es válido.");return}
+  if(d.dk){ let v=t.tagName==="SELECT"?t.value:t.value.trim()===""?null:pm(t.value); if(v!==null&&typeof v==="number"&&!isFinite(v)){toast("Ese número no es válido.");return}
     if(await dGuardar([{k:d.dk,v}])) render() }
   else if(d.dchk){ if(await dGuardar([{k:d.dchk,v:t.checked}])) render() }
-  else if(d.dfijo){ const x={...(dv("fijo:"+d.dfijo)||{})}; x[d.c]=t.value.trim()===""?null:pf(t.value); if(await dGuardar([{k:"fijo:"+d.dfijo,v:x}])) render() }
-  else if(d.dsim){ DIR.sim[d.dsim]=t.value.trim()===""?(d.dsim==="crec"?null:0):pf(t.value)||0; render() }
-  else if(d.dobj){ const x={...(dv(d.dobj)||{})}; x[d.c]=d.c==="n"?t.value.trim():t.value.trim()===""?null:pf(t.value); if(d.c==="n"&&!x.n){render();return} if(await dGuardar([{k:d.dobj,v:x}])) render() }
-  else if(d.dsc){ const [a,b]=d.dsc.split("."), v=t.type==="checkbox"?t.checked:t.value.trim()===""?null:pf(t.value); if(typeof v==="number"&&!isFinite(v)){toast("Ese número no es válido.");return}
+  else if(d.dfijo){ const x={...(dv("fijo:"+d.dfijo)||{})}; x[d.c]=t.value.trim()===""?null:pm(t.value); if(await dGuardar([{k:"fijo:"+d.dfijo,v:x}])) render() }
+  else if(d.dsim){ DIR.sim[d.dsim]=t.value.trim()===""?(d.dsim==="crec"?null:0):pm(t.value)||0; render() }
+  else if(d.dobj){ const x={...(dv(d.dobj)||{})}; x[d.c]=d.c==="n"?t.value.trim():t.value.trim()===""?null:pm(t.value); if(d.c==="n"&&!x.n){render();return} if(await dGuardar([{k:d.dobj,v:x}])) render() }
+  else if(d.dsc){ const [a,b]=d.dsc.split("."), v=t.type==="checkbox"?t.checked:t.value.trim()===""?null:pm(t.value); if(typeof v==="number"&&!isFinite(v)){toast("Ese número no es válido.");return}
     if(b)DIR.sc[a][b]=v; else DIR.sc[a]=v; render() }
-  else if(d.dvol){ const n=pf(t.value); DIR.vol=n>0?n:null; render() }
+  else if(d.dvol){ const n=pm(t.value); DIR.vol=n>0?n:null; render() }
 });
 
 init();
