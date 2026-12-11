@@ -5,7 +5,7 @@
   "use strict";
   // En el portal del médico (window.FQ_MED) se usa /m/... y una copia local aparte, para no mezclar datos en un mismo navegador.
   const MED = window.FQ_MED || null, BASE = MED ? "/m" : "", LSP = MED ? "fqm_" + MED.nombre + "_" : "fqs_";
-  const LS_CACHE = LSP + "cache", LS_SEQ = LSP + "seq", LS_PEND = LSP + "pend";
+  const LS_CACHE = LSP + "cache", LS_SEQ = LSP + "seq", LS_PEND = LSP + "pend", LS_RECH = LSP + "rech";
   const POLL_MS = 5000;
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -13,6 +13,7 @@
   let cache = get(LS_CACHE, {});      // { "col/id": data } tal como lo tiene el servidor
   let seq = get(LS_SEQ, "0");
   let pend = get(LS_PEND, []);        // [{k, op, col, id, data}] en orden
+  let rech = get(LS_RECH, []);        // registros que el servidor rechazó: se guardan y se avisa, no se pierden en silencio
   let online = false, synced = false, flushing = false;
   const subs = [];                    // [{col, cb}]
 
@@ -61,7 +62,7 @@
       if (pend.length) { flushing = false; return flush(); }
     } catch (e) {
       online = false;
-      if (e.status === 400) { console.error("Registro rechazado por el servidor", pend[0]); pend.shift(); put(LS_PEND, pend); }
+      if (e.status === 400) { console.error("Registro rechazado por el servidor", pend[0]); rech.push(Object.assign({ at: new Date().toISOString() }, pend[0])); put(LS_RECH, rech); pend.shift(); put(LS_PEND, pend); }
     } finally { flushing = false; badge(); }
   }
 
@@ -97,24 +98,26 @@
   };
   window.claude = { use: async name => name === "db" ? db : name === "assets" ? assets : null };
 
-  /* aviso chico abajo a la derecha: sin conexión o registros pendientes de enviar */
-  let el = null;
+  /* Estado de conexión (auditoría 2026-12-11): una línea en el encabezado ("En línea · todo guardado") y, solo si hace falta,
+     una franja debajo del encabezado que no tapa nada. Los registros rechazados quedan avisados hasta que alguien los ve. */
+  let el = null, open = false;
+  const TXT = { cx: "una cirugía", ing: "un ingreso", ped: "un faltante", oc: "una orden", fac: "una factura", pago: "un pago", egr: "una salida de caja", ingr: "una entrada de caja", mcargo: "un cargo a un médico", mcobro: "un pago de un médico", aj: "un ajuste de stock" };
   function badge() {
+    const modo = document.getElementById("modo");
+    if (modo) modo.textContent = !synced && !pend.length ? "Conectando…" : pend.length ? (online ? "Enviando " + pend.length + "…" : "Sin conexión · " + pend.length + " sin enviar") : online ? "● En línea · todo guardado" : "Sin conexión · mostrando lo último";
     if (!el) {
       if (!document.body) return;
-      el = document.createElement("div");
-      el.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);right:8px;z-index:40;padding:6px 10px;border-radius:999px;font:600 12.5px system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2)";
-      el.addEventListener("click", () => { pull(); flush(); });
+      el = document.createElement("div"); el.id = "syncbar"; el.setAttribute("role", "status");
+      el.addEventListener("click", () => { if (rech.length) { if (open) { rech = []; put(LS_RECH, rech); open = false; } else open = true; } pull(); flush(); badge(); });
       document.body.appendChild(el);
     }
-    if (pend.length) {
-      el.textContent = (online ? "Enviando " : "Sin conexión · ") + pend.length + " registro(s) guardados en este celular";
-      el.style.background = "#fbeccb"; el.style.color = "#8a5a00"; el.hidden = false;
-    } else if (!online && synced) {
-      el.textContent = "Sin conexión · mostrando lo último que se vio";
-      el.style.background = "#fbdedb"; el.style.color = "#b3261e"; el.hidden = false;
-    } else el.hidden = true;
+    let t = "", cls = "";
+    if (rech.length) { cls = "crit"; t = open ? "No se guardó: " + rech.map(r => (TXT[r.data && r.data.t] || "un registro") + (r.data && r.data.fecha ? " del " + r.data.fecha.split("-").reverse().join("/") : "")).join(", ") + ". Cargalo de nuevo y avisale a Juan. Tocá para cerrar este aviso." : rech.length + " registro(s) no se pudieron guardar · tocá para ver"; }
+    else if (pend.length && !online) { cls = "warn"; t = "Sin conexión · " + pend.length + " registro(s) guardados en este celular. Se envían solos al volver el wifi."; }
+    else if (!online && synced) { cls = "warn"; t = "Sin conexión · mostrando lo último que se vio"; }
+    el.className = cls; el.textContent = t; el.hidden = !t;
   }
+  window.FQ_BADGE = badge;
   window.addEventListener("beforeunload", e => { if (pend.length) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("online", () => { pull(); flush(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { pull(); flush(); } });
