@@ -156,6 +156,11 @@ const MLOGIN = LOGIN.replace('action="/login"', 'action="/medico"').replace("<h1
   .replace('type="password" name="clave" autocomplete="current-password" placeholder="Clave"', 'type="text" name="codigo" autocomplete="off" autocapitalize="characters" placeholder="Código"');
 
 let FONT;
+// Service worker, manifiesto e ícono: públicos (no tienen datos). La versión cambia con cada app.html o shim.js nuevo.
+const SW_VER = crypto.createHash("sha256").update(APP_RAW + SHIM).digest("hex").slice(0, 12);
+const SW = fs.readFileSync(path.join(__dirname, "public", "sw.js"), "utf8").replace("__VERSION__", SW_VER);
+const ICON = fs.readFileSync(path.join(__dirname, "public", "icon.svg"), "utf8");
+const MANIFEST = JSON.stringify({ name: "Farmacia de Quirófano · Clínica del Golf", short_name: "Farmacia", start_url: "/", scope: "/", display: "standalone", background_color: "#ffffff", theme_color: "#26489B", lang: "es-AR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }] });
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
@@ -163,6 +168,10 @@ async function handle(req, res) {
   if (p === "/healthz") return send(res, 200, { ok: true });
   // Tipografía de la clínica (Raleway, licencia SIL OFL 1.1): pública y guardada un año en el celular.
   if (p === "/raleway.woff2") { FONT = FONT || fs.readFileSync(path.join(__dirname, "public", "raleway.woff2")); res.writeHead(200, { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(FONT); }
+
+  if (p === "/sw.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" }); return res.end(SW); }
+  if (p === "/manifest.webmanifest") return send(res, 200, MANIFEST, "application/manifest+json; charset=utf-8");
+  if (p === "/icon.svg") return send(res, 200, ICON, "image/svg+xml");
 
   if (p === "/login") {
     if (req.method === "POST") {
@@ -348,13 +357,18 @@ async function handleMed(req, res, url, p) {
 
   // Solo sus cirugías, sus cargos, sus pagos y su ficha. Nada de stock, compras ni otros médicos.
   if (p === "/m/api/docs" && req.method === "GET") {
-    const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
+    let since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
+    // Nombres unidos a su cuenta por Juan (registros t:"malias" {de, a}): también se le mandan esos registros.
+    const al = await pool.query(`SELECT data->>'de' AS de, data->>'a' AS a FROM docs WHERE col = 'mov' AND data->>'t' = 'malias' AND data->'anul' IS NULL`);
+    const noms = new Set([med]);
+    for (let k = 0; k < 6; k++) for (const x of al.rows) if (noms.has(x.a) && x.de) noms.add(x.de);
+    const nk = [...noms].sort().join("|"); if (url.searchParams.get("nk") !== nk) since = 0;
     const r = await pool.query(`SELECT col, id, data, seq FROM docs WHERE col = 'mov' AND seq > $1 AND (
-        (data->>'t' = 'cx' AND (data->>'cirujano' = $2 OR data->>'cobra' = $2)) OR (data->>'t' IN ('mcargo','mcobro','mficha','mhist') AND data->>'med' = $2)
-        OR (data->>'t' = 'mhist' AND data->>'cobra' = $2))
-      ORDER BY seq LIMIT 5000`, [since, med]);
+        (data->>'t' = 'cx' AND (data->>'cirujano' = ANY($2) OR data->>'cobra' = ANY($2))) OR (data->>'t' IN ('mcargo','mcobro','mficha','mhist') AND data->>'med' = ANY($2))
+        OR (data->>'t' = 'mhist' AND data->>'cobra' = ANY($2)) OR (data->>'t' = 'malias' AND data->>'a' = ANY($2)))
+      ORDER BY seq LIMIT 5000`, [since, [...noms]]);
     const max = r.rows.length ? r.rows[r.rows.length - 1].seq : since;
-    return send(res, 200, { seq: String(max), docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
+    return send(res, 200, { seq: String(max), nk, docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
   }
   // Lo único que el médico puede escribir: renglones nuevos de su propia ficha. Nunca pisa un registro existente.
   if (p === "/m/api/write" && req.method === "POST") {
