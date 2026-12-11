@@ -567,6 +567,11 @@ function segAvisos(){ const g={}, hoy=today();
 function vSegAvisos(){ const l=segAvisos(); if(!l.length)return "";
   return `<div class="sec"><h3>Seguros de mala praxis</h3><div class="list">${l.map(x=>`<button class="row" data-a="ctamed" data-go="1" data-n="${esc(x.med)}"><span class="g"><span class="n">${esc(x.med)}</span><br><span class="s">${x.d<0?"venció el ":"vence el "}${fdate(x.venc)}</span></span><span class="q"><span class="pill ${x.d<0?"crit":"warn"}">${x.d<0?"Vencido":x.d===0?"Vence hoy":"En "+x.d+(x.d===1?" día":" días")}</span></span></button>`).join("")}</div>
   <p class="note">Avisa ${SEG_DIAS} días antes. Al cargar el seguro nuevo en la ficha del médico, el aviso se va solo.</p></div>` }
+/* Lo que se debe a proveedores de farmacia (facturas cargadas menos pagos), en el Inicio de administración y dirección. */
+function provPend(){ return vivos("fac").map(f=>({f,s:Math.round((f.total-facPagado(f))*100)/100})).filter(x=>x.s>0.5) }
+function vProvInicio(){ const l=provPend(); if(!l.length)return ""; const v=l.map(x=>x.f.fecha||"").filter(Boolean).sort()[0], nP=new Set(l.map(x=>x.f.prov)).size;
+  return `<div class="sec"><h3>Proveedores de farmacia</h3><div class="list"><button class="row" data-a="pedtab" data-t="fac" data-go="1"><span class="g"><span class="n">Saldo con proveedores</span><br><span class="s">${l.length} factura(s) sin pagar de ${nP} proveedor(es)${v?" · la más vieja del "+fdate(v):""}</span></span><span class="q">${money(l.reduce((a,x)=>a+x.s,0))}</span><span class="q" aria-hidden="true">›</span></button>
+  ${can("caja")?`<button class="row" data-a="pfgo"><span class="g"><span class="n">Pagar facturas desde Caja</span></span><span class="q" aria-hidden="true">›</span></button>`:""}</div></div>` }
 function verVencidos(){ return ["adm","dir"].includes(rolDe(S.user)) }
 function vVencidos(){ if(!verVencidos())return ""; const v=vencidos();
   return `<div class="sec"><h3>Saldos vencidos de médicos</h3>
@@ -596,7 +601,7 @@ function vInicio(){
   const admDir=verVencidos();
   return `
   ${pri||sec2?`<div class="sec"><h3>Ahora te toca</h3><div class="btns" style="flex-direction:column">${pri}${sec2}</div></div>`:""}
-  ${admDir?vVencidos()+vSegAvisos():""}
+  ${admDir?vVencidos()+vProvInicio()+vSegAvisos():""}
   ${pend.length?`<div class="sec"><h3>Pendientes</h3><div class="list">${pend.join("")}</div></div>`:""}
   <div class="sec"><h3>Stock hoy</h3><div class="kpis">
     <button class="kpi crit" data-a="fstock" data-f="crit"><b>${sin.length}</b><span>productos sin stock</span></button>
@@ -802,6 +807,14 @@ function vOrdenes(){
   return `<div class="list">${l.length?l.map(o=>{const e=ocEstado(o);return `<button class="row" data-a="ocopen" data-id="${o.id}"><span class="g"><span class="n">${esc(o.nro)} · ${esc(o.prov)}</span><br><span class="s">${fdate(o.ts)} · ${o.lines.length} productos · armó ${esc(o.por)}${o.pedida?" · pidió "+esc(o.pedida.por):""}</span></span><span class="q">${money(ocTotal(o))}<small><span class="pill ${e[0]}">${e[1]}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay órdenes de compra. Se arman desde la Lista, agrupando lo pendiente de un proveedor.</div>`}</div>
   <p class="note">Las órdenes "Para pedir" las arman Johana y Brenda: Paula llama al proveedor y la marca como pedida. Tocá una orden para registrar lo que llegó. Si llega una parte, la orden queda como recibida parcial hasta completarse.</p>`;
 }
+/* Detalle de impuestos de la factura de compra (pedido de Agustina, 2026-12-11): lo que necesitan los contadores para liquidar
+   impuestos. Es opcional; si se carga, tiene que sumar el total. Se guarda en f.imp. Los campos exactos están por confirmar con los contadores. */
+const FAC_IMP=[["n21","Neto gravado 21 %"],["n105","Neto gravado 10,5 %"],["n27","Neto gravado 27 %"],["iva21","IVA 21 %"],["iva105","IVA 10,5 %"],["iva27","IVA 27 %"],["exe","Exento o no gravado"],["piva","Percepción de IVA"],["piibb","Percepción de Ingresos Brutos"],["otros","Otros impuestos"]];
+function cuitDe(prov){ const f=vivos("fac").filter(x=>x.prov===prov&&x.imp&&x.imp.cuit).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0]; return f?f.imp.cuit:"" }
+function facImpSuma(d){ let t=0, any=false, bad=""; for(const [k,lb] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(!v)continue; const n=pm(v); if(!isFinite(n)){bad=lb;continue} any=true; t+=n } return {t:Math.round(t*100)/100,any,bad} }
+function facImpTxt(d){ const x=facImpSuma(d), tot=pm(d.total); if(x.bad)return `<span class="pill crit">No se entiende: ${esc(x.bad)}</span>`; if(!x.any)return "";
+  const dif=isFinite(tot)&&String(d.total||"").trim()?Math.round((tot-x.t)*100)/100:null;
+  return `El detalle suma ${money(x.t)}.${dif==null?" Si dejás el total vacío, se usa esta suma.":Math.abs(dif)<=1?' <span class="pill ok">Coincide con el total</span>':` <span class="pill warn">Diferencia con el total: ${money(dif)}</span>`}` }
 function vFacturas(){
   const facs=vivos("fac").sort((a,b)=>a.ts<b.ts?1:-1), d=S.fac;
   const cc={}; for(const f of facs){const c=cc[f.prov]=cc[f.prov]||{f:0,p:0};c.f+=f.total;c.p+=facPagado(f)}
@@ -812,10 +825,15 @@ function vFacturas(){
     <label class="f">N° de factura<input id="fac-nro" data-fac="nro" value="${esc(d.nro)}"></label>
     <label class="f">Fecha<input type="date" id="fac-fecha" data-fac="fecha" value="${esc(d.fecha)}"></label>
     <label class="f">Total con IVA<input id="fac-total" inputmode="decimal" data-fac="total" data-m value="${esc(d.total)}">${mh(d.total)}</label>
+    <details class="fold full" ${FAC_IMP.some(x=>String(d["i_"+x[0]]||"").trim())||d.i_letra?"open":""}><summary>Detalle de impuestos (para los contadores)</summary><div class="form" style="padding:8px 0 0">
+      <label class="f">Letra<select data-fac="i_letra"><option value="">Sin indicar</option>${["A","B","C","M"].map(x=>`<option ${d.i_letra===x?"selected":""}>${x}</option>`).join("")}</select></label>
+      <label class="f">CUIT del proveedor<input data-fac="i_cuit" inputmode="numeric" value="${esc(d.i_cuit||cuitDe(d.prov))}" placeholder="30-12345678-9"></label>
+      ${FAC_IMP.map(([k,lb])=>`<label class="f">${lb}<input inputmode="decimal" data-fac="i_${k}" data-m value="${esc(d["i_"+k]||"")}">${mh(d["i_"+k]||"")}</label>`).join("")}
+      <p class="note full" id="fac-imps" aria-live="polite">${facImpTxt(d)}</p></div></details>
     <label class="f full">Orden de compra<select id="fac-oc" data-fac="oc"><option value="">Sin orden asociada</option>${ocs.map(o=>`<option value="${o.id}" ${o.id===d.oc?"selected":""}>${esc(o.nro)} · ${esc(o.prov)} · ${money(ocTotal(o))}</option>`).join("")}</select></label>
     ${assetsApi?`<label class="f full">Foto de la factura<input type="file" id="fac-foto" accept="image/*,application/pdf"></label>`:`<p class="note full">La foto de la factura se puede adjuntar cuando el prototipo se usa con datos compartidos.</p>`}
     <div class="full"><button class="btn pri" data-a="facsave">Guardar factura</button></div></div></div>
-  <div class="sec"><h3>Facturas</h3><div class="list">${facs.length?facs.map(f=>{const c=facControl(f),s=f.total-facPagado(f);return `<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.prov)} · ${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)} · <span class="pill ${c[0]}">${esc(c[1])}</span></span></span><span class="q">${money(f.total)}<small><span class="pill ${s>0.5?"warn":"ok"}">${s>0.5?"Debe "+money(s):"Pagada"}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay facturas cargadas.</div>`}</div>
+  <div class="sec"><h3>Facturas</h3>${facs.length?`<div class="btns"><button class="btn sm" data-a="faccsv">Bajar facturas a Excel</button></div>`:""}<div class="list">${facs.length?facs.map(f=>{const c=facControl(f),s=f.total-facPagado(f);return `<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.prov)} · ${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)} · <span class="pill ${c[0]}">${esc(c[1])}</span></span></span><span class="q">${money(f.total)}<small><span class="pill ${s>0.5?"warn":"ok"}">${s>0.5?"Debe "+money(s):"Pagada"}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay facturas cargadas.</div>`}</div>
   <p class="note">El control compara el total de la factura con lo recibido de esa orden, valorizado al precio de la orden con IVA. Se toma 21 % salvo que el producto tenga otra alícuota cargada en su ficha.</p></div>`;
 }
 function vMas(){
@@ -1424,6 +1442,7 @@ function shFac(id){ return ()=>{
   return `<div class="hd"><h2>Factura ${esc(f.nro||"s/n")} · ${esc(f.prov)}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
   <div class="kpis"><div class="kpi"><b>${money(f.total)}</b><span>total · ${fdate(f.fecha)}</span></div><div class="kpi ${saldo>0.5?"warn":""}"><b>${money(saldo)}</b><span>${saldo>0.5?"pendiente de pago":"pagada"}</span></div></div>
   <div class="card"><span class="pill ${c[0]}">${esc(c[1])}</span>${oc?`<p class="note">${esc(oc.nro)}: pedido ${money(ocTotal(oc))} · recibido ${money(ocRecVal(oc))} · facturado ${money(f.total)}</p>`:`<p class="note">Sin orden asociada: no hay contra qué comparar.</p>`}<p class="note">Cargó ${esc(f.por)} el ${fdate(f.ts)}.</p></div>
+  ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Letra",f.imp.letra],["CUIT",f.imp.cuit],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
   ${/^[0-9a-f]{32}$/.test(f.foto||"")?`<img src="/_blob/${f.foto}" alt="Foto de la factura" style="border-radius:10px;border:1px solid var(--line)">`:""}
   <div class="sec"><h3>Pagos</h3><div class="list">${pag.length?pag.map(p=>`<div class="row"><span class="g"><span class="n">${esc(p.medio)}</span><br><span class="s">${fdate(p.fecha)}${chqTxt(p)?" · "+esc(chqTxt(p)):""} · registró ${esc(p.por)}</span></span><span class="q">${money(p.monto)}</span></div>`).join(""):`<div class="empty">Sin pagos registrados.</div>`}</div>
   ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cuenta corriente","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
@@ -1747,12 +1766,20 @@ const A={
     for(const x of rows){ if(await addDoc("mov",{t:"ing",prov:o.prov,remito:rem,prod:x.l[0],cant:x.q,lote:x.lote,venc:x.venc,precio:x.l[2],oc:o.id})) n++ }
     closeSheet(); openSheet(shOc(o.id)); toast(n+" producto(s) ingresados al stock."); render();
   },
+  faccsv(){ const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"', out=[["Fecha","Proveedor","CUIT","Letra","Número",...FAC_IMP.map(x=>x[1]),"Total","Pagado","Saldo","Orden de compra","Foto","Cargó"]];
+    for(const f of vivos("fac").sort((a,b)=>(a.fecha||"")<(b.fecha||"")?-1:1)){ const i=f.imp||{}, pg=facPagado(f), oc=f.oc&&ocById(f.oc);
+      out.push([fdate(f.fecha),f.prov,i.cuit||"",i.letra||"",f.nro||"",...FAC_IMP.map(x=>i[x[0]]??""),f.total,Math.round(pg*100)/100,Math.round((f.total-pg)*100)/100,oc?oc.nro:"",isBlob(f.foto)?location.origin+"/_blob/"+f.foto:"",f.por||""]) }
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+out.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="facturas-proveedores.csv"; document.body.appendChild(a); a.click(); a.remove() },
   async facsave(){
-    if(needUser())return; const d=S.fac, tot=pm(d.total);
+    if(needUser())return; const d=S.fac, x=facImpSuma(d); let tot=pm(d.total);
+    if(x.bad){toast("No se entiende el monto de "+x.bad+".");return}
+    if(!String(d.total||"").trim()&&x.any&&x.t>0) tot=x.t;
     if(!d.prov){bad("#fac-prov","Elegí el proveedor.");return} if(!(tot>0)){bad("#fac-total",String(d.total).trim()?"No se entiende el total.":"Falta el total.");return} if(!okChico(tot,"fac"))return;
+    if(x.any&&Math.abs(tot-x.t)>1){bad("#fac-total","El detalle de impuestos suma "+money(x.t)+" y el total es "+money(tot)+". Revisalo.");return}
+    const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra;
     let foto=""; const fi=$("#fac-foto"); 
     if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); foto=(await assetsApi.upload(fi.files[0])).id }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
-    if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
+    if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto,...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
   },
   async pagosave(b){
     if(needUser())return; const f=ocById(b.dataset.id); if(!f)return; const saldo=f.total-facPagado(f);
@@ -1779,7 +1806,7 @@ const A={
    a un cirujano, con foto o comprobante. Los directores solo lo ven. Nada se borra: se anula con motivo.
    Salidas: t:"egr". Cobros a médicos: t:"mcobro" (el mismo pago que descuenta de la cuenta del médico).
    Otras entradas (aportes, etc.): t:"ingr". Los pagos a proveedores de farmacia (t:"pago") se muestran, pero se cargan en Facturas. */
-const CAT_EGR=["Sobres al personal","Sueldos","Cardiología","Honorarios","Mantenimiento","Cafetería","Sistemas","Proveedores","Impuestos","Servicios","Otro"];
+const CAT_EGR=["Sobres al personal","Sueldos","Adelantos de sueldo","Cardiología","Honorarios","Mantenimiento","Cafetería","Sistemas","Proveedores","Impuestos","Servicios","Otro"];
 const FACT_AB={A:"Facturado (A)",B:"No facturado (B)"};
 function cajaNuevaE(){return {fecha:today(),monto:"",aquien:"",concepto:"",cat:"",medio:"Efectivo",fact:"",fijo:false,nota:""}}
 function cajaNuevaI(){return {tipo:"med",fecha:today(),med:"",pac:"",de:"",monto:"",moneda:"ARS",tc:"",medio:"Efectivo",fact:"",nota:""}}
@@ -1804,17 +1831,38 @@ function vCaja(){
   const K=cajaS(), l=cajaMes(K.mes), vivo=l.filter(x=>!x.m.anul), carga=can("caja");
   const tot={ia:0,iu:0,sa:0}; for(const x of vivo){ if(x.sal)tot.sa+=x.ars; else {tot.ia+=x.ars;tot.iu+=x.usd} }
   const sinComp=vivo.filter(x=>!x.prov&&!isBlob(x.m.foto)).length, fij=cajaFijos(), faltan=fij.filter(t=>!cajaPagadoEn(t,K.mes).length);
-  const tabs=[...(carga?[["egr","Cargar una salida"],["ing","Cargar una entrada"]]:[]),["sue","Sueldos y aguinaldos"],["mov","Movimientos del mes"],["cat","Por categoría"],["fij","Gastos fijos"+(faltan.length?" ("+faltan.length+")":"")]];
+  const nPf=carga?provPend().length:0;
+  const tabs=[...(carga?[["egr","Cargar una salida"],["ing","Cargar una entrada"],["pfac","Pagar facturas"+(nPf?" ("+nPf+")":"")]]:[]),["sue","Sueldos y aguinaldos"],["mov","Movimientos del mes"],["cat","Por categoría"],["fij","Gastos fijos"+(faltan.length?" ("+faltan.length+")":"")]];
   if(!tabs.some(t=>t[0]===K.tab))K.tab="mov";
   /* Orden (auditoría 2026-12-11): al cargar, el formulario va primero; los totales del mes, después. */
   const seg=`<div class="seg">${tabs.map(t=>`<button data-a="cajatab" data-t="${t[0]}" aria-pressed="${K.tab===t[0]}">${t[1]}</button>`).join("")}</div>`;
   const resumen=`<div class="sec"><div class="card form"><label class="f">Mes<input type="month" data-cajames="1" value="${esc(K.mes)}"></label><div class="f"><span class="note">${carga?"Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.":"Solo para ver. Carga administración."}</span></div></div>
   <div class="kpis" style="margin-top:8px"><div class="kpi"><b>${money(tot.ia)}</b><span>entró en pesos</span></div>${tot.iu?`<div class="kpi"><b>U$S ${num(tot.iu)}</b><span>entró en dólares</span></div>`:""}<div class="kpi"><b>${money(tot.sa)}</b><span>salió en pesos</span></div><div class="kpi ${tot.ia-tot.sa<0?"crit":""}"><b>${money(tot.ia-tot.sa)}</b><span>diferencia en pesos</span></div></div>
   ${sinComp||faltan.length?`<p class="note">${sinComp?`<span class="pill warn">${sinComp} sin comprobante</span> `:""}${faltan.length?`<span class="pill warn">${faltan.length} gasto(s) fijo(s) sin cargar en ${mesTxt(K.mes)}</span>`:""}</p>`:""}</div>`;
-  const form=K.tab==="egr"?vCajaEgr():K.tab==="ing"?vCajaIng():K.tab==="sue"?vCajaSue():"";
+  const form=K.tab==="egr"?vCajaEgr():K.tab==="ing"?vCajaIng():K.tab==="pfac"?vCajaPf():K.tab==="sue"?vCajaSue():"";
   return `<div class="sec"><h2>Caja: lo que entra y lo que sale</h2>${seg}</div>
   ${form?form+resumen:resumen+(K.tab==="mov"?vVencidos():"")+(K.tab==="cat"?vCajaCat(vivo):K.tab==="fij"?vCajaFij(fij):vCajaMov(l))}`;
 }
+/* Pagar facturas de proveedores desde Caja (pedido de Agustina, 2026-12-11): se eligen las pendientes y se paga el saldo
+   de cada una con un mismo pago. Se guarda un pago (t:"pago") por factura, unidos por grp, con la misma forma de pago y comprobante.
+   Un pago parcial se sigue haciendo desde la factura (Compras › Facturas). */
+function pfNuevo(){ return {prov:"",sel:{},fecha:today(),medio:"Transferencia",nota:""} }
+function vCajaPf(){ const K=cajaS(), d=K.pf=K.pf||pfNuevo(), all=provPend(), provs=[...new Set(all.map(x=>x.f.prov))].sort();
+  const l=all.filter(x=>!d.prov||x.f.prov===d.prov).sort((a,b)=>(a.f.fecha||"")<(b.f.fecha||"")?-1:1);
+  for(const id in d.sel) if(!all.some(x=>x.f.id===id)) delete d.sel[id];
+  const sel=all.filter(x=>d.sel[x.f.id]), tot=sel.reduce((a,x)=>a+x.s,0);
+  return `<div class="sec"><h3>Pagar facturas de proveedores</h3>${all.length?`<div class="card form">
+    <label class="f full">Proveedor<select data-caja="pf.prov" data-cajarr="1"><option value="">Todos (${all.length} facturas)</option>${provs.map(pv=>`<option value="${esc(pv)}" ${pv===d.prov?"selected":""}>${esc(pv)} · ${money(all.filter(x=>x.f.prov===pv).reduce((a,x)=>a+x.s,0))}</option>`).join("")}</select></label></div>
+    <div class="list" style="margin-top:8px">${l.map(x=>`<label class="row" style="cursor:pointer"><input type="checkbox" data-pfsel="${x.f.id}" ${d.sel[x.f.id]?"checked":""} style="width:22px;height:22px"><span class="g"><span class="n">${esc(x.f.prov)} · ${esc(x.f.nro||"s/n")}</span><br><span class="s">${fdate(x.f.fecha)}${x.s<x.f.total-0.5?" · total "+money(x.f.total)+", ya pagado "+money(x.f.total-x.s):""}</span></span><span class="q">${money(x.s)}</span></label>`).join("")}</div>
+    ${sel.length?`<div class="card form" style="margin-top:8px">
+    <p class="full"><b>${sel.length} factura(s) · ${money(tot)}</b>${new Set(sel.map(x=>x.f.prov)).size>1?' <span class="pill warn">son de más de un proveedor</span>':""}</p>
+    <label class="f">Fecha del pago<input type="date" data-caja="pf.fecha" value="${esc(d.fecha)}"></label>
+    <label class="f">Forma de pago<select data-caja="pf.medio" data-chq="cjp">${opts(MEDIOS,d.medio)}</select></label>
+    ${chqCampos("cjp",d.medio,d,"pf")}
+    ${compInput("pf-comp")}
+    <div class="full"><button class="btn pri" data-a="cajapf">Pagar ${sel.length} factura(s) por ${money(tot)}</button></div></div>`:`<p class="note">Marcá las facturas que se pagan.</p>`}
+    <p class="note">Se paga el saldo completo de cada factura marcada. Para pagar una parte, abrí la factura en Compras › Facturas. El pago queda en la factura y en los movimientos de Caja.</p>`
+    :`<div class="empty">No hay facturas de proveedores pendientes de pago.</div>`}</div>` }
 function vCajaEgr(){ const d=S.caja.e, quien=[...new Set(vivos("egr").map(m=>m.aquien).filter(Boolean))].sort(), cats=[...new Set([...CAT_EGR,...vivos("egr").map(m=>m.cat).filter(Boolean)])];
   return `<div class="sec"><h3>Cargar una salida de plata</h3><div class="card form">
     <label class="f">Fecha<input type="date" data-caja="e.fecha" value="${esc(d.fecha)}"></label>
@@ -1851,7 +1899,13 @@ function vCajaIng(){ const d=S.caja.i, meds=ctaMeds(), usd=d.moneda==="USD";
    Cada pago a una persona se guarda como salidas de caja (t:"egr"): la parte directa (cat "Sueldos") y la parte en sobre
    (cat "Sobres al personal", efectivo), unidas por sue.grp. El período es el mes que se paga, no la fecha del pago.
    No alimenta el tablero de Dirección (ese tiene sus propios datos de personal): no hay doble conteo. */
-const SUE_TIPOS=["Sueldo","Aguinaldo"];
+const SUE_TIPOS=["Sueldo","Aguinaldo","Adelanto"];
+/* Adelantos (pedido de Agustina, 2026-12-11): se cargan como un pago más, con el mes del sueldo del que se descuentan.
+   La app no descuenta sola: al cargar el sueldo de ese mes avisa cuánto se adelantó, y en el resumen se ve el total del mes. */
+function sueAdel(p,periodo){ return sueDocs().filter(m=>m.sue.tipo==="Adelanto"&&m.sue.periodo===periodo&&m.aquien===p).reduce((a,m)=>a+m.monto,0) }
+function sueAdelTxt(d){ if(d.tipo==="Adelanto")return `El adelanto se anota en el mes del sueldo del que se descuenta${d.periodo?" (ahora: "+mesTxt(d.periodo)+")":""}. Cuando cargues ese sueldo, la app te recuerda cuánto se adelantó.`;
+  const a=d.persona&&d.tipo==="Sueldo"&&/^\d{4}-\d\d$/.test(d.periodo||"")?sueAdel(d.persona.trim(),d.periodo):0;
+  return a?`<span class="pill warn">${esc(d.persona.trim())} ya recibió ${money(a)} de adelanto de ${mesTxt(d.periodo)}</span> Cargá lo que se paga ahora, con el adelanto ya descontado.`:"" }
 function sueNuevo(){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return {persona:"",tipo:"Sueldo",periodo:d.toISOString().slice(0,7),fecha:today(),dir:"",medio:"Transferencia",sobre:"",nota:""} }
 function sueS(){ const K=cajaS(); return K.s=K.s||sueNuevo() }
 function sueDocs(){ return S.mov.filter(m=>m.t==="egr"&&m.sue&&!m.anul) }
@@ -1861,7 +1915,7 @@ function mesAnt(p){ const [y,m]=p.split("-").map(Number); return m===1?(y-1)+"-1
 function vCajaSue(){ const K=cajaS(), d=sueS(), per=K.mes, l=suePer(per), carga=can("caja");
   const ant=suePer(mesAnt(per)).filter(x=>x.tipo==="Sueldo"), ya=new Set(l.filter(x=>x.tipo==="Sueldo").map(x=>x.p)), faltan=ant.filter(x=>!ya.has(x.p));
   const tot=l.reduce((a,x)=>(a.d+=x.dir,a.s+=x.sobre,a),{d:0,s:0}), gente=[...new Set(sueDocs().map(m=>m.aquien))].sort();
-  return `${carga?`<div class="sec"><h3>Cargar un sueldo o aguinaldo</h3><div class="card form">
+  return `${carga?`<div class="sec"><h3>Cargar un sueldo, aguinaldo o adelanto</h3><div class="card form">
     <label class="f">Persona<input data-caja="s.persona" list="dl-sue" value="${esc(d.persona)}" placeholder="Nombre y apellido"><datalist id="dl-sue">${gente.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
     <label class="f">Qué se paga<select data-caja="s.tipo">${opts(SUE_TIPOS,d.tipo)}</select></label>
     <label class="f">Mes que se paga<input type="month" data-caja="s.periodo" value="${esc(d.periodo)}"></label>
@@ -1870,13 +1924,14 @@ function vCajaSue(){ const K=cajaS(), d=sueS(), per=K.mes, l=suePer(per), carga=
     <label class="f">Forma de la parte directa<select data-caja="s.medio" data-chq="cjs">${opts(MEDIOS,d.medio)}</select></label>
     ${chqCampos("cjs",d.medio,d,"s")}
     <label class="f">Parte en sobre (efectivo)<input inputmode="decimal" data-caja="s.sobre" data-m value="${esc(d.sobre)}" placeholder="0 si no hay sobre">${mh(d.sobre)}</label>
+    <p class="note full" id="sue-adel" aria-live="polite">${sueAdelTxt(d)}</p>
     ${compInput("sue-comp")}
     <label class="f full">Nota<input data-caja="s.nota" value="${esc(d.nota)}" placeholder="Opcional"></label>
     <div class="full"><button class="btn pri" data-a="suesave">Guardar</button></div></div>
-    <p class="note">Se guardan como dos salidas de caja: la parte directa en "Sueldos" y el sobre en "Sobres al personal". La foto (recibo o transferencia) queda en las dos. Para corregir, anulá cada parte con el motivo y cargalo de nuevo.</p></div>`:""}
+    <p class="note">Se guardan como dos salidas de caja: la parte directa en "Sueldos" (o "Adelantos de sueldo") y el sobre en "Sobres al personal". La foto (recibo o transferencia) queda en las dos. Para corregir, anulá cada parte con el motivo y cargalo de nuevo.</p></div>`:""}
   <div class="sec"><h3>Sueldos y aguinaldos de ${mesTxt(per)}</h3>
   <div class="kpis"><div class="kpi"><b>${money(tot.d)}</b><span>parte directa</span></div><div class="kpi"><b>${money(tot.s)}</b><span>en sobre</span></div><div class="kpi"><b>${money(tot.d+tot.s)}</b><span>total</span></div></div>
-  <div class="list" style="margin-top:8px">${l.length?l.map(x=>`<button class="row" data-a="cajaver" data-id="${x.ids[0]}"><span class="g"><span class="n">${esc(x.p)}</span><br><span class="s">${esc(x.tipo)} · directo ${money(x.dir)} · sobre ${money(x.sobre)}</span></span><span class="q">${money(x.dir+x.sobre)}</span></button>`).join(""):`<div class="empty">No hay sueldos cargados para ${mesTxt(per)}.</div>`}</div>
+  <div class="list" style="margin-top:8px">${l.length?l.map(x=>`<button class="row" data-a="cajaver" data-id="${x.ids[0]}"><span class="g"><span class="n">${esc(x.p)}</span><br><span class="s">${esc(x.tipo)} · directo ${money(x.dir)} · sobre ${money(x.sobre)}${x.tipo==="Sueldo"&&sueAdel(x.p,per)?" · más adelantos "+money(sueAdel(x.p,per))+" = "+money(x.dir+x.sobre+sueAdel(x.p,per))+" en el mes":""}</span></span><span class="q">${money(x.dir+x.sobre)}</span></button>`).join(""):`<div class="empty">No hay sueldos cargados para ${mesTxt(per)}.</div>`}</div>
   ${faltan.length?`<h3>Cobraron sueldo en ${mesTxt(mesAnt(per))} y no figura en ${mesTxt(per)}</h3><div class="list">${faltan.map(x=>`<div class="row"><span class="g"><span class="n">${esc(x.p)}</span><br><span class="s">el mes anterior: directo ${money(x.dir)} · sobre ${money(x.sobre)}</span></span><span class="q">${carga?`<button class="btn sm pri" data-a="suecopy" data-p="${esc(x.p)}">Cargar</button>`:""}</span></div>`).join("")}</div><p class="note">Es solo un recordatorio: si alguien dejó de trabajar, no hace falta hacer nada.</p>`:""}
   <p class="note">El mes de arriba elige el mes que se paga (no la fecha del pago). En Movimientos y en la diferencia del mes cada pago cuenta por la fecha en que salió la plata.</p></div>` }
 Object.assign(A,{
@@ -1888,7 +1943,7 @@ Object.assign(A,{
     const dup=suePer(d.periodo).find(x=>x.p===d.persona.trim()&&x.tipo===d.tipo); if(dup&&!confirmar2(d)){return}
     const c=await tomarComp("#sue-comp"), grp=newId(), base={t:"egr",fecha:d.fecha,aquien:d.persona.trim(),concepto:d.tipo+" "+mesTxt(d.periodo),nota:d.nota.trim(),fijo:false,...c};
     let ok=true;
-    if(dir>0) ok=await addDoc("mov",{...base,monto:dir,cat:"Sueldos",medio:d.medio,...chqLeer("cjs",d.medio,d),sue:{tipo:d.tipo,periodo:d.periodo,parte:"directo",grp}})&&ok;
+    if(dir>0) ok=await addDoc("mov",{...base,monto:dir,cat:d.tipo==="Adelanto"?"Adelantos de sueldo":"Sueldos",medio:d.medio,...chqLeer("cjs",d.medio,d),sue:{tipo:d.tipo,periodo:d.periodo,parte:"directo",grp}})&&ok;
     if(sob>0) ok=await addDoc("mov",{...base,monto:sob,cat:"Sobres al personal",medio:"Efectivo",sue:{tipo:d.tipo,periodo:d.periodo,parte:"sobre",grp}})&&ok;
     if(ok){ cajaS().s={...sueNuevo(),periodo:d.periodo,fecha:d.fecha}; toast(d.tipo+" guardado."); render() } }
 });
@@ -1920,6 +1975,12 @@ async function tomarComp(sel){ const fi=$(sel); if(!(assetsApi&&fi&&fi.files&&fi
   try{ toast("Subiendo el comprobante…"); const r=await subirComp(fi.files[0]); return {foto:r.id,fotoTipo:r.tipo} }catch(e){ toast("No se pudo subir el comprobante. Se guarda sin él: agregalo después tocando el movimiento."); return {foto:""} } }
 Object.assign(A,{
   cajatab(b){cajaS().tab=b.dataset.t;render()},
+  pfgo(){ S.view="caja"; cajaS().tab="pfac"; render(); window.scrollTo(0,0) },
+  async cajapf(){ if(needUser()||!can("caja"))return; const d=cajaS().pf; if(!d)return; const sel=provPend().filter(x=>d.sel[x.f.id]);
+    if(!sel.length){toast("Marcá al menos una factura.");return} if(!d.fecha){toast("Falta la fecha del pago.");return}
+    const c=await tomarComp("#pf-comp"), grp=newId(), ch=chqLeer("cjp",d.medio,d); let n=0;
+    for(const x of sel) if(await addDoc("mov",{t:"pago",fac:x.f.id,prov:x.f.prov,monto:x.s,fecha:d.fecha,medio:d.medio,...ch,grp,...c})) n++;
+    cajaS().pf={...pfNuevo(),prov:d.prov}; toast(n===sel.length?"Pago registrado en "+n+" factura(s).":"Se registraron "+n+" de "+sel.length+". Revisá las que faltan."); render() },
   cajaver(b){openSheet(shCaja(b.dataset.id))},
   async cajaegr(){ if(needUser()||!can("caja"))return; const d=S.caja.e, monto=pm(d.monto);
     if(!d.fecha){toast("Falta la fecha.");return} if(!(monto>0)){bad('[data-caja="e.monto"]',String(d.monto).trim()?"No se entiende el monto.":"Falta el monto.");return} if(!okChico(monto,"egr"))return; if(!d.aquien.trim()){bad('[data-caja="e.aquien"]',"Falta a quién se le pagó.");return} if(!d.concepto.trim()&&!d.cat.trim()){bad('[data-caja="e.concepto"]',"Falta el concepto.");return}
@@ -1947,6 +2008,7 @@ Object.assign(A,{
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+out.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="caja-"+mes+".csv"; document.body.appendChild(a); a.click(); a.remove() }
 });
 document.addEventListener("input",e=>{ const t=e.target; if(t.dataset&&t.dataset.m!==undefined){ const h=t.parentElement&&t.parentElement.querySelector(".mh"); if(h){ h.textContent=mhTxt(t.value,t.dataset.m==="usd"); h.classList.toggle("bad",t.value.trim()!==""&&!isFinite(pm(t.value))) } } });
+document.addEventListener("change",e=>{ const t=e.target; if(t.dataset&&t.dataset.pfsel){ const K=cajaS(); K.pf=K.pf||pfNuevo(); if(t.checked)K.pf.sel[t.dataset.pfsel]=1; else delete K.pf.sel[t.dataset.pfsel]; render() } });
 document.addEventListener("change",e=>{ const t=e.target; if(t.dataset&&t.dataset.chq){ const b=document.getElementById(t.dataset.chq+"-chq"); if(b)b.hidden=!esCheque(t.value) } });
 /* Buscador dentro de la cuenta de un médico (pedido de Agustina, 2026-12-11): paciente, fecha, concepto, detalle o monto. */
 document.addEventListener("input",e=>{ const t=e.target; if(!t.dataset||t.dataset.ctabq===undefined)return; const q=norm(t.value).trim().split(/\s+/).filter(Boolean); let n=0;
@@ -1954,7 +2016,8 @@ document.addEventListener("input",e=>{ const t=e.target; if(!t.dataset||t.datase
   for(const r of document.querySelectorAll("[data-wk]")) r.hidden=q.length>0;
   const o=document.getElementById("ctab-n"); if(o)o.textContent=q.length?(n?n+(n===1?" renglón":" renglones"):"No hay nada con eso en esta cuenta."):"" });
 document.addEventListener("input",e=>{ const t=e.target; if(t.dataset&&t.dataset.ctaq!==undefined){ const q=norm(t.value).trim().split(/\s+/).filter(Boolean); for(const r of document.querySelectorAll("[data-a=ctamed][data-q]")) r.hidden=!q.every(w=>r.dataset.q.includes(w)) } });
-document.addEventListener("input",e=>{ const k=e.target.dataset.caja; if(!k)return; const [f,c]=k.split("."); cajaS()[f][c]=e.target.type==="checkbox"?e.target.checked:e.target.value });
+document.addEventListener("input",e=>{ const k=e.target.dataset.caja; if(!k)return; const [f,c]=k.split("."); cajaS()[f][c]=e.target.type==="checkbox"?e.target.checked:e.target.value;
+  if(f==="s"){ const o=$("#sue-adel"); if(o)o.innerHTML=sueAdelTxt(cajaS().s) } });
 document.addEventListener("change",e=>{ const t=e.target; if(t.dataset.cajames&&t.value){cajaS().mes=t.value;render()} else if(t.dataset.caja&&t.type==="checkbox"){const [f,c]=t.dataset.caja.split(".");cajaS()[f][c]=t.checked} if(t.dataset.cajarr){const [f,c]=t.dataset.caja.split(".");cajaS()[f][c]=t.value;render()} });
 document.addEventListener("click",e=>{
   if(e.target.id==="sheet"){closeSheet();return}
@@ -1975,7 +2038,7 @@ document.addEventListener("input",e=>{
   else if(d.ing){ S.ing[d.ing]=t.value }
   else if(d.ped){ S.ped[d.ped]=t.value }
   else if(d.pedchk){ S.ped.esp=t.checked }
-  else if(d.fac){ S.fac[d.fac]=t.value }
+  else if(d.fac){ S.fac[d.fac]=t.value; if(/^i_|^total$/.test(d.fac)){ const o=$("#fac-imps"); if(o)o.innerHTML=facImpTxt(S.fac) } }
   else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pf(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
 document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=S.cx.esp==="Oftalmología"?"of":"";saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
