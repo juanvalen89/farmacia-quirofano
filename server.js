@@ -11,6 +11,7 @@ const tls = require("tls");
 const { Pool } = require("pg");
 const Anthropic = require("@anthropic-ai/sdk");
 const treelanMod = require("./treelan");
+const xubio = require("./xubio");
 
 const PORT = process.env.PORT || 3000;
 const PASSWORD = process.env.APP_PASSWORD || "";
@@ -329,6 +330,28 @@ async function handle(req, res) {
     if (!pdf && !FAC_IMG.has(ctype)) return send(res, 415, { error: "tipo" });
     try { return send(res, 200, await leerFactura(buf, pdf ? "application/pdf" : ctype)); }
     catch (e) { console.error("factura", e.status || "", e.message); return send(res, 502, { error: e.message === "rechazo" ? "rechazo" : "ia" }); }
+  }
+
+  // Envío de una factura de compra a Xubio (pedido de Juan, 2026-12-12). Lee la factura de la base (no confía en lo que
+  // manda el navegador), la manda y guarda un registro t:"xubio" con quién, cuándo y el número de Xubio. No la manda dos veces.
+  if (p === "/api/xubio/estado" && req.method === "GET") return send(res, 200, { listo: xubio.configurado() });
+  if (p === "/api/xubio/factura" && req.method === "POST") {
+    { const k = "xubio:" + clientIp(req), now = Date.now(), t = (tries.get(k) || []).filter(x => now - x < 15 * 60e3); if (t.length >= 60) return send(res, 429, { error: "Demasiados envíos seguidos. Esperá unos minutos." }); t.push(now); tries.set(k, t); }
+    const b = JSON.parse((await readBody(req, 4096)).toString() || "{}"), id = String(b.id || ""), por = String(b.por || "sin nombre").slice(0, 60);
+    if (!/^[\w.:-]{1,100}$/.test(id)) return send(res, 400, { error: "Factura inválida." });
+    const r = await pool.query("SELECT data FROM docs WHERE col='mov' AND id=$1", [id]);
+    const f = r.rows.length && r.rows[0].data;
+    if (!f || f.t !== "fac" || f.anul) return send(res, 404, { error: "No se encontró la factura (o está anulada)." });
+    const ya = await pool.query("SELECT data FROM docs WHERE col='mov' AND data->>'t'='xubio' AND data->>'fac'=$1 AND data->'anul' IS NULL LIMIT 1", [id]);
+    if (ya.rows.length) return send(res, 409, { error: "Esta factura ya se mandó a Xubio el " + String(ya.rows[0].data.ts || "").slice(0, 10) + "." });
+    let out;
+    try { out = await xubio.enviarFactura({ ...f, id }); }
+    catch (e) { console.error("xubio", e.message); return send(res, e instanceof xubio.XubioError ? 422 : 502, { error: e instanceof xubio.XubioError ? e.message : "No se pudo conectar con Xubio. Probá de nuevo en un rato." }); }
+    const doc = { t: "xubio", fac: id, prov: f.prov || "", nro: out.numero, tx: out.tx, provNuevo: out.proveedorNuevo, total: f.total, por, ts: new Date().toISOString() };
+    const did = "xb" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex");
+    await pool.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2)", [did, doc]);
+    await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('mov',$1,'set',$2)", [did, doc]);
+    return send(res, 200, { ok: true, ...out });
   }
 
   if (p === "/api/blob" && req.method === "POST") {

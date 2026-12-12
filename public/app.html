@@ -623,6 +623,7 @@ function movTxt(m){
   if(m.t==="min") return ["Stock mínimo"+(Object.keys(m.mins||{}).length===1?" · "+(P[Object.keys(m.mins)[0]]?.n||"?"):" · "+Object.keys(m.mins||{}).length+" productos"), Object.keys(m.mins||{}).length===1?(v=>v===""?"vuelve al automático":"queda en "+num(v))(Object.values(m.mins)[0]):(m.motivo||""), ""];
   if(m.t==="ped") return [(m.auto?"Alerta de mínimo · ":"Pedido · ")+(P[m.prod]?.n||"?"), (m.prov||"sin proveedor")+" · "+(m.estado||"pendiente")+(m.camb||[]).map(c=>" · cantidad "+(c.antes>0?num(c.antes):"vacía")+" → "+(c.despues>0?num(c.despues):"vacía")+" ("+c.por+" "+fdate(c.ts)+")").join(""), m.cant>0?num(m.cant):"sin cant."];
   if(m.t==="oc") return [m.nro+" · "+(m.prov||""), (m.lines||[]).length+" productos · "+ocEstado(m)[1], money(ocTotal(m))];
+  if(m.t==="xubio") return ["Enviada a Xubio · "+(m.prov||""), "factura "+(m.nro||"")+(m.provNuevo?" · se creó el proveedor":""), money(m.total)];
   if(m.t==="fac") return ["Factura "+(m.nro||"s/n")+" · "+(m.prov||""), m.oc?"de "+(ocById(m.oc)?.nro||"orden"):"sin orden asociada", money(m.total)];
   if(m.t==="cnt") return ["Conteo · "+(P[m.prod]?.n||"?"), "contó "+num(m.cont)+(can("control")?" · el sistema decía "+num(m.sis):"")+(m.res?.a==="aj"?" · stock ajustado":m.res?.a==="rec"?" · se pidió recuento":""), can("control")&&m.cont!==m.sis?(m.cont>m.sis?"+":"")+num(m.cont-m.sis):""];
   if(m.t==="cod") return ["Código de barras · "+(P[m.prod]?.n||"?"), m.cod||"quitado", ""];
@@ -818,6 +819,11 @@ const FAC_IMP=[["n21","Neto gravado 21 %"],["n105","Neto gravado 10,5 %"],["n27"
    tipo de comprobante, número completo (punto de venta + número) y vencimiento del pago. Se guardan en f.imp.tipo / f.imp.vto. */
 const FAC_TIPOS=["Factura","Nota de débito","Nota de crédito","Recibo","Otro"];
 function nroFac(n){ const m=/^\s*(?:[ABCME]\s*-?\s*)?(\d{1,5})\s*-\s*(\d{1,8})\s*$/i.exec(n||""); return m?{pv:m[1].padStart(5,"0"),nro:m[2].padStart(8,"0")}:null }
+function xbDe(id){ return vivos("xubio").find(x=>x.fac===id)||(S.xbOk||{})[id]||null }
+function xbFalta(f){ const i=f.imp||{}, o=[]; if(String(i.cuit||"").replace(/\D/g,"").length!==11)o.push("CUIT del proveedor"); if(!i.letra)o.push("letra"); if(!/^\d{5}-\d{8}$/.test(f.nro||""))o.push("número con punto de venta (00001-00000123)"); if(!["n21","n105","n27","exe"].some(k=>+i[k]>0))o.push("detalle de netos e IVA"); return o }
+function vXubio(f){ const x=xbDe(f.id); if(x) return `<div class="sec"><h3>Xubio</h3><div class="card"><span class="pill ok">Enviada a Xubio</span><p class="note">${esc(x.nro||"")} · mandó ${esc(x.por||"")} el ${fdate(x.ts)}${x.provNuevo?" · se creó el proveedor en Xubio":""}.</p></div></div>`;
+  if(!can("admin")) return ""; const fa=xbFalta(f);
+  return `<div class="sec"><h3>Xubio</h3><div class="card">${S.xbListo===false?`<p class="note">Xubio todavía no está configurado en el servidor (faltan las claves en Render).</p>`:fa.length?`<p class="note">Para mandarla a Xubio falta: ${esc(fa.join(", "))}. Se completa al cargar la factura.</p>`:`<p class="note">Se manda la factura con su detalle de impuestos. Si el proveedor no está en Xubio, se crea con su CUIT.</p><div class="btns"><button class="btn pri" data-a="xubioenv" data-id="${f.id}" ${S.xbEnv?"disabled":""}>${S.xbEnv?"Enviando…":"Enviar a Xubio"}</button></div>`}</div></div>` }
 function cuitDe(prov){ const f=vivos("fac").filter(x=>x.prov===prov&&x.imp&&x.imp.cuit).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0]; return f?f.imp.cuit:"" }
 function facImpSuma(d){ let t=0, any=false, bad=""; for(const [k,lb] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(!v)continue; const n=pm(v); if(!isFinite(n)){bad=lb;continue} any=true; t+=n } return {t:Math.round(t*100)/100,any,bad} }
 function facImpTxt(d){ const x=facImpSuma(d), tot=pm(d.total); if(x.bad)return `<span class="pill crit">No se entiende: ${esc(x.bad)}</span>`; if(!x.any)return "";
@@ -893,7 +899,7 @@ function vFacturas(){
       <p class="note full">Para pasarla a Xubio hacen falta tipo, letra, CUIT, el número completo (punto de venta y número, por ejemplo 00001-00000123), netos e IVA.</p></div></details>
     <label class="f full">Orden de compra<select id="fac-oc" data-fac="oc"><option value="">Sin orden asociada</option>${ocs.map(o=>`<option value="${o.id}" ${o.id===d.oc?"selected":""}>${esc(o.nro)} · ${esc(o.prov)} · ${money(ocTotal(o))}</option>`).join("")}</select></label>
     <div class="full"><button class="btn pri" data-a="facsave">Guardar factura</button></div></div></div>
-  <div class="sec"><h3>Facturas</h3>${facs.length?`<div class="btns"><button class="btn sm" data-a="faccsv">Bajar facturas a Excel</button></div>`:""}<div class="list">${facs.length?facs.map(f=>{const c=facControl(f),s=f.total-facPagado(f);return `<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.prov)} · ${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)} · <span class="pill ${c[0]}">${esc(c[1])}</span></span></span><span class="q">${money(f.total)}<small><span class="pill ${s>0.5?"warn":"ok"}">${s>0.5?"Debe "+money(s):"Pagada"}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay facturas cargadas.</div>`}</div>
+  <div class="sec"><h3>Facturas</h3>${facs.length?`<div class="btns"><button class="btn sm" data-a="faccsv">Bajar facturas a Excel</button></div>`:""}<div class="list">${facs.length?facs.map(f=>{const c=facControl(f),s=f.total-facPagado(f);return `<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.prov)} · ${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)} · <span class="pill ${c[0]}">${esc(c[1])}</span>${xbDe(f.id)?' <span class="pill ok">En Xubio</span>':""}</span></span><span class="q">${money(f.total)}<small><span class="pill ${s>0.5?"warn":"ok"}">${s>0.5?"Debe "+money(s):"Pagada"}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay facturas cargadas.</div>`}</div>
   <p class="note">El control compara el total de la factura con lo recibido de esa orden, valorizado al precio de la orden con IVA. Se toma 21 % salvo que el producto tenga otra alícuota cargada en su ficha.</p></div>`;
 }
 function vMas(){
@@ -1538,6 +1544,7 @@ function shFac(id){ return ()=>{
   <div class="card"><span class="pill ${c[0]}">${esc(c[1])}</span>${oc?`<p class="note">${esc(oc.nro)}: pedido ${money(ocTotal(oc))} · recibido ${money(ocRecVal(oc))} · facturado ${money(f.total)}</p>`:`<p class="note">Sin orden asociada: no hay contra qué comparar.</p>`}<p class="note">Cargó ${esc(f.por)} el ${fdate(f.ts)}.</p></div>
   ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Tipo",f.imp.tipo||"Factura"],["Letra",f.imp.letra],["CUIT",f.imp.cuit],["Vence el pago",f.imp.vto?fdate(f.imp.vto):""],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
   ${/^[0-9a-f]{32}$/.test(f.foto||"")?(/pdf/.test(f.fotoTipo||"")?`<p><a class="btn" href="/_blob/${f.foto}" target="_blank" rel="noopener">Ver la factura (PDF)</a></p>`:`<a href="/_blob/${f.foto}" target="_blank" rel="noopener"><img src="/_blob/${f.foto}" alt="Foto de la factura" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></a><p class="note"><a href="/_blob/${f.foto}" target="_blank" rel="noopener">Abrir el archivo</a></p>`):""}${f.leida?`<p class="note">Datos leídos ${f.leida==="qr"?"del código QR":"con IA"} y revisados por quien la cargó.</p>`:""}
+  ${vXubio(f)}
   <div class="sec"><h3>Pagos</h3><div class="list">${pag.length?pag.map(p=>`<div class="row"><span class="g"><span class="n">${esc(p.medio)}</span><br><span class="s">${fdate(p.fecha)}${chqTxt(p)?" · "+esc(chqTxt(p)):""} · registró ${esc(p.por)}</span></span><span class="q">${money(p.monto)}</span></div>`).join(""):`<div class="empty">Sin pagos registrados.</div>`}</div>
   ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cuenta corriente","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
   <div class="card form"><label class="f full">Motivo para anular la factura<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${f.id}">Anular factura</button></div></div>`;
@@ -1837,7 +1844,7 @@ const A={
   recibir(){ if(!ocEsperan().length){ S.view="mas"; S.sub="ing"; render(); window.scrollTo(0,0); return } openSheet(shRecibir) },
   recsin(){ closeSheet(); S.view="mas"; S.sub="ing"; render(); window.scrollTo(0,0) },
   ocrev(b){ if(needUser())return; openSheet(shOcRev(b.dataset.prov)) },
-  facopen(b){openSheet(shFac(b.dataset.id))},
+  facopen(b){openSheet(shFac(b.dataset.id)); if(S.xbListo==null&&S.mode==="db")fetch("/api/xubio/estado",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{S.xbListo=!!j.listo;if(!$("#sheet").hidden)openSheet(shFac(b.dataset.id))}).catch(()=>{})},
   async ocnew(b){
     if(needUser())return; const prov=b.dataset.prov;
     const pen=vivos("ped").filter(m=>(m.estado||"pendiente")==="pendiente"&&(m.prov||"")===prov); if(!pen.length)return;
@@ -1877,6 +1884,11 @@ const A={
     d.leyendo=false;
     if(r)facLlenar(r); else d.lect=ia?"No se pudo leer la factura ni encontrar su código QR. Cargá los datos a mano.":"No se encontró el código QR de la factura electrónica"+(file.type.includes("pdf")?" en el PDF":" en la foto (probá con una foto más cerca y derecha)")+". Cargá los datos a mano. <span class=\"s\">La lectura completa con IA está apagada: hace falta una clave de API.</span>";
     toast(r?"Listo: revisá los datos.":"No se pudo leer.",4000); render() },
+  async xubioenv(b){ if(needUser()||S.xbEnv)return; const f=ocById(b.dataset.id); if(!f)return;
+    S.xbEnv=true; openSheet(shFac(f.id)); let j={};
+    try{ const r=await fetch("/api/xubio/factura",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:f.id,por:S.user})}); j=await r.json().catch(()=>({})); if(!r.ok)throw new Error(j.error||"No se pudo enviar.") ; (S.xbOk=S.xbOk||{})[f.id]={fac:f.id,nro:j.numero,por:S.user,ts:new Date().toISOString(),provNuevo:j.proveedorNuevo}; toast("Enviada a Xubio: "+(j.numero||"")+".",5000) }
+    catch(e){ toast(e.message||"No se pudo conectar con Xubio.",9000) }
+    S.xbEnv=false; openSheet(shFac(f.id)); render() },
   async facsave(){
     if(needUser())return; const d=S.fac, x=facImpSuma(d); let tot=pm(d.total);
     if(x.bad){toast("No se entiende el monto de "+x.bad+".");return}
