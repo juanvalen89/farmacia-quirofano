@@ -1,0 +1,15 @@
+const { chromium } = require('playwright');
+(async()=>{ const b=await chromium.launch(); const ctx=await b.newContext(); const p=await ctx.newPage();
+  await p.goto('http://localhost:4010/login'); await p.fill('input[name=clave]','prueba'); await Promise.all([p.waitForNavigation(), p.press('input[name=clave]','Enter')]);
+  await p.waitForTimeout(2000); await ctx.setOffline(true);
+  await p.evaluate(async()=>{ const db=await window.claude.use('db');
+    await db.collection('mov').doc('lote_ok_1').set({t:'egr',monto:111,fecha:'2026-12-12',aquien:'Prueba 1'});
+    await db.collection('mov').doc('lote_ok_2').set({t:'egr',monto:222,fecha:'2026-12-12',aquien:'Prueba 2'});
+    await db.collection('mov').doc('lote invalido').set({t:'egr',monto:333});
+    await db.collection('mov').doc('lote_ok_3').set({t:'egr',monto:444,fecha:'2026-12-12',aquien:'Prueba 3'}); });
+  console.log('pend offline', await p.evaluate(()=>JSON.parse(localStorage.getItem('fqs_pend')).map(o=>o.id).join(',')));
+  await ctx.setOffline(false); await p.waitForTimeout(25000);
+  console.log('pend', await p.evaluate(()=>JSON.parse(localStorage.getItem('fqs_pend')||'[]').map(o=>o.id).join(',')));
+  console.log('rech', await p.evaluate(()=>JSON.parse(localStorage.getItem('fqs_rech')||'[]').map(o=>o.id).join(',')));
+  console.log('aviso', await p.evaluate(()=>document.getElementById('syncbar')?.textContent));
+  await b.close() })();

@@ -1,0 +1,12 @@
+const L=require('./lib');
+(async()=>{const {browser,page}=await L.open('cel','Agustina Piccoli'); let t=0; const tap=async(sel)=>{t++; await page.locator(sel).first().click(); await page.waitForTimeout(500)};
+await L.go(page,'inicio'); await tap('nav.tabs [data-v=mas]'); await tap('[data-s=cta]');
+t++; await page.fill('input[placeholder*="apellido"]','prueba g'); await page.waitForTimeout(500);
+await tap('button.row:has-text("Dr. Prueba G")');
+await tap('text=Registrar un pago'); await page.waitForTimeout(500);
+console.log('tras Registrar un pago: scrollY',await page.evaluate(()=>scrollY),'sheet?',await page.evaluate(()=>!document.querySelector('#sheet').hidden),'focus',await page.evaluate(()=>document.activeElement?.id));
+await L.shot(page,'cel-flujo10-pago-medico-form');
+t++; await page.fill('#cp-monto','1.250.000'); await page.waitForTimeout(300);
+console.log(await page.evaluate(()=>document.querySelector('#cp-monto').closest('label,.f')?.innerText));
+await tap('[data-a=ctapago]'); console.log('TAPS pago medico',t, await page.evaluate(()=>document.querySelector('#toast')?.innerText));
+await browser.close();})();

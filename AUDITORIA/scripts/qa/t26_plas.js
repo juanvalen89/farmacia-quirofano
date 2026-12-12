@@ -1,0 +1,20 @@
+const L=require('./lib');
+(async()=>{
+  const p=await L.open('Juan',{vp:{width:1280,height:900}});
+  await L.go(p,'cx'); await L.a(p,'cxdir');
+  await p.selectOption('#cx-esp','Plástica'); await p.waitForTimeout(300);
+  L.log('modulos:',await p.$$eval('#cx-mod option',o=>o.map(x=>x.value+':'+x.textContent).join(' / ')));
+  await p.selectOption('#cx-mod','p1'); await p.waitForTimeout(200);
+  await p.fill('#cx-cir','Dra. Prueba C'); await p.fill('#cx-proc','Blefaroplastia'); await p.fill('#cx-pac','Paciente Prueba 003');
+  await p.evaluate(()=>{const d=document.querySelector('details[data-eq]'); if(d) d.open=true});
+  await p.fill('#cx-anestTipo','General'); await p.locator('#cx-anestTipo').blur(); await p.dispatchEvent('#cx-anestTipo','change'); await p.waitForTimeout(300); L.log('toast anestesia:',await L.toast(p),'mod ahora',await p.evaluate(()=>S.cx.mod));
+  await p.fill('#cx-hIni','11:00'); await p.fill('#cx-hFin','09:00');
+  await p.fill('#pk-cx','gasa'); await p.waitForTimeout(250); await L.a(p,'pick');
+  await L.a(p,'cxsave',':not([data-rep])'); L.log('hFin<hIni ->',await L.toast(p));
+  await p.fill('#cx-hIni','09:00'); await p.fill('#cx-hFin','13:30');
+  await L.a(p,'cxsave',':not([data-rep])'); L.log('guardar ->',await L.toast(p)); await L.settle(p);
+  L.log('DB:',L.sql("select data->>'mod', data->>'modP', data->>'ivaPl', data->>'fac', data->>'facS', data->>'salto', data->>'estado' from docs where data->>'t'='cx' order by seq desc limit 1"));
+  const id=L.sql("select id from docs where data->>'t'='cx' order by seq desc limit 1");
+  await p.evaluate(id=>openSheet(shLiqCx(id)),id); await p.waitForTimeout(300); L.log('LIQ CX:',(await L.sheetText(p)).replace(/\n+/g,' | ').slice(0,1500)); await L.shot(p,'18-liquidacion-plastica');
+  await L.close();
+})();

@@ -1,0 +1,214 @@
+Farmacia escuchando en el puerto 4008
+Base lista
+Error: operación inválida
+    at handleMed (/home/user/farmacia-quirofano/server.js:454:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handleMed (/home/user/farmacia-quirofano/server.js:454:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handleMed (/home/user/farmacia-quirofano/server.js:454:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handleMed (/home/user/farmacia-quirofano/server.js:454:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handleMed (/home/user/farmacia-quirofano/server.js:454:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:284:36)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: too big
+    at IncomingMessage.<anonymous> (/home/user/farmacia-quirofano/server.js:166:76)
+    at IncomingMessage.emit (node:events:519:28)
+    at addChunk (node:internal/streams/readable:561:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+    at Readable.push (node:internal/streams/readable:392:5)
+    at HTTPParser.parserOnBody (node:_http_common:137:24) {
+  code: 413
+}
+Error: too big
+    at IncomingMessage.<anonymous> (/home/user/farmacia-quirofano/server.js:166:76)
+    at IncomingMessage.emit (node:events:519:28)
+    at addChunk (node:internal/streams/readable:561:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+    at Readable.push (node:internal/streams/readable:392:5)
+    at HTTPParser.parserOnBody (node:_http_common:137:24) {
+  code: 413
+}
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+    at JSON.parse (<anonymous>)
+    at handle (/home/user/farmacia-quirofano/server.js:269:23)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+error: unsupported Unicode escape sequence
+    at /home/user/farmacia-quirofano/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async handle (/home/user/farmacia-quirofano/server.js:279:11) {
+  length: 240,
+  severity: 'ERROR',
+  code: '22P05',
+  detail: '\\u0000 cannot be converted to text.',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'JSON data, line 1: {"t":"ped","nota":"pegado de un PDF \\u0000...\n' +
+    "unnamed portal parameter $3 = '...'",
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'jsonfuncs.c',
+  line: '634',
+  routine: 'json_errsave_error'
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+Error: operación inválida
+    at handle (/home/user/farmacia-quirofano/server.js:277:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: 400
+}
+error: unsupported Unicode escape sequence
+    at /home/user/farmacia-quirofano/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async handle (/home/user/farmacia-quirofano/server.js:279:11) {
+  length: 250,
+  severity: 'ERROR',
+  code: '22P05',
+  detail: '\\u0000 cannot be converted to text.',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'JSON data, line 1: ..."ped","prod":89,"cant":1,"nota":"texto con \\u0000...\n' +
+    "unnamed portal parameter $3 = '...'",
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'jsonfuncs.c',
+  line: '634',
+  routine: 'json_errsave_error'
+}
+error: unsupported Unicode escape sequence
+    at /home/user/farmacia-quirofano/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async handle (/home/user/farmacia-quirofano/server.js:279:11) {
+  length: 250,
+  severity: 'ERROR',
+  code: '22P05',
+  detail: '\\u0000 cannot be converted to text.',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'JSON data, line 1: ..."ped","prod":89,"cant":1,"nota":"texto con \\u0000...\n' +
+    "unnamed portal parameter $3 = '...'",
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'jsonfuncs.c',
+  line: '634',
+  routine: 'json_errsave_error'
+}
+error: unsupported Unicode escape sequence
+    at /home/user/farmacia-quirofano/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async handle (/home/user/farmacia-quirofano/server.js:279:11) {
+  length: 250,
+  severity: 'ERROR',
+  code: '22P05',
+  detail: '\\u0000 cannot be converted to text.',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'JSON data, line 1: ..."ped","prod":89,"cant":1,"nota":"texto con \\u0000...\n' +
+    "unnamed portal parameter $3 = '...'",
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'jsonfuncs.c',
+  line: '634',
+  routine: 'json_errsave_error'
+}
+error: unsupported Unicode escape sequence
+    at /home/user/farmacia-quirofano/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async handle (/home/user/farmacia-quirofano/server.js:279:11) {
+  length: 250,
+  severity: 'ERROR',
+  code: '22P05',
+  detail: '\\u0000 cannot be converted to text.',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'JSON data, line 1: ..."ped","prod":89,"cant":1,"nota":"texto con \\u0000...\n' +
+    "unnamed portal parameter $3 = '...'",
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'jsonfuncs.c',
+  line: '634',
+  routine: 'json_errsave_error'
+}
