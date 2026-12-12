@@ -113,6 +113,8 @@ test("E2E 3 · Cobro a un médico: Administración registra un pago y baja el sa
   const lectura = await pg.evaluate(() => document.querySelector("#cp-monto").parentElement.textContent);
   assert.match(lectura, /Se guarda: \$ 150\.000,5/, "lectura en vivo del monto");
   await pg.click("[data-a=ctapago]");
+  // Si el pago supera la deuda (depende de los precios de módulo de la base), la app pide confirmar (B-12): se confirma.
+  if (/mayor que lo que debe/.test(await toast(pg))) { console.log("# pide confirmar el pago mayor que la deuda"); await pg.click("[data-a=ctapago]"); await pg.waitForFunction(() => /Pago registrado/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 5000 }).catch(() => {}); }
   assert.match(await toast(pg), /Pago registrado/);
   await sincro(pg);
   const p = (await docs(C)).find(d => d.data.t === "mcobro" && d.data.med === MED);
