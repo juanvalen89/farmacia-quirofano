@@ -1,0 +1,21 @@
+const { open } = require('./h');
+(async () => { const { browser, page } = await open();
+  await page.route('**/api/blob', async route => { await new Promise(r=>setTimeout(r,2500)); await route.continue(); });
+  await page.evaluate(() => { S.view="caja"; cajaS().tab="egr"; render(); });
+  await page.fill('[data-caja="e.monto"]', '123.456');
+  await page.fill('[data-caja="e.aquien"]', 'Proveedor Doble Clic');
+  await page.fill('[data-caja="e.concepto"]', 'Prueba doble clic');
+  await page.setInputFiles('#cj-comp', '/tmp/fin_comp.png');
+  await page.dblclick('[data-a="cajaegr"]');
+  await page.waitForTimeout(7000);
+  const n = await page.evaluate(() => S.mov.filter(m=>m.t==="egr"&&m.aquien==="Proveedor Doble Clic"&&!m.anul).map(m=>[m.id,m.monto,m.foto]));
+  console.log("EGRESOS con doble clic:", JSON.stringify(n));
+  // pago de médico desde la cuenta, doble clic con comprobante
+  await page.evaluate(() => { S.view="mas"; S.sub="cta"; S.cta={med:"Dr. Prueba B"}; render(); });
+  await page.fill('#cp-monto', '200.000');
+  await page.setInputFiles('#cp-comp', '/tmp/fin_comp.png');
+  await page.dblclick('[data-a="ctapago"]');
+  await page.waitForTimeout(7000);
+  const p = await page.evaluate(() => S.mov.filter(m=>m.t==="mcobro"&&m.monto===200000&&!m.anul).map(m=>[m.id,m.fecha,m.foto]));
+  console.log("PAGOS MEDICO con doble clic:", JSON.stringify(p));
+  await browser.close(); })();

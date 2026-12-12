@@ -1,0 +1,5 @@
+Fecha;Entrada o salida;Categoría;Concepto;A quién / de quién;Forma de pago;Factura;Pesos;Dólares;Cotización;Gasto fijo;Nota
+10/12/2026;Salida;Cafetería;Café y medialunas;Bar Prueba;Efectivo;B;5000;;;;
+10/12/2026;Salida;Cafetería;Café y medialunas;Bar Prueba;Efectivo;B;5000;;;;
+10/12/2026;Salida;Mantenimiento;Arreglo aire;Frio Prueba SRL;Transferencia;A;85000;;;;
+11/12/2026;Entrada;Cobros a médicos;Paciente Prueba 001;Dr. Prueba Inexistente;Efectivo;B;20000;;;;
