@@ -1,0 +1,547 @@
+✔ healthz responde sin sesión (29.98324ms)
+✔ login con la clave correcta da cookie fq HttpOnly y redirige a / (6.018367ms)
+✔ login con clave incorrecta da 401 y no da cookie (3.4036ms)
+✔ sin cookie: /api/* responde 401 JSON y / redirige a /login (9.602325ms)
+✔ cookie adulterada o vencida es rechazada (6.704007ms)
+✔ freno de intentos: al 11.º intento desde la misma IP responde 429 (aunque la clave sea correcta) (16.875273ms)
+✖ TST-03: el freno no se puede evadir cambiando X-Forwarded-For (37.040223ms) # HALLAZGO TST-03: el server confía en el primer valor de X-Forwarded-For
+✖ TST-14: /salir debería invalidar la sesión en el servidor (6.546926ms) # HALLAZGO TST-14: la cookie sigue sirviendo después de salir (no hay revocación)
+✔ clave de Dirección: incorrecta 401, correcta da cookie fqd (5.545063ms)
+✔ sube una imagen y la devuelve igual, con caché privada y nosniff (18.80123ms)
+✔ tipos no permitidos: 415 (7.479407ms)
+✔ sin sesión: subir y leer dan 401; id inexistente 404 (5.304943ms)
+✔ el portal del médico no lee adjuntos que no son de su ficha (5.529121ms)
+✖ TST-04: un SVG con script no debería poder subirse ni servirse como documento activo (4.604202ms) # HALLAZGO TST-04: se acepta image/svg+xml y /_blob lo sirve sin CSP sandbox (XSS almacenado; ver e2e/blob-svg)
+✔ /api/dir sin clave de Dirección: on=true, ok=false y sin datos (16.852284ms)
+✔ endpoints de Dirección sin clave: 403 (5.838814ms)
+✔ la cookie fqd sola (sin fq) no alcanza (1.940003ms)
+✔ con clave: escribe renglones nuevos y los lee; valida claves (16.597203ms)
+✔ backup: con clave de equipo trae docs y NO trae dir_log; con Dirección sí (5.713118ms)
+✔ el código se genera con formato XXXXX-XXXXX y el login acepta minúsculas (34.259605ms)
+✔ código incorrecto: 401 (4.45338ms)
+✔ cada médico ve solo lo suyo: nada de otros médicos, stock ni compras (4.610329ms)
+✔ la cookie del médico no sirve para la API del equipo ni para Dirección (3.958531ms)
+✔ el médico solo puede escribir renglones de SU ficha (18.38729ms)
+✔ el médico no puede pisar un registro existente (ON CONFLICT DO NOTHING) (7.630722ms)
+✔ regenerar el código anula la sesión anterior del médico (13.877264ms)
+✖ TST-10: un lote del médico con una operación inválida no debería guardar las válidas (9.646261ms) # HALLAZGO TST-10: /m/api/write no usa transacción
+✖ TST-11: unir cuentas de médicos (malias) debería requerir la clave de Dirección (6.665139ms) # HALLAZGO TST-11: cualquiera con la clave del equipo une cuentas y expone datos de otro médico
+✔ set crea un registro, lo devuelve /api/docs y queda en doc_history (40.454553ms)
+✔ update mezcla campos (merge superficial) y crea el registro si no existía (10.530263ms)
+✔ validaciones: cada operación inválida responde 400 (18.73515ms)
+✔ lote con una operación inválida en el medio: no se guarda NINGUNA (transacción) (9.691182ms)
+✔ reenviar el mismo lote (reintento de la cola) no duplica: set es idempotente (6.844381ms)
+# respuesta a 2,1 MB: corte de conexión (ECONNRESET)
+✔ cuerpo de más de 2 MB: se rechaza y no se guarda nada (19.431325ms)
+✖ TST-05b: cuerpo demasiado grande debería responder 413 (no cortar la conexión) (18.471084ms) # HALLAZGO TST-05: readBody hace req.destroy() y el cliente ve un corte de red, no un 413
+✖ TST-09: JSON mal formado debería dar 400 (no 500) (7.298877ms) # HALLAZGO TST-09: da 500 'error del servidor'
+✖ TST-05: un texto con el carácter NUL (\u0000) debería rechazarse con 400, no con 500 (4.635877ms) # HALLAZGO TST-05: Postgres rechaza \u0000 en jsonb y el server responde 500; la cola del celular lo reintenta para siempre
+✖ TST-02: el server acepta cualquier contenido de negocio (sin validar tipos ni montos) (7.28111ms) # HALLAZGO TST-02: no hay validación de negocio en el servidor
+# aviso sin conexión: Sin conexión · 1 sin enviar
+✔ cola sin conexión: lo cargado sin wifi queda en el celular y se envía UNA vez al volver (1794.864233ms)
+# número calculado en cada celular: OC-0001 OC-0001
+# después de sincronizar: OC-0001 OC-0002 renum={"ts":"2026-12-12T11:06:23.625Z","antes":"OC-0001"}
+✔ dos celulares arman una OC a la vez: el número se repite y luego se corrige solo (fixRepetidos) (785.879393ms)
+✖ TST-08: un número de OC repetido debería corregirse aunque su autora no abra la app (12134.224609ms) # HALLAZGO TST-08: solo renumera la autora de la orden más nueva; si no abre la app, queda repetido
+# rechazados en el celular: ["okA-mxkb7xf0-842ee9","id con espacios"] | A en servidor: false | C en servidor: true
+# aviso: 2 registro(s) no se pudieron guardar · tocá para ver
+✖ TST-06: un lote con un registro inválido no debería descartar los registros válidos que van antes (10241.996737ms) # HALLAZGO TST-06: shim.js descarta pend[0] ante cualquier 400 del lote
+# a los 15 s: pendientes 2 | encabezado: Sin conexión · 2 sin enviar | la cirugía llegó: false
+✖ TST-05: un registro que el servidor no puede guardar (500) no debería trabar la cola de todo lo demás (15137.974243ms) # HALLAZGO TST-05: la cola reintenta para siempre y nada de lo posterior se envía
+✔ dos 'update' simultáneos con campos distintos al mismo registro: se conservan los dos (20.028983ms)
+✔ 30 'update' simultáneos (campos distintos) al mismo registro: no se pierde ninguno (54.718818ms)
+✔ dos 'update' simultáneos al MISMO campo: gana uno entero, sin mezclas corruptas (5.217328ms)
+# items finales: [[89,1,418.5],[56,1,16000]]
+✖ TST-07: dos celulares agregan a la misma lista (patrón leer-modificar-escribir de app.html) y no se pierde ninguno (11.100664ms) # HALLAZGO TST-07: el arreglo se reemplaza entero; gana el último y se pierde el otro agregado
+✔ numeración: el servidor acepta dos órdenes con el mismo número (no hay unicidad) (6.125749ms)
+# registros leídos por el script del SVG: 42
+✖ TST-04: abrir un adjunto SVG no debería ejecutar código con la sesión de la usuaria (1612.876185ms) # HALLAZGO TST-04: el script del SVG corre y lee /api/docs (XSS almacenado)
+# SVG del médico abierto por el equipo; registros leídos: 43
+✖ TST-04b: un SVG subido por un MÉDICO desde su portal no debería ejecutarse cuando el equipo lo abre (1575.064919ms) # HALLAZGO TST-04: /m/api/blob acepta SVG y el equipo lo abre por /_blob/ sin sandbox
+✔ E2E 1 · Cirugía completa: entrega del canasto → consumo → cierre con devolución (Brenda) (959.270726ms)
+✔ E2E 2 · Ingreso de mercadería con lote, vencimiento y precio en formato argentino (Brenda) (514.619461ms)
+✔ E2E 3 · Cobro a un médico: Administración registra un pago y baja el saldo (Agustina) (1018.782444ms)
+# Agustina Piccoli | errores: Invalid time value | pantalla: ¿Quién sos?Elegí tu usuario para entrar. Por ahora no pide clave. Paul
+# Juan | errores: Invalid time value | pantalla: ¿Quién sos?Elegí tu usuario para entrar. Por ahora no pide clave. Paul
+# Paula | errores: - | pantalla:  Ahora te tocaEntregar un canastoCirugías · 1 abiertasRecibir mercader
+# Agustina después de anular el registro: sin errores |  SaldosCaja en pesos (efectivo)sin arqueo: arranca
+✖ TST-12: un pago de médico con fecha en formato dd/mm/aaaa no debería trabar la app de Administración y Dirección (6767.184218ms) # HALLAZGO TST-12: vencidos()/semFin() tira RangeError y la pantalla queda en '¿Quién sos?'
+# aviso al guardar sin fecha: Cirugía guardada. El stock ya se descontó.
+# cirugía guardada: true fecha: "" estado: undefined | Agustina: Invalid time value | ¿Quién sos?Elegí tu usuario para entrar.
+✖ TST-12 (por la interfaz): una cirugía guardada con la fecha borrada no debería trabar Inicio de Administración (2100.646779ms) # HALLAZGO TST-12: cxsave no valida la fecha; con fecha vacía Agustina y Juan quedan en '¿Quién sos?'
+✔ la petición no lleva identidad: la única credencial es la clave común (cookie fq) (11.268567ms)
+✖ TST-02a: un pago de médico (mcobro, solo Administración) no debería aceptarse sin rol (4.261365ms) # HALLAZGO TST-02: el servidor no aplica roles
+✖ TST-02b: cambiar el valor de un módulo (modpr, solo Juan) no debería aceptarse sin rol (3.825339ms) # HALLAZGO TST-02: el servidor no aplica roles
+✖ TST-02c: el campo 'por' (quién lo cargó) no debería poder falsificarse (6.683602ms) # HALLAZGO TST-02: el servidor no aplica roles
+✖ TST-02d: anular un registro ajeno debería requerir permiso (4.65284ms) # HALLAZGO TST-02: el servidor no aplica roles
+✖ TST-02e: un 'set' no debería poder reemplazar entero un registro existente (borrado lógico de datos) (6.718002ms) # HALLAZGO TST-02: el servidor no aplica roles
+✔ el historial (doc_history) guarda la versión anterior? -> solo el cuerpo enviado, sin usuario ni IP (19.734323ms)
+# pestañas Otra circulante: cx | Agustina: inicio,stock,pedidos,caja,mas
+✔ la interfaz oculta Caja a 'Otra circulante' y se la muestra a Administración (288.443951ms)
+✔ cualquiera puede elegir ser 'Juan' (acceso total) sin clave (108.969666ms)
+✖ TST-02f: desde el perfil 'Otra circulante' no debería poder registrarse un pago de médico (1595.881256ms) # HALLAZGO TST-02: el permiso es solo visual
+✔ pm(): montos en formato argentino (138.399249ms)
+# pm('1,234.56') = 1.23456 | pm('0.500') = 500
+✖ TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto (2.248295ms) # HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500
+✔ pf(): cantidades (coma o punto decimal) (2.001744ms)
+✔ modPrecio(): oftalmología sin IVA; plástica con la parte de IVA que define Juan (10.989107ms)
+✔ calcMod(): oftalmología — incluido en el módulo, excedente al costo y a facturar costo + 26 % (5.98936ms)
+✔ calcMod(): el módulo cubre primero lo más barato (1.663183ms)
+✔ calcMod(): sin módulo se factura todo; módulo con insumos sin definir no factura nada (2.796056ms)
+✔ stock: inicial + ingresos − salidas de cirugía ± ajustes; lo anulado no cuenta (4.95083ms)
+✔ canasto compartido: descuenta lo no asignado a ninguna cirugía; al cerrar, la diferencia queda en control (4.168712ms)
+✔ liqCx(): plástica cobra tiempo excedido por hora o fracción; oftalmología no (3.808234ms)
+✔ liqCx(): salto de módulo en plástica (módulo + tiempo llega al siguiente) (5.265985ms)
+# 22:00 a 01:00 → duración null | extra 0 | avisos sin horario
+✖ TST-15: una cirugía que cruza la medianoche debería calcular su duración (2.52124ms) # HALLAZGO TST-15: cxDur da null ("sin horario") y no se cobra el tiempo excedido
+✔ cuenta del médico: cirugía cerrada + cargo − pagos; lo anulado no cuenta (3.326058ms)
+ℹ tests 78
+ℹ suites 0
+ℹ pass 53
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 25
+ℹ duration_ms 59087.126611
+
+✖ failing tests:
+
+test at api/auth.test.js:51:1
+✖ TST-03: el freno no se puede evadir cambiando X-Forwarded-For (37.040223ms) # HALLAZGO TST-03: el server confía en el primer valor de X-Forwarded-For
+  AssertionError [ERR_ASSERTION]: 30 intentos fallidos seguidos sin ningún 429: el freno no actúa
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/auth.test.js:55:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at api/auth.test.js:58:1
+✖ TST-14: /salir debería invalidar la sesión en el servidor (6.546926ms) # HALLAZGO TST-14: la cookie sigue sirviendo después de salir (no hay revocación)
+  AssertionError [ERR_ASSERTION]: la cookie copiada sigue válida (hasta 180 días)
+  
+  200 !== 401
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/auth.test.js:63:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 401,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at api/blob.test.js:36:1
+✖ TST-04: un SVG con script no debería poder subirse ni servirse como documento activo (4.604202ms) # HALLAZGO TST-04: se acepta image/svg+xml y /_blob lo sirve sin CSP sandbox (XSS almacenado; ver e2e/blob-svg)
+  AssertionError [ERR_ASSERTION]: se sirve como image/svg+xml SIN Content-Security-Policy: sandbox
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/blob.test.js:41:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /sandbox/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at api/medico.test.js:84:1
+✖ TST-10: un lote del médico con una operación inválida no debería guardar las válidas (9.646261ms) # HALLAZGO TST-10: /m/api/write no usa transacción
+  AssertionError [ERR_ASSERTION]: la 1.ª operación quedó guardada aunque el lote dio 400 (y el celular la marca como rechazada)
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/medico.test.js:91:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at api/medico.test.js:94:1
+✖ TST-11: unir cuentas de médicos (malias) debería requerir la clave de Dirección (6.665139ms) # HALLAZGO TST-11: cualquiera con la clave del equipo une cuentas y expone datos de otro médico
+  AssertionError [ERR_ASSERTION]: el médico A ahora ve cirugías, pacientes y cargos del médico B
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/medico.test.js:98:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at api/write.test.js:75:1
+✖ TST-05b: cuerpo demasiado grande debería responder 413 (no cortar la conexión) (18.471084ms) # HALLAZGO TST-05: readBody hace req.destroy() y el cliente ve un corte de red, no un 413
+  TypeError: fetch failed
+      at node:internal/deps/undici/undici:15456:13
+      at async req (/home/user/audit/AUDITORIA/pruebas/lib/h.js:23:13)
+      at async TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/write.test.js:76:13)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    [cause]: Error: read ECONNRESET
+        at TCP.onStreamRead (node:internal/stream_base_commons:216:20) {
+      errno: -104,
+      code: 'ECONNRESET',
+      syscall: 'read'
+    }
+  }
+
+test at api/write.test.js:80:1
+✖ TST-09: JSON mal formado debería dar 400 (no 500) (7.298877ms) # HALLAZGO TST-09: da 500 'error del servidor'
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  500 !== 400
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/write.test.js:82:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at api/write.test.js:85:1
+✖ TST-05: un texto con el carácter NUL (\u0000) debería rechazarse con 400, no con 500 (4.635877ms) # HALLAZGO TST-05: Postgres rechaza \u0000 en jsonb y el server responde 500; la cola del celular lo reintenta para siempre
+  AssertionError [ERR_ASSERTION]: status 500
+  
+  500 !== 400
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/write.test.js:87:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 500,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at api/write.test.js:90:1
+✖ TST-02: el server acepta cualquier contenido de negocio (sin validar tipos ni montos) (7.28111ms) # HALLAZGO TST-02: no hay validación de negocio en el servidor
+  AssertionError [ERR_ASSERTION]: un pago de médico negativo, con fecha inválida y firmado como 'Juan' se guardó (status 200)
+  
+  200 !== 400
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/api/write.test.js:95:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at concurrencia/navegador.test.js:59:1
+✖ TST-08: un número de OC repetido debería corregirse aunque su autora no abra la app (12134.224609ms) # HALLAZGO TST-08: solo renumera la autora de la orden más nueva; si no abre la app, queda repetido
+  AssertionError [ERR_ASSERTION]: siguen las dos como OC-0003
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/concurrencia/navegador.test.js:68:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'OC-0003',
+    expected: 'OC-0003',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at concurrencia/navegador.test.js:71:1
+✖ TST-06: un lote con un registro inválido no debería descartar los registros válidos que van antes (10241.996737ms) # HALLAZGO TST-06: shim.js descarta pend[0] ante cualquier 400 del lote
+  AssertionError [ERR_ASSERTION]: el faltante válido A se perdió (quedó como 'no se guardó')
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/concurrencia/navegador.test.js:85:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at concurrencia/navegador.test.js:88:1
+✖ TST-05: un registro que el servidor no puede guardar (500) no debería trabar la cola de todo lo demás (15137.974243ms) # HALLAZGO TST-05: la cola reintenta para siempre y nada de lo posterior se envía
+  AssertionError [ERR_ASSERTION]: la cirugía cargada después nunca llegó al servidor
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/concurrencia/navegador.test.js:98:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at concurrencia/servidor.test.js:36:1
+✖ TST-07: dos celulares agregan a la misma lista (patrón leer-modificar-escribir de app.html) y no se pierde ninguno (11.100664ms) # HALLAZGO TST-07: el arreglo se reemplaza entero; gana el último y se pierde el otro agregado
+  AssertionError [ERR_ASSERTION]: se perdió un insumo cargado por otra persona
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/concurrencia/servidor.test.js:47:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at e2e/blob-svg.test.js:11:1
+✖ TST-04: abrir un adjunto SVG no debería ejecutar código con la sesión de la usuaria (1612.876185ms) # HALLAZGO TST-04: el script del SVG corre y lee /api/docs (XSS almacenado)
+  AssertionError [ERR_ASSERTION]: el SVG leyó 42 registros de la base con la sesión de quien lo abrió
+  
+  '42' !== null
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/e2e/blob-svg.test.js:23:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '42',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at e2e/blob-svg.test.js:26:1
+✖ TST-04b: un SVG subido por un MÉDICO desde su portal no debería ejecutarse cuando el equipo lo abre (1575.064919ms) # HALLAZGO TST-04: /m/api/blob acepta SVG y el equipo lo abre por /_blob/ sin sandbox
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '43' !== null
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/e2e/blob-svg.test.js:41:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '43',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at e2e/robustez.test.js:22:1
+✖ TST-12: un pago de médico con fecha en formato dd/mm/aaaa no debería trabar la app de Administración y Dirección (6767.184218ms) # HALLAZGO TST-12: vencidos()/semFin() tira RangeError y la pantalla queda en '¿Quién sos?'
+  AssertionError [ERR_ASSERTION]: Administración no puede entrar a Inicio
+  + actual - expected
+  
+  + [
+  +   'Invalid time value'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/e2e/robustez.test.js:34:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Invalid time value' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at e2e/robustez.test.js:38:1
+✖ TST-12 (por la interfaz): una cirugía guardada con la fecha borrada no debería trabar Inicio de Administración (2100.646779ms) # HALLAZGO TST-12: cxsave no valida la fecha; con fecha vacía Agustina y Juan quedan en '¿Quién sos?'
+  AssertionError [ERR_ASSERTION]: Administración no puede entrar a Inicio
+  + actual - expected
+  
+  + [
+  +   'Invalid time value'
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/e2e/robustez.test.js:57:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Invalid time value' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at permisos/servidor.test.js:17:1
+✖ TST-02a: un pago de médico (mcobro, solo Administración) no debería aceptarse sin rol (4.261365ms) # HALLAZGO TST-02: el servidor no aplica roles
+  AssertionError [ERR_ASSERTION]: aceptado con status 200
+  
+  200 !== 403
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/permisos/servidor.test.js:19:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at permisos/servidor.test.js:22:1
+✖ TST-02b: cambiar el valor de un módulo (modpr, solo Juan) no debería aceptarse sin rol (3.825339ms) # HALLAZGO TST-02: el servidor no aplica roles
+  AssertionError [ERR_ASSERTION]: aceptado con status 200
+  
+  200 !== 403
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/permisos/servidor.test.js:24:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at permisos/servidor.test.js:27:1
+✖ TST-02c: el campo 'por' (quién lo cargó) no debería poder falsificarse (6.683602ms) # HALLAZGO TST-02: el servidor no aplica roles
+  AssertionError [ERR_ASSERTION]: quedó firmado como 'Juan' sin serlo
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/permisos/servidor.test.js:30:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Juan',
+    expected: 'Juan',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at permisos/servidor.test.js:33:1
+✖ TST-02d: anular un registro ajeno debería requerir permiso (4.65284ms) # HALLAZGO TST-02: el servidor no aplica roles
+  AssertionError [ERR_ASSERTION]: una factura de Administración quedó anulada por cualquier sesión (status 200)
+  
+  200 !== 403
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/permisos/servidor.test.js:37:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 200,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at permisos/servidor.test.js:40:1
+✖ TST-02e: un 'set' no debería poder reemplazar entero un registro existente (borrado lógico de datos) (6.718002ms) # HALLAZGO TST-02: el servidor no aplica roles
+  AssertionError [ERR_ASSERTION]: el pago quedó reemplazado por {t:'nota'}: desaparece de la cuenta del médico
+  + actual - expected
+  
+  + undefined
+  - 300000
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/permisos/servidor.test.js:45:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 300000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at permisos/ui.test.js:35:1
+✖ TST-02f: desde el perfil 'Otra circulante' no debería poder registrarse un pago de médico (1595.881256ms) # HALLAZGO TST-02: el permiso es solo visual
+  AssertionError [ERR_ASSERTION]: el servidor guardó el pago cargado desde un perfil sin permiso
+  + actual - expected
+  
+  + {
+  +   col: 'mov',
+  +   data: {
+  +     fecha: '2026-12-12',
+  +     med: 'Dr. Prueba A',
+  +     monto: 123456,
+  +     por: 'Otra circulante',
+  +     t: 'mcobro',
+  +     ts: '2026-12-12T11:07:17.724Z'
+  +   },
+  +   id: 'ui-mxkb8taz-d9ddb1'
+  + }
+  - undefined
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/permisos/ui.test.js:42:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { col: 'mov', id: 'ui-mxkb8taz-d9ddb1', data: { t: 'mcobro', ts: '2026-12-12T11:07:17.724Z', med: 'Dr. Prueba A', por: 'Otra circulante', fecha: '2026-12-12', monto: 123456 } },
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at unit/calculos.test.js:31:1
+✖ TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto (2.248295ms) # HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500
+  AssertionError [ERR_ASSERTION]: '1,234.56' (formato EE.UU., p. ej. copiado de un PDF) dio 1.23456
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/unit/calculos.test.js:34:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at unit/calculos.test.js:121:1
+✖ TST-15: una cirugía que cruza la medianoche debería calcular su duración (2.52124ms) # HALLAZGO TST-15: cxDur da null ("sin horario") y no se cobra el tiempo excedido
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 180
+  
+      at TestContext.<anonymous> (/home/user/audit/AUDITORIA/pruebas/unit/calculos.test.js:124:10)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 180,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

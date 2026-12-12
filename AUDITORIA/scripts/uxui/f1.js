@@ -1,0 +1,18 @@
+const L=require('./lib');
+(async()=>{const {browser,page}=await L.open('cel','Brenda'); let t=0; const tap=async(sel)=>{t++; await page.locator(sel).first().click(); await page.waitForTimeout(350)}; const fill=async(sel,v)=>{t++; await page.locator(sel).first().fill(v); await page.waitForTimeout(250)};
+await L.go(page,'inicio'); 
+await tap('button:has-text("Entregar un canasto")');
+await L.shot(page,'flujo1-entregar-01-form');
+console.log('details open?',await page.evaluate(()=>[...document.querySelectorAll('details')].map(d=>d.open)));
+await tap('[data-a=cxqx]:text-is("2")');
+await tap('[data-a=cxcir]:has-text("Dr. Prueba G")');
+await fill('#cx-proc','Facoemulsificación'); await fill('#cx-pac',process.env.PAC);
+await tap('[data-a=kit]');
+await tap('[data-a=pick]:has-text("Aguja Hipodermica 21")'); await tap('[data-a=pick]:has-text("Jeringa 10 cc")');
+await L.shot(page,'flujo1-entregar-02-listo');
+const sb=await page.evaluate(()=>{const b=[...document.querySelectorAll('[data-a=cxsave]')][0];const r=b.getBoundingClientRect();return {top:r.top,vh:innerHeight,pos:getComputedStyle(b.closest('div')).position,h:document.documentElement.scrollHeight}}); console.log('save',sb);
+await L.shot(page,'flujo1-entregar-02-listo-full',true);
+await tap('[data-a=cxsave]');
+await page.waitForTimeout(500); await L.shot(page,'flujo1-entregar-03-guardado');
+console.log('TAPS entregar',t, await page.evaluate(()=>document.querySelector('#toast')?.innerText));
+await browser.close();})();

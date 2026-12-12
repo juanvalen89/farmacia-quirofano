@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+const B='http://127.0.0.1:4008';
+(async()=>{
+  const br=await chromium.launch(); const ctx=await br.newContext({viewport:{width:420,height:900}}); const pg=await ctx.newPage();
+  pg.on('pageerror',e=>console.log('PAGEERR',e.message));
+  await pg.goto(B+'/login'); await pg.fill('input[name=clave]','prueba'); await pg.click('form button'); await pg.waitForLoadState('networkidle');
+  const dump=async(t)=>{ console.log('=== '+t); console.log(await pg.evaluate(()=>[...document.querySelectorAll('[data-a],input,select')].filter(e=>e.offsetParent).map(e=>(e.dataset.a||e.tagName+'#'+e.id)+'|'+(e.dataset.v||e.dataset.id||e.dataset.n||e.dataset.s||e.value||'')+'|'+(e.textContent||'').trim().slice(0,60)).join('\n'))); };
+  const toast=async()=>console.log('TOAST:',await pg.evaluate(()=>document.querySelector('#toast,.toast')?.textContent));
+  await pg.click('[data-a=userpick][data-n="Agustina Piccoli"]'); await pg.waitForTimeout(300);
+  await pg.click('nav [data-a=go][data-v=mas]'); await pg.waitForTimeout(300); await dump('mas');
+  await pg.click('[data-a=go]:has-text("Cuenta de cada médico")'); await pg.waitForTimeout(300); await dump('cta');
+  await pg.click('[data-a=ctamed][data-n="Dr. Prueba A"]'); await pg.waitForTimeout(300); await dump('med');
+  await pg.fill('#cp-monto','15.000,50'); await pg.waitForTimeout(200);
+  console.log('mh:', await pg.evaluate(()=>document.querySelector('#cp-monto').parentElement.textContent));
+  await pg.click('[data-a=ctapago]'); await pg.waitForTimeout(800); await toast();
+  await pg.waitForTimeout(1000);
+  console.log(await pg.evaluate(()=>JSON.stringify(S.mov.filter(m=>m.t==='mcobro'))));
+  await dump('after');
+  await br.close();
+})();

@@ -160,7 +160,7 @@ const FAC_IMG = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const FAC_NUM = ["n21", "n105", "n27", "iva21", "iva105", "iva27", "exe", "piva", "piibb", "otros"];
 const FAC_SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["es_comprobante", "tipo", "letra", "proveedor", "cuit", "punto_venta", "numero", "fecha", "moneda", "total", ...FAC_NUM, "dudas"],
+  required: ["es_comprobante", "tipo", "letra", "proveedor", "cuit", "punto_venta", "numero", "fecha", "vencimiento", "moneda", "total", ...FAC_NUM, "dudas"],
   properties: {
     es_comprobante: { type: "boolean", description: "true si la imagen es una factura, nota de crédito o nota de débito" },
     tipo: { type: "string", enum: ["Factura", "Nota de crédito", "Nota de débito", "Recibo", "Otro"] },
@@ -170,6 +170,7 @@ const FAC_SCHEMA = {
     punto_venta: { type: "string", description: "Punto de venta, solo dígitos" },
     numero: { type: "string", description: "Número del comprobante, solo dígitos" },
     fecha: { type: "string", description: "Fecha de emisión, AAAA-MM-DD" },
+    vencimiento: { type: "string", description: "Fecha de vencimiento del pago, AAAA-MM-DD; vacío si no figura" },
     moneda: { type: "string", description: "PES, DOL u otra" },
     total: { type: "number" },
     n21: { type: "number", description: "Neto gravado al 21 %" },

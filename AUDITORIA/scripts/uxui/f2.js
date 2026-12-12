@@ -1,0 +1,22 @@
+const L=require('./lib');
+(async()=>{const browser=await L.chromium.launch();
+let {ctx,page}=await L.open('cel','Otra circulante',{browser}); let t=0; const tap=async(sel)=>{t++; await page.locator(sel).first().click(); await page.waitForTimeout(400)};
+await L.shot(page,'flujo2-otra-01-inicio'); console.log('otra inicio:',(await page.evaluate(()=>document.querySelector('main,#app,body').innerText)).slice(0,400));
+await tap('text='+(process.env.PAC||'Paciente Prueba 201')+'');
+await L.shot(page,'flujo2-otra-02-cargar');
+console.log((await L.btns(page)).filter(s=>/cxsave|dec|inc|q-|minus|plus|−|\+/.test(s)).slice(0,12).join('\n'));
+const minus=page.locator('button:has-text("−")'); if(await minus.count()){ t++; await minus.first().click(); await page.waitForTimeout(300)}
+await L.shot(page,'flujo2-otra-03-antes-guardar');
+const sv=page.locator('[data-a=cxsave]').first(); console.log('save txt', await sv.innerText(), await sv.evaluate(b=>b.getBoundingClientRect().top));
+await tap('[data-a=cxsave]'); console.log('TAPS cargar lo usado',t, await page.evaluate(()=>document.querySelector('#toast')?.innerText));
+await L.shot(page,'flujo2-otra-04-guardado'); await ctx.close();
+({ctx,page}=await L.open('cel','Brenda',{browser})); t=0;
+await L.go(page,'inicio'); await tap('button:has-text("Cirugías")'); await tap('text='+(process.env.PAC||'Paciente Prueba 201')+'');
+await L.shot(page,'flujo3-cerrar-01-hoja');
+console.log(await page.evaluate(()=>[...document.querySelectorAll('[data-dev]')].map(i=>({v:i.value,ph:i.placeholder,lab:i.closest('label,.row')?.innerText.slice(0,60)}))));
+console.log('sheet title', await page.evaluate(()=>document.querySelector('#sheet-t')?.innerText));
+await page.keyboard.press('Escape'); await page.waitForTimeout(300); console.log('sheet hidden after Esc', await page.evaluate(()=>document.querySelector('#sheet').hidden), 'focus', await page.evaluate(()=>document.activeElement?.innerText?.slice(0,40)));
+await tap('text='+(process.env.PAC||'Paciente Prueba 201')+''); await L.shot(page,'flujo3-cerrar-02-hoja-scroll',false);
+await tap('[data-a=cierreok]');
+console.log('TAPS cerrar (incl. 1 extra por Escape)',t, await page.evaluate(()=>document.querySelector('#toast')?.innerText));
+await browser.close();})();
