@@ -460,7 +460,7 @@ function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
+const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -819,12 +819,60 @@ function facImpSuma(d){ let t=0, any=false, bad=""; for(const [k,lb] of FAC_IMP)
 function facImpTxt(d){ const x=facImpSuma(d), tot=pm(d.total); if(x.bad)return `<span class="pill crit">No se entiende: ${esc(x.bad)}</span>`; if(!x.any)return "";
   const dif=isFinite(tot)&&String(d.total||"").trim()?Math.round((tot-x.t)*100)/100:null;
   return `El detalle suma ${money(x.t)}.${dif==null?" Si dejás el total vacío, se usa esta suma.":Math.abs(dif)<=1?' <span class="pill ok">Coincide con el total</span>':` <span class="pill warn">Diferencia con el total: ${money(dif)}</span>`}` }
+/* Leer la factura desde una foto o PDF (pedido de Agustina A2, 2026-12-12). Nada se guarda solo: llena el formulario y Agustina revisa.
+   Con ANTHROPIC_API_KEY en el servidor lee todo con IA (proveedor, CUIT, letra, número, fecha, netos, IVA, percepciones, total).
+   Sin clave, lee gratis el QR de la factura electrónica (ARCA, RG 4892): CUIT, letra, número, fecha y total. */
+const QR_LETRA={1:"A",2:"A",3:"A",201:"A",202:"A",203:"A",6:"B",7:"B",8:"B",206:"B",207:"B",208:"B",11:"C",12:"C",13:"C",211:"C",212:"C",213:"C",51:"M",52:"M",53:"M",19:"E",20:"E",21:"E"};
+const QR_NC=[3,8,13,21,53,203,208,213], QR_ND=[2,7,12,20,52,202,207,212];
+function qrAfip(txt){ const m=/\/fe\/qr\/?\?p=([A-Za-z0-9+\/=_%-]+)/.exec(txt||""); if(!m)return null;
+  try{ let b=decodeURIComponent(m[1]).replace(/-/g,"+").replace(/_/g,"/"); while(b.length%4)b+="="; const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))); if(!j.cuit||!j.nroCmp)return null;
+    const tc=+j.tipoCmp; return {qr:true,tipo:QR_NC.includes(tc)?"Nota de crédito":QR_ND.includes(tc)?"Nota de débito":"Factura",letra:QR_LETRA[tc]||"",cuit:String(j.cuit),punto_venta:String(j.ptoVta||""),numero:String(j.nroCmp),fecha:String(j.fecha||""),moneda:String(j.moneda||"PES"),total:+j.importe||0,ctz:+j.ctz||0} }catch(e){ return null } }
+function cuitFmt(c){ const d=String(c||"").replace(/\D/g,""); return d.length===11?d.slice(0,2)+"-"+d.slice(2,10)+"-"+d.slice(10):String(c||"").trim() }
+function numIn(n){ return n?String(Math.round(n*100)/100).replace(".",","):"" }
+async function bmDe(file){ if(window.createImageBitmap)try{ return await createImageBitmap(file) }catch(e){}
+  return await new Promise((ok,ko)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=ko; i.src=URL.createObjectURL(file) }) }
+async function facPrep(file){ // imagen: JPEG de hasta 2000 px (sirve también para fotos del iPhone); PDF: tal cual
+  if(/pdf/.test(file.type)||/\.pdf$/i.test(file.name))return {blob:file,tipo:"application/pdf"};
+  const bm=await bmDe(file), w=bm.width, h=bm.height, k=Math.min(1,2000/Math.max(w,h)), c=document.createElement("canvas"); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+  return {blob:await new Promise(r=>c.toBlob(r,"image/jpeg",0.85)),tipo:"image/jpeg",bm} }
+let jsqrP=null;
+function cargarJsqr(){ return jsqrP=jsqrP||new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src="/jsqr.js"; s.onload=()=>ok(window.jsQR); s.onerror=()=>{jsqrP=null;ko(new Error("jsqr"))}; document.head.appendChild(s) }) }
+async function qrDeImagen(bm){ const jsQR=await cargarJsqr(), w=bm.width, h=bm.height;
+  // Probar la hoja entera y después cada mitad de abajo (el QR suele estar abajo a la izquierda), con más resolución.
+  for(const [x,y,cw,ch,max] of [[0,0,w,h,1600],[0,h/2,w/2,h/2,2400],[0,h/2,w,h/2,3000],[0,0,w/2,h/2,2400],[0,0,w,h,3200]]){
+    const k=Math.min(1.5,max/Math.max(cw,ch)), c=document.createElement("canvas"); c.width=Math.round(cw*k); c.height=Math.round(ch*k); const g=c.getContext("2d"); g.drawImage(bm,x,y,cw,ch,0,0,c.width,c.height);
+    const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"dontInvert"}); const q=r&&qrAfip(r.data); if(q)return q }
+  return null }
+async function qrDePdf(file){ const t=new TextDecoder("latin1").decode(await file.arrayBuffer()); return qrAfip(t) }
+function provDe(cuit,nombre){ const c=String(cuit||"").replace(/\D/g,""); if(c){ const p=PROVS.find(p=>String(cuitDe(p)).replace(/\D/g,"")===c); if(p)return p }
+  const n=norm(nombre||""); return n?PROVS.find(p=>p!=="Otro"&&n.includes(norm(p)))||"":"" }
+function facLlenar(r){ const d=S.fac, hecho=[], ojo=[];
+  const pv=provDe(r.cuit,r.proveedor); if(pv){ d.prov=pv; d.oc=""; hecho.push("proveedor") } else if(r.proveedor||r.cuit) ojo.push(`${r.proveedor?"El proveedor de la factura es <b>"+esc(r.proveedor)+"</b>"+(r.cuit?" (CUIT "+esc(cuitFmt(r.cuit))+")":""):"Ningún proveedor de la lista tiene cargado el CUIT "+esc(cuitFmt(r.cuit))}: elegilo de la lista.`);
+  if(r.cuit){ d.i_cuit=cuitFmt(r.cuit); hecho.push("CUIT") }
+  if(r.letra){ d.i_letra=["A","B","C","M"].includes(r.letra)?r.letra:""; if(d.i_letra)hecho.push("letra") }
+  if(r.numero){ d.nro=(r.punto_venta?String(r.punto_venta).replace(/\D/g,"").padStart(5,"0")+"-":"")+String(r.numero).replace(/\D/g,"").padStart(8,"0"); hecho.push("número") }
+  if(/^\d{4}-\d{2}-\d{2}$/.test(r.fecha||"")){ d.fecha=r.fecha; hecho.push("fecha") }
+  const usd=r.moneda&&!/^(PES|ARS|\$)?$/i.test(String(r.moneda).trim());
+  if(usd) ojo.push(`La factura está en ${esc(r.moneda)}${r.ctz>1?" (cotización "+num(r.ctz)+")":""}: cargá el total en pesos a mano.`);
+  else if(r.total>0){ d.total=numIn(r.total); hecho.push("total") }
+  for(const k of FAC_IMP.map(x=>x[0])) d["i_"+k]=usd?"":numIn(r[k]);
+  if(!usd&&FAC_IMP.some(x=>r[x[0]]))hecho.push("detalle de impuestos");
+  if(r.tipo&&r.tipo!=="Factura") ojo.push(`Es una <b>${esc(r.tipo)}</b>, no una factura: no la guardes como factura sin consultarlo.`);
+  if(r.es_comprobante===false) ojo.push("No parece una factura.");
+  if(r.dudas) ojo.push("Dudas de la lectura: "+esc(r.dudas));
+  if(r.qr) ojo.push("Se leyó el código QR: trae CUIT, número, fecha y total. Los netos, el IVA y las percepciones se cargan a mano.");
+  d.leida=r.qr?"qr":"ia";
+  d.lect=(hecho.length?`Se completó: ${hecho.join(", ")}. <b>Revisá cada dato contra la factura antes de guardar.</b>`:"No se pudo leer ningún dato.")+(ojo.length?"<br>"+ojo.join("<br>"):"") }
 function vFacturas(){
   const facs=vivos("fac").sort((a,b)=>a.ts<b.ts?1:-1), d=S.fac;
   const cc={}; for(const f of facs){const c=cc[f.prov]=cc[f.prov]||{f:0,p:0};c.f+=f.total;c.p+=facPagado(f)}
   const ocs=vivos("oc").filter(o=>!d.prov||o.prov===d.prov);
   return `<div class="sec"><h3>Saldo con cada proveedor</h3><div class="list">${Object.keys(cc).length?Object.keys(cc).sort().map(pv=>`<div class="row"><span class="g"><span class="n">${esc(pv)}</span><br><span class="s">Facturado ${money(cc[pv].f)} · pagado ${money(cc[pv].p)}</span></span><span class="q">${money(cc[pv].f-cc[pv].p)}<small><span class="pill ${cc[pv].f-cc[pv].p>0.5?"warn":"ok"}">${cc[pv].f-cc[pv].p>0.5?"Pendiente":"Al día"}</span></small></span></div>`).join(""):`<div class="empty">El saldo aparece cuando se carga la primera factura.</div>`}</div></div>
   <div class="sec"><h3>Cargar una factura</h3><div class="card form">
+    ${assetsApi?`<label class="f full">Foto o PDF de la factura<input type="file" id="fac-foto" accept="image/*,application/pdf"></label>
+    ${d.foto?`<p class="note full"><span class="pill ok">Adjunta</span> ${esc(d.fotoNom||"factura")} · <a href="${BLOB+d.foto}" target="_blank" rel="noopener">ver</a>. Si elegís otro archivo, se reemplaza.</p>`:""}
+    <div class="full btns"><button class="btn" data-a="facleer">${d.leyendo?"Leyendo…":"Leer los datos de la factura"}</button></div>
+    ${d.lect?`<div class="banner full" aria-live="polite">${d.lect}</div>`:""}`:`<p class="note full">La foto de la factura se puede adjuntar cuando el prototipo se usa con datos compartidos.</p>`}
     <label class="f">Proveedor<select id="fac-prov" data-fac="prov" data-rr="3">${opts(PROVS,d.prov,"Elegir")}</select></label>
     <label class="f">N° de factura<input id="fac-nro" data-fac="nro" value="${esc(d.nro)}"></label>
     <label class="f">Fecha<input type="date" id="fac-fecha" data-fac="fecha" value="${esc(d.fecha)}"></label>
@@ -835,7 +883,6 @@ function vFacturas(){
       ${FAC_IMP.map(([k,lb])=>`<label class="f">${lb}<input inputmode="decimal" data-fac="i_${k}" data-m value="${esc(d["i_"+k]||"")}">${mh(d["i_"+k]||"")}</label>`).join("")}
       <p class="note full" id="fac-imps" aria-live="polite">${facImpTxt(d)}</p></div></details>
     <label class="f full">Orden de compra<select id="fac-oc" data-fac="oc"><option value="">Sin orden asociada</option>${ocs.map(o=>`<option value="${o.id}" ${o.id===d.oc?"selected":""}>${esc(o.nro)} · ${esc(o.prov)} · ${money(ocTotal(o))}</option>`).join("")}</select></label>
-    ${assetsApi?`<label class="f full">Foto de la factura<input type="file" id="fac-foto" accept="image/*,application/pdf"></label>`:`<p class="note full">La foto de la factura se puede adjuntar cuando el prototipo se usa con datos compartidos.</p>`}
     <div class="full"><button class="btn pri" data-a="facsave">Guardar factura</button></div></div></div>
   <div class="sec"><h3>Facturas</h3>${facs.length?`<div class="btns"><button class="btn sm" data-a="faccsv">Bajar facturas a Excel</button></div>`:""}<div class="list">${facs.length?facs.map(f=>{const c=facControl(f),s=f.total-facPagado(f);return `<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.prov)} · ${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)} · <span class="pill ${c[0]}">${esc(c[1])}</span></span></span><span class="q">${money(f.total)}<small><span class="pill ${s>0.5?"warn":"ok"}">${s>0.5?"Debe "+money(s):"Pagada"}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay facturas cargadas.</div>`}</div>
   <p class="note">El control compara el total de la factura con lo recibido de esa orden, valorizado al precio de la orden con IVA. Se toma 21 % salvo que el producto tenga otra alícuota cargada en su ficha.</p></div>`;
@@ -1481,7 +1528,7 @@ function shFac(id){ return ()=>{
   <div class="kpis"><div class="kpi"><b>${money(f.total)}</b><span>total · ${fdate(f.fecha)}</span></div><div class="kpi ${saldo>0.5?"warn":""}"><b>${money(saldo)}</b><span>${saldo>0.5?"pendiente de pago":"pagada"}</span></div></div>
   <div class="card"><span class="pill ${c[0]}">${esc(c[1])}</span>${oc?`<p class="note">${esc(oc.nro)}: pedido ${money(ocTotal(oc))} · recibido ${money(ocRecVal(oc))} · facturado ${money(f.total)}</p>`:`<p class="note">Sin orden asociada: no hay contra qué comparar.</p>`}<p class="note">Cargó ${esc(f.por)} el ${fdate(f.ts)}.</p></div>
   ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Letra",f.imp.letra],["CUIT",f.imp.cuit],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
-  ${/^[0-9a-f]{32}$/.test(f.foto||"")?`<img src="/_blob/${f.foto}" alt="Foto de la factura" style="border-radius:10px;border:1px solid var(--line)">`:""}
+  ${/^[0-9a-f]{32}$/.test(f.foto||"")?(/pdf/.test(f.fotoTipo||"")?`<p><a class="btn" href="/_blob/${f.foto}" target="_blank" rel="noopener">Ver la factura (PDF)</a></p>`:`<a href="/_blob/${f.foto}" target="_blank" rel="noopener"><img src="/_blob/${f.foto}" alt="Foto de la factura" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></a><p class="note"><a href="/_blob/${f.foto}" target="_blank" rel="noopener">Abrir el archivo</a></p>`):""}${f.leida?`<p class="note">Datos leídos ${f.leida==="qr"?"del código QR":"con IA"} y revisados por quien la cargó.</p>`:""}
   <div class="sec"><h3>Pagos</h3><div class="list">${pag.length?pag.map(p=>`<div class="row"><span class="g"><span class="n">${esc(p.medio)}</span><br><span class="s">${fdate(p.fecha)}${chqTxt(p)?" · "+esc(chqTxt(p)):""} · registró ${esc(p.por)}</span></span><span class="q">${money(p.monto)}</span></div>`).join(""):`<div class="empty">Sin pagos registrados.</div>`}</div>
   ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cuenta corriente","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
   <div class="card form"><label class="f full">Motivo para anular la factura<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${f.id}">Anular factura</button></div></div>`;
@@ -1808,6 +1855,18 @@ const A={
     for(const f of vivos("fac").sort((a,b)=>(a.fecha||"")<(b.fecha||"")?-1:1)){ const i=f.imp||{}, pg=facPagado(f), oc=f.oc&&ocById(f.oc);
       out.push([fdate(f.fecha),f.prov,i.cuit||"",i.letra||"",f.nro||"",...FAC_IMP.map(x=>i[x[0]]??""),f.total,Math.round(pg*100)/100,Math.round((f.total-pg)*100)/100,oc?oc.nro:"",isBlob(f.foto)?location.origin+"/_blob/"+f.foto:"",f.por||""]) }
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+out.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="facturas-proveedores.csv"; document.body.appendChild(a); a.click(); a.remove() },
+  async facleer(){ const fi=$("#fac-foto"), file=fi&&fi.files&&fi.files[0], d=S.fac; if(!file){bad("#fac-foto","Elegí la foto o el PDF de la factura.");return} if(d.leyendo)return;
+    d.leyendo=true; d.lect=""; render(); let r=null, ia=false;
+    try{ const pr=await facPrep(file);
+      try{ const up=await assetsApi.upload(pr.blob); d.foto=up.id; d.fotoTipo=pr.tipo; d.fotoNom=file.name }catch(e){ toast("No se pudo subir el archivo; igual intento leerlo.") }
+      if(S.facIa==null){ try{ const j=await (await fetch("/api/factura/estado",{credentials:"same-origin"})).json(); S.facIa=!!j.ia }catch(e){ S.facIa=false } }
+      if(S.facIa){ toast("Leyendo la factura… puede tardar medio minuto.",30000); ia=true;
+        try{ const res=await fetch("/api/factura/leer",{method:"POST",credentials:"same-origin",headers:{"Content-Type":pr.tipo},body:pr.blob}); if(res.ok)r=await res.json(); else if(res.status===429)toast("Se leyeron muchas facturas seguidas. Esperá unos minutos.") }catch(e){} }
+      if(!r){ r=pr.bm?await qrDeImagen(pr.bm):await qrDePdf(file); ia=false } }
+    catch(e){ console.error(e) }
+    d.leyendo=false;
+    if(r)facLlenar(r); else d.lect=ia?"No se pudo leer la factura ni encontrar su código QR. Cargá los datos a mano.":"No se encontró el código QR de la factura electrónica"+(file.type.includes("pdf")?" en el PDF":" en la foto (probá con una foto más cerca y derecha)")+". Cargá los datos a mano. <span class=\"s\">La lectura completa con IA está apagada: hace falta una clave de API.</span>";
+    toast(r?"Listo: revisá los datos.":"No se pudo leer.",4000); render() },
   async facsave(){
     if(needUser())return; const d=S.fac, x=facImpSuma(d); let tot=pm(d.total);
     if(x.bad){toast("No se entiende el monto de "+x.bad+".");return}
@@ -1815,9 +1874,9 @@ const A={
     if(!d.prov){bad("#fac-prov","Elegí el proveedor.");return} if(!(tot>0)){bad("#fac-total",String(d.total).trim()?"No se entiende el total.":"Falta el total.");return} if(!okChico(tot,"fac"))return;
     if(x.any&&Math.abs(tot-x.t)>1){bad("#fac-total","El detalle de impuestos suma "+money(x.t)+" y el total es "+money(tot)+". Revisalo.");return}
     const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra;
-    let foto=""; const fi=$("#fac-foto"); 
-    if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); foto=(await assetsApi.upload(fi.files[0])).id }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
-    if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto,...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
+    let foto=d.foto||"", fotoTipo=d.fotoTipo||""; const fi=$("#fac-foto"); 
+    if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); const r=await subirComp(fi.files[0]); foto=r.id; fotoTipo=r.tipo }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
+    if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto,...(fotoTipo?{fotoTipo}:{}),...(d.leida?{leida:d.leida}:{}),...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
   },
   async pagosave(b){
     if(needUser())return; const f=ocById(b.dataset.id); if(!f)return; const saldo=f.total-facPagado(f);
