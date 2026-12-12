@@ -28,7 +28,14 @@ const pool = new Pool({
   // Render por red interna (host sin puntos, ej. dpg-xxxx-a) o local: sin SSL. Host externo: con SSL.
   ssl: /^(localhost|127\.0\.0\.1|[^.]+)$/.test(new URL(process.env.DATABASE_URL).hostname) ? false : { rejectUnauthorized: false },
   max: 5,
+  // Auditoría 2026-12-12 (RND-04/05): si la base no responde, cortar en vez de quedar colgado para siempre.
+  connectionTimeoutMillis: 10000,
+  query_timeout: 60000,
+  statement_timeout: 60000,
+  idleTimeoutMillis: 30000,
 });
+// Una conexión inactiva que la base corta no debe tirar abajo todo el servidor.
+pool.on("error", e => console.error("base: conexión inactiva perdida:", e.message));
 
 let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
@@ -220,11 +227,22 @@ const SW_VER = crypto.createHash("sha256").update(APP_RAW + SHIM).digest("hex").
 const SW = fs.readFileSync(path.join(__dirname, "public", "sw.js"), "utf8").replace("__VERSION__", SW_VER);
 const ICON = fs.readFileSync(path.join(__dirname, "public", "icon.svg"), "utf8");
 const MANIFEST = JSON.stringify({ name: "Farmacia de Quirófano · Clínica del Golf", short_name: "Farmacia", start_url: "/", scope: "/", display: "standalone", background_color: "#ffffff", theme_color: "#26489B", lang: "es-AR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }] });
+// Si el celular ya leyó más allá de lo que hay en la base, la base se restauró desde una copia (DAT-07):
+// se le pide que vuelva a leer todo, en vez de quedarse esperando números que ya no van a llegar.
+async function seqAtras(since) {
+  if (!since) return false;
+  const r = await pool.query("SELECT last_value FROM doc_seq");
+  return since > +r.rows[0].last_value;
+}
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
 
-  if (p === "/healthz") return send(res, 200, { ok: true });
+  // Render reinicia el servicio si esto falla: por eso también pregunta a la base (con tiempo máximo corto).
+  if (p === "/healthz") {
+    try { await Promise.race([pool.query("SELECT 1"), new Promise((_, ko) => setTimeout(() => ko(new Error("timeout")), 5000))]); return send(res, 200, { ok: true }); }
+    catch (e) { console.error("healthz:", e.message); return send(res, 503, { ok: false }); }
+  }
   // Tipografía de la clínica (Raleway, licencia SIL OFL 1.1): pública y guardada un año en el celular.
   if (p === "/raleway.woff2") { FONT = FONT || fs.readFileSync(path.join(__dirname, "public", "raleway.woff2")); res.writeHead(200, { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(FONT); }
 
@@ -261,6 +279,7 @@ async function handle(req, res) {
   // Lectura: todos los documentos cambiados después de "since" (número de secuencia).
   if (p === "/api/docs" && req.method === "GET") {
     const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
+    if (await seqAtras(since)) return send(res, 200, { reset: true, seq: "0", docs: [] });
     const r = await pool.query("SELECT col, id, data, seq FROM docs WHERE seq > $1 ORDER BY seq LIMIT 5000", [since]);
     const max = r.rows.length ? r.rows[r.rows.length - 1].seq : since;
     return send(res, 200, { seq: String(max), docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
@@ -450,6 +469,7 @@ async function handleMed(req, res, url, p) {
     const noms = new Set([med]);
     for (let k = 0; k < 6; k++) for (const x of al.rows) if (noms.has(x.a) && x.de) noms.add(x.de);
     const nk = [...noms].sort().join("|"); if (url.searchParams.get("nk") !== nk) since = 0;
+    if (await seqAtras(since)) return send(res, 200, { reset: true, seq: "0", nk, docs: [] });
     const r = await pool.query(`SELECT col, id, data, seq FROM docs WHERE col = 'mov' AND seq > $1 AND (
         (data->>'t' = 'cx' AND (data->>'cirujano' = ANY($2) OR data->>'cobra' = ANY($2))) OR (data->>'t' IN ('mcargo','mcobro','mficha','mhist') AND data->>'med' = ANY($2))
         OR (data->>'t' = 'mhist' AND data->>'cobra' = ANY($2)) OR (data->>'t' = 'malias' AND data->>'a' = ANY($2)))

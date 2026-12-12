@@ -41,6 +41,8 @@
       let more = true, changed = false;
       while (more) {
         const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : ""));
+        // La base se restauró desde una copia: se descarta lo leído y se vuelve a leer todo (lo pendiente de enviar se conserva).
+        if (r.reset) { cache = {}; seq = "0"; changed = true; more = true; continue; }
         if (MED && r.nk != null && r.nk !== nk) { nk = r.nk; put(LSP + "nk", nk); changed = true; }
         for (const d of r.docs) { cache[d.col + "/" + d.id] = d.data; changed = true; }
         more = r.docs.length >= 5000; seq = r.seq;
