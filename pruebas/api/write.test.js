@@ -72,17 +72,17 @@ test("cuerpo de más de 2 MB: se rechaza y no se guarda nada", async () => {
   assert.equal(await doc(C, id), undefined);
 });
 
-test("TST-05b: cuerpo demasiado grande debería responder 413 (no cortar la conexión)", { todo: "HALLAZGO TST-05: readBody hace req.destroy() y el cliente ve un corte de red, no un 413" }, async () => {
+test("TST-05b: cuerpo demasiado grande debería responder 413 (no cortar la conexión)", async () => {
   const r = await post({ ops: [{ op: "set", col: "mov", id: uid("big"), data: { x: "a".repeat(2.1e6) } }] });
   assert.equal(r.status, 413);
 });
 
-test("TST-09: JSON mal formado debería dar 400 (no 500)", { todo: "HALLAZGO TST-09: da 500 'error del servidor'" }, async () => {
+test("TST-09: JSON mal formado debería dar 400 (no 500)", async () => {
   const r = await req("/api/write", { method: "POST", cookie: C, body: "{esto no es json", headers: { "Content-Type": "application/json" } });
   assert.equal(r.status, 400);
 });
 
-test("TST-05: un texto con el carácter NUL (\\u0000) debería rechazarse con 400, no con 500", { todo: "HALLAZGO TST-05: Postgres rechaza \\u0000 en jsonb y el server responde 500; la cola del celular lo reintenta para siempre" }, async () => {
+test("TST-05: un texto con el carácter NUL (\\u0000) debería rechazarse con 400, no con 500", async () => {
   const r = await write(C, [{ id: uid("nul"), data: { t: "ped", nota: "pegado de un PDF \u0000 fin" } }]);
   assert.equal(r.status, 400, "status " + r.status);
 });
@@ -93,4 +93,19 @@ test("TST-02: el server acepta cualquier contenido de negocio (sin validar tipos
   // Limpieza: se anula enseguida porque una fecha inválida traba la app de Administración (ver TST-12).
   if (r.status === 200) await write(C, [{ op: "update", id, data: { anul: { por: "prueba", motivo: "limpieza", ts: new Date().toISOString() } } }]);
   assert.equal(r.status, 400, "un pago de médico negativo, con fecha inválida y firmado como 'Juan' se guardó (status " + r.status + ")");
+});
+
+test("op create: crea solo si no existe y no pisa lo que otro celular ya guardó", async () => {
+  const id = uid("crea");
+  const r1 = await write(C, [{ op: "create", id, data: { t: "ped", prod: 1, cant: 1, origen: "A" } }]);
+  const r2 = await write(C, [{ op: "create", id, data: { t: "ped", prod: 1, cant: 9, origen: "B" } }]);
+  assert.equal(r1.status, 200); assert.equal(r2.status, 200);
+  const d = await doc(C, id);
+  assert.equal(d.data.origen, "A");
+});
+
+test("/api/rechazo deja en el historial el registro que un celular no pudo guardar", async () => {
+  const id = uid("rech");
+  const r = await req("/api/rechazo", { method: "POST", cookie: C, body: JSON.stringify({ status: 400, op: { col: "mov", id, op: "set", data: { t: "ped", nota: "a\u0000b" } } }), headers: { "Content-Type": "application/json" } });
+  assert.equal(r.status, 200);
 });

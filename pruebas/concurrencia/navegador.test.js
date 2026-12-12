@@ -72,7 +72,7 @@ test("TST-08: un número de OC repetido debería corregirse aunque su autora no 
   assert.notEqual(a.data.nro, b.data.nro, "siguen las dos como " + a.data.nro);
 });
 
-test("TST-06: un lote con un registro inválido no debería descartar los registros válidos que van antes", { todo: "HALLAZGO TST-06: shim.js descarta pend[0] ante cualquier 400 del lote" }, async () => {
+test("TST-06: un lote con un registro inválido no debería descartar los registros válidos que van antes", async () => {
   const { ctx, pg } = await abrir("Brenda");
   await ctx.setOffline(true);
   const a = uid("okA"), c = uid("okC");
@@ -89,7 +89,7 @@ test("TST-06: un lote con un registro inválido no debería descartar los regist
   assert.ok(A, "el faltante válido A se perdió (quedó como 'no se guardó')");
 });
 
-test("TST-05: un registro que el servidor no puede guardar (500) no debería trabar la cola de todo lo demás", { todo: "HALLAZGO TST-05: la cola reintenta para siempre y nada de lo posterior se envía" }, async () => {
+test("TST-05: un registro que el servidor no puede guardar (500) no debería trabar la cola de todo lo demás", async () => {
   const { ctx, pg } = await abrir("Brenda");
   const malo = uid("nul"), bueno = uid("desp");
   await encolar(pg, malo, { t: "ped", prod: 89, cant: 1, nota: "texto con \u0000 pegado", por: "Brenda", ts: new Date().toISOString() });
@@ -102,14 +102,40 @@ test("TST-05: un registro que el servidor no puede guardar (500) no debería tra
   assert.ok(B, "la cirugía cargada después nunca llegó al servidor");
 });
 
+const idb = (pg, op, k, v) => pg.evaluate(([op, k, v]) => new Promise((ok, ko) => {
+  const r = indexedDB.open("fq_datos", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => { const tx = r.result.transaction("kv", op === "get" ? "readonly" : "readwrite"), st = tx.objectStore("kv");
+    if (op === "get") { const q = st.get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); } else { for (const x in v) st.put(v[x], x); tx.oncomplete = () => ok(true); tx.onerror = () => ko(tx.error); } };
+  r.onerror = () => ko(r.error);
+}), [op, k, v]);
+
 test("DAT-07: un celular que quedó 'adelantado' tras restaurar una copia vuelve a leer todo y no queda ciego", async () => {
+  const { ctx, pg } = await abrir("Brenda");
   const id = uid("rest");
   await write(C, [{ id, data: { t: "ped", prod: 56, cant: 1, estado: "pendiente", por: "Brenda", ts: new Date().toISOString() } }]);
-  const ctx = await br.newContext({ viewport: { width: 420, height: 900 } });
-  await ctx.addInitScript(() => { if (!sessionStorage.getItem("ya")) { sessionStorage.setItem("ya", "1"); localStorage.setItem("fq_user", JSON.stringify("Brenda")); localStorage.setItem("fqs_seq", JSON.stringify("999999999999")); localStorage.setItem("fqs_cache", "{}"); } });
-  const [n, v] = C.split("="); await ctx.addCookies([{ name: n, value: v, url: BASE }]);
-  const pg = await ctx.newPage(); await pg.goto(BASE + "/");
-  const ok = await esperar(() => pg.evaluate(i => !!(JSON.parse(localStorage.getItem("fqs_cache") || "{}")["mov/" + i]), id), 15000);
-  assert.ok(ok, "el celular recibió el registro después del reinicio de la secuencia");
+  await esperar(async () => (await pend(pg)) === 0);
+  // Simula una base restaurada: el celular cree que ya leyó hasta un número que el servidor no tiene.
+  await idb(pg, "put", null, { fqs_seq: "999999999999", fqs_cache: {} });
+  await pg.reload();
+  const ok = await esperar(async () => !!((await idb(pg, "get", "fqs_cache")) || {})["mov/" + id], 15000);
   await ctx.close();
+  assert.ok(ok, "el celular recibió el registro después del reinicio de la secuencia");
+});
+
+test("C-03: una copia local de más de 5 MB se guarda y la app abre con todos los datos (antes abría casi vacía)", async () => {
+  const { ctx, pg } = await abrir("Brenda");
+  await esperar(async () => (await pend(pg)) === 0);
+  const sq = await idb(pg, "get", "fqs_seq"), cache = await idb(pg, "get", "fqs_cache");
+  assert.ok(sq && cache, "la copia local está en IndexedDB");
+  // 8 MB de registros extra (más de lo que entra en localStorage) con el mismo número de secuencia.
+  const extra = {}; for (let i = 0; i < 4000; i++) extra["mov/relleno_" + i] = { t: "nota", texto: "x".repeat(2000), ts: "2026-01-01T00:00:00Z" };
+  await idb(pg, "put", null, { fqs_cache: Object.assign({}, cache, extra), fqs_seq: sq });
+  await pg.route("**/api/docs**", r => r.abort());   // sin lectura del servidor: lo que se ve sale solo de la copia del celular
+  await pg.reload(); await pg.waitForTimeout(1500);
+  const n = await pg.evaluate(async () => { const db = await window.claude.use("db"); return new Promise(ok => { const off = db.collection("mov").onSnapshot(s => { off && off(); ok(s.docs.length); }); }); }).catch(e => "error " + e.message);
+  const ls = await pg.evaluate(() => localStorage.getItem("fqs_cache"));
+  console.log("# registros en la copia local tras reabrir sin wifi:", n);
+  await ctx.close();
+  assert.ok(typeof n === "number" && n >= 4000, "la copia grande no se leyó (" + n + ")");
+  assert.equal(ls, null, "la copia ya no ocupa localStorage");
 });

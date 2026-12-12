@@ -367,7 +367,11 @@ function cxDif(m){ if(!m.ent||m.estado!=="cerrada")return []; const e=cxMap(m.en
   for(const id of new Set([...Object.keys(e),...Object.keys(u)])){ const f=Math.round(((e[id]||0)-(d[id]||0)-(u[id]||0))*100)/100; if(f!==0)out.push({id:+id,e:e[id]||0,u:u[id]||0,d:d[id]||0,f}) }
   return out }
 const EST_CX={entregada:["warn","Canasto entregado"],consumo:["warn","Falta cerrar"],cerrada:["ok","Cerrada"]};
-function compute(){
+/* Un registro con datos raros no puede trabar la app para todos (auditoría ARQ-03, FUN-01, TST-12):
+   si el cálculo falla, se avisa en pantalla y se sigue con lo que se pudo calcular. */
+let errCalc=null;
+function compute(){ try{ computeRaw(); errCalc=null }catch(e){ console.error("compute",e); errCalc=e } }
+function computeRaw(){
   ALIAS=aliasMap();
   const st={},pr={},lots={},movs={},prF={};
   for(const p of PL){st[p.id]=p.s0;pr[p.id]=p.p0}
@@ -431,7 +435,7 @@ async function autoFalt(){
   autoBusy=true; const d=today().replace(/-/g,"");
   try{ for(const p of l){ /* id por producto y cantidad de ingresos (no por fecha local): dos celulares generan el mismo id */
       const nI=S.mov.filter(m=>m.t==="ing"&&!m.anul&&m.prod===p.id).length; let id="auto-"+p.id+"-i"+nI; if(S.mov.some(m=>m.id===id)) id+="-"+d; if(S.mov.some(m=>m.id===id)) continue; const s=C.st[p.id],mn=minOf(p);
-      await db.collection("mov").doc(id).set({t:"ped",prod:p.id,cant:sugCant(p),prov:"",estado:"pendiente",auto:true,motivo:"Quedó con "+num(s)+" y el mínimo es "+num(mn),por:"Automático",vio:S.user,ts:new Date().toISOString()}) } }
+      const ref=db.collection("mov").doc(id); await (ref.create?ref.create.bind(ref):ref.set.bind(ref))({t:"ped",prod:p.id,cant:sugCant(p),prov:"",estado:"pendiente",auto:true,motivo:"Quedó con "+num(s)+" y el mínimo es "+num(mn),por:"Automático",vio:S.user,ts:new Date().toISOString()}) } }
   catch(e){} finally{ autoBusy=false }
 }
 function vencProd(id){ if(!(C.st[id]>0)||!C.lots[id])return null; const v=C.lots[id].map(l=>l.venc).sort()[0]; const d=Math.round((new Date(v)-new Date(today()))/864e5); return {v,d,c:d<0?"crit":d<=60?"warn":""} }
@@ -526,7 +530,9 @@ function render(){
     +(loc?`<div class="banner">En este dispositivo hay ${loc} registro(s) cargados antes de conectarte. <button class="btn sm" data-a="subirlocal">Subirlos para que los vea todo el equipo</button></div>`:"");
   if(S.mode!=="local"&&!S.synced&&!S.mov.length){ $("#main").innerHTML=`<div class="sec" aria-busy="true"><div class="card"><h2>${S.stale?"Sin conexión":"Cargando los datos…"}</h2><p class="note">${S.stale?"Este celular todavía no tiene datos guardados. Apenas vuelva el wifi aparecen solos.":"Es solo un momento. La primera vez en un celular nuevo puede tardar un poco más."}</p></div></div>`; return }
   const fa=document.activeElement, fid=fa&&fa.id&&$("#main").contains(fa)?fa.id:null, fsel=fid&&/^(text|search|tel|url|)$/.test(fa.type||"")?[fa.selectionStart,fa.selectionEnd]:null;
-  $("#main").innerHTML=avis+(S.stale?`<div class="banner">No se pudo actualizar desde el servidor. Lo que ves puede estar desactualizado.</div>`:"")+v();
+  let cuerpo; try{ cuerpo=v() }catch(e){ console.error("pantalla",e); cuerpo=`<div class="sec"><div class="card"><h2>No se pudo mostrar esta pantalla</h2><p class="note">Probablemente hay un registro con un dato inválido (por ejemplo, una fecha vacía). Avisale a Juan con este texto: ${esc(String(e&&e.message||e))}</p><button class="btn" data-a="go" data-v="mas">Ir a Más</button></div></div>` }
+  const avCalc=errCalc?`<div class="banner" style="background:var(--crit-soft,#fde8e8);color:var(--crit,#b42318)">Hay un registro con datos inválidos y algunos totales pueden estar incompletos. Avisale a Juan.</div>`:"";
+  $("#main").innerHTML=avis+avCalc+(S.stale?`<div class="banner">No se pudo actualizar desde el servidor. Lo que ves puede estar desactualizado.</div>`:"")+cuerpo;
   if(fid&&$("#sheet").hidden){ const n=document.getElementById(fid); if(n&&n!==document.activeElement){ n.focus({preventScroll:true}); if(fsel&&n.setSelectionRange)try{n.setSelectionRange(fsel[0],fsel[1])}catch(e){} } }
   if(!$("#sheet").hidden && sheetFn && ![...$("#sheet").querySelectorAll("input")].some(i=>i.type!=="checkbox"&&i.value!==i.defaultValue)) openSheet(sheetFn,true);
 }
@@ -1035,7 +1041,7 @@ function liqMeses(){ const s=new Set([today().slice(0,7)]); for(const m of S.mov
 function liqData(mes){ return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&enPer(m.fecha,mes)).sort((a,b)=>a.fecha<b.fecha?-1:1).map(liqCx) }
 /* semanas de liquidación: de lunes a domingo; la clave es la fecha del lunes */
 function semDe(f){ if(!/^\d{4}-\d{2}-\d{2}/.test(f||""))return ""; const d=new Date(f.slice(0,10)+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10) }
-function semFin(l){ const d=new Date(l+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+6); return d.toISOString().slice(0,10) }
+function semFin(l){ if(!/^\d{4}-\d{2}-\d{2}$/.test(l||""))return ""; const d=new Date(l+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+6); return d.toISOString().slice(0,10) }
 function semTxt(l){ return "semana del "+fdate(l)+" al "+fdate(semFin(l)) }
 function perTxt(k){ return k.length===7?mesTxt(k):semTxt(k) }
 function enPer(f,k){ return k.length===7?(f||"").slice(0,7)===k:semDe(f)===k }
@@ -1674,6 +1680,7 @@ const A={
       return }
     if(paso==="cc"){ const c0=S.mov.find(x=>x.id===d.cc); if(!c0||c0.anul||c0.estado!=="entregada"){toast("El canasto ya está cerrado o anulado.");return}
       if(!d.pac.trim()){bad("#cx-pac","Falta el paciente.");return} }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha||"")){bad("#cx-fecha","Falta la fecha de la cirugía.");return}
     if(!d.cirujano.trim()){bad("#cx-cir","Falta el cirujano.");return}
     const hdr={fecha:d.fecha,qx:d.qx,esp:d.esp,cirujano:d.cirujano.trim(),proc:d.proc.trim(),pac:d.pac.trim(),mod:d.mod||""};
     const moS=modById(d.mod); if(moS){hdr.modP=modPrecio(d.esp,moS.id); if(d.esp==="Plástica")hdr.ivaPl=ivaPlPct()}

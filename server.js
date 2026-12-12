@@ -215,11 +215,20 @@ function send(res, code, body, type = "application/json; charset=utf-8", extra =
 function readBody(req, limit) {
   return new Promise((ok, ko) => {
     const chunks = []; let n = 0;
-    req.on("data", c => { n += c.length; if (n > limit) { ko(Object.assign(new Error("too big"), { code: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on("end", () => ok(Buffer.concat(chunks)));
+    let tope = false;
+    // Si se pasa del límite se sigue leyendo (sin guardar) para poder contestar 413 en vez de cortar la conexión (TST-09).
+    req.on("data", c => { n += c.length; if (n > limit) { if (!tope) { tope = true; ko(Object.assign(new Error("El envío es demasiado grande."), { code: 413 })); } } else chunks.push(c); });
+    req.on("end", () => { if (!tope) ok(Buffer.concat(chunks)); });
     req.on("error", ko);
   });
 }
+// Cuerpo JSON: si viene roto es un error del que manda (400), no del servidor (500).
+async function jsonBody(req, limit) {
+  const txt = (await readBody(req, limit)).toString();
+  try { return JSON.parse(txt || "{}"); } catch { throw Object.assign(new Error("JSON inválido"), { code: 400 }); }
+}
+// Postgres no acepta el carácter NUL en jsonb: se rechaza con 400 en vez de un 500 que deja el registro trabado en la cola.
+const tieneNul = v => JSON.stringify(v).includes("\\u0000");
 // Envío de mails por SMTP (por ejemplo Gmail con una contraseña de aplicación). Sin SMTP_USER y SMTP_PASS no se manda nada.
 const SMTP = { host: process.env.SMTP_HOST || "smtp.gmail.com", port: +process.env.SMTP_PORT || 465, user: process.env.SMTP_USER || "", pass: process.env.SMTP_PASS || "", name: process.env.MAIL_NAME || "Clínica del Golf" };
 const MAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
@@ -384,7 +393,7 @@ async function handle(req, res) {
 
   // Escritura: varias operaciones en orden. op "set" crea o reemplaza, op "update" mezcla campos.
   if (p === "/api/write" && req.method === "POST") {
-    const body = JSON.parse((await readBody(req, 2e6)).toString() || "{}");
+    const body = (await jsonBody(req, 2e6));
     const ops = Array.isArray(body.ops) ? body.ops : [];
     const done = [];
     // Con usuario propio el servidor sabe quién escribe: "solo ver" no graba, y la firma (por) es la del usuario real.
@@ -402,14 +411,20 @@ async function handle(req, res) {
       for (const o of ops) {
         if (!COLS.has(o.col) || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !o.data || typeof o.data !== "object" || Array.isArray(o.data))
           throw Object.assign(new Error("operación inválida"), { code: 400 });
-        if (o.op === "set") {
+        if (tieneNul(o.data)) throw Object.assign(new Error("El registro tiene un carácter inválido."), { code: 400 });
+        let hecho = true;
+        if (o.op === "create") {
+          // Crear solo si no existe (faltantes automáticos y otros registros que dos celulares podrían crear a la vez).
+          const r = await client.query(`INSERT INTO docs (col, id, data) VALUES ($1,$2,$3) ON CONFLICT (col, id) DO NOTHING`, [o.col, o.id, o.data]);
+          hecho = r.rowCount > 0;
+        } else if (o.op === "set") {
           await client.query(`INSERT INTO docs (col, id, data) VALUES ($1,$2,$3)
             ON CONFLICT (col, id) DO UPDATE SET data = EXCLUDED.data, seq = nextval('doc_seq'), updated_at = now()`, [o.col, o.id, o.data]);
         } else if (o.op === "update") {
           await client.query(`INSERT INTO docs (col, id, data) VALUES ($1,$2,$3)
             ON CONFLICT (col, id) DO UPDATE SET data = docs.data || EXCLUDED.data, seq = nextval('doc_seq'), updated_at = now()`, [o.col, o.id, o.data]);
         } else throw Object.assign(new Error("operación inválida"), { code: 400 });
-        await client.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ($1,$2,$3,$4,$5)", [o.col, o.id, o.op, o.data, quienTxt(yo)]);
+        if (hecho) await client.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ($1,$2,$3,$4,$5)", [o.col, o.id, o.op, o.data, quienTxt(yo)]);
         done.push(o.k);
       }
       await client.query("COMMIT");
@@ -418,13 +433,23 @@ async function handle(req, res) {
     return send(res, 200, { done });
   }
 
+  // Registro que el servidor rechazó: el celular lo aparta y lo manda acá para que quede en el historial y no se pierda (DAT-04).
+  if (p === "/api/rechazo" && req.method === "POST") {
+    const b = await jsonBody(req, 1e5);
+    const st = Number(b.status) || 0, o = b.op && typeof b.op === "object" ? b.op : {};
+    const body = JSON.parse(JSON.stringify({ status: st, col: String(o.col || "").slice(0, 40), id: String(o.id || "").slice(0, 100), op: String(o.op || "").slice(0, 20), data: o.data }).replace(/\\u0000/g, ""));
+    await pool.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ('rechazo',$1,'rechazado',$2,$3)", [body.id || "?", body, quienTxt(yo)]);
+    console.error("registro rechazado en un celular:", st, body.col, body.id, quienTxt(yo));
+    return send(res, 200, { ok: true });
+  }
+
   // Fotos de facturas
   // Mail con la liquidación semanal en PDF. Solo sale cuando alguien del equipo aprieta el botón, y solo al mail cargado en la ficha del médico.
   if (p === "/api/mail/estado" && req.method === "GET") return send(res, 200, { listo: !!(SMTP.user && SMTP.pass), desde: SMTP.user });
   if (p === "/api/mail/liq" && req.method === "POST") {
     if (!SMTP.user || !SMTP.pass) return send(res, 503, { error: "sin-configurar" });
     { const k = "mail:" + clientIp(req), now = Date.now(), t = (tries.get(k) || []).filter(x => now - x < 15 * 60e3); if (t.length >= 60) return send(res, 429, { error: "demasiados" }); t.push(now); tries.set(k, t); }
-    const b = JSON.parse((await readBody(req, 4e6)).toString() || "{}"), med = String(b.med || "").slice(0, 120);
+    const b = (await jsonBody(req, 4e6)), med = String(b.med || "").slice(0, 120);
     const pdf = Buffer.from(String(b.pdf || ""), "base64");
     if (!med || pdf.length < 200 || pdf.length > 2.5e6 || pdf.subarray(0, 5).toString() !== "%PDF-") return send(res, 400, { error: "datos" });
     const r = await pool.query("SELECT data FROM docs WHERE col='mov' AND data->>'t'='mficha' AND data->>'med'=$1 AND data->>'campo'='mail' AND data->'anul' IS NULL ORDER BY data->>'ts' DESC LIMIT 1", [med]);
@@ -476,7 +501,7 @@ async function handle(req, res) {
     if (!DIR_PASSWORD) return send(res, 503, { error: "apagada" });
     const ip = clientIp(req);
     if (tooMany(ip)) return send(res, 429, { error: "Demasiados intentos. Esperá 15 minutos." });
-    const body = JSON.parse((await readBody(req, 4096)).toString() || "{}");
+    const body = (await jsonBody(req, 4096));
     if (!sameSecret(String(body.clave || ""), DIR_PASSWORD)) { tries.get(ip).push(Date.now()); return send(res, 401, { error: "Clave incorrecta." }); }
     setCookie(res, "fqd");
     return send(res, 200, { ok: true });
@@ -490,7 +515,7 @@ async function handle(req, res) {
   // Cada cambio es un renglón nuevo: nunca se pisa ni se borra lo anterior (queda el historial).
   if (p === "/api/dir/write" && req.method === "POST") {
     if (!dirOk(req)) return send(res, 403, { error: "clave" });
-    const body = JSON.parse((await readBody(req, 1e5)).toString() || "{}");
+    const body = (await jsonBody(req, 1e5));
     const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length || items.length > 200 || items.some(x => typeof x.k !== "string" || !/^[\w.:-]{1,80}$/.test(x.k)))
       return send(res, 400, { error: "operación inválida" });
@@ -511,7 +536,7 @@ async function handle(req, res) {
   }
   if (p === "/api/dir/medico" && req.method === "POST") {
     if (!dirOk(req)) return send(res, 403, { error: "clave" });
-    const body = JSON.parse((await readBody(req, 4096)).toString() || "{}");
+    const body = (await jsonBody(req, 4096));
     const nombre = String(body.nombre || "").trim();
     if (!nombre || nombre.length > 120) return send(res, 400, { error: "operación inválida" });
     if (body.quitar) {
@@ -544,7 +569,7 @@ async function handle(req, res) {
     return send(res, 200, { usuarios: r.rows, claveComun: await claveComun() });
   }
   if (p === "/api/dir/usuario" && req.method === "POST") {
-    const b = JSON.parse((await readBody(req, 4096)).toString() || "{}");
+    const b = (await jsonBody(req, 4096));
     const nombre = String(b.nombre || "").trim().replace(/\s+/g, " "), acc = String(b.accion || "");
     const log = (op, extra = {}) => pool.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ('usuario', $1, $2, $3, $4)", [nombre || "-", op, extra, quienTxt(yo)]);
     if (acc === "clave-comun") {
@@ -626,7 +651,7 @@ async function handleMed(req, res, url, p) {
   }
   // Lo único que el médico puede escribir: renglones nuevos de su propia ficha. Nunca pisa un registro existente.
   if (p === "/m/api/write" && req.method === "POST") {
-    const body = JSON.parse((await readBody(req, 1e5)).toString() || "{}");
+    const body = (await jsonBody(req, 1e5));
     const ops = Array.isArray(body.ops) ? body.ops : [], done = [];
     // El médico solo puede adjuntar archivos que subió él mismo (SEG-17).
     const ids = ops.map(o => o && o.data && o.data.blob).filter(x => /^[0-9a-f]{32}$/.test(x || ""));
