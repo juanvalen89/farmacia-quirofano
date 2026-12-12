@@ -32,6 +32,12 @@ if [ "${1:-}" != "--ya" ] && [ -f "$MARCA" ]; then
   [ $(( $(date +%s) - ultimo )) -lt $(( CADA_HORAS * 3600 )) ] && exit 0
 fi
 
+# Una sola corrida a la vez (al instalar, el programa diario y la primera copia arrancan juntos).
+CANDADO="$AQUI/.corriendo"
+find "$CANDADO" -maxdepth 0 -mmin +60 -exec rmdir {} \; 2>/dev/null
+mkdir "$CANDADO" 2>/dev/null || exit 0
+trap 'rmdir "$CANDADO" 2>/dev/null' EXIT
+
 # Dirección de la base: Llavero de la Mac, o variable DATABASE_URL (para pruebas).
 URL="${DATABASE_URL:-}"
 if [ -z "$URL" ] && command -v security >/dev/null; then
@@ -49,7 +55,7 @@ done
 PGRESTORE="$(dirname "$PGDUMP")/pg_restore"
 
 NOMBRE="farmacia_$(date +%Y-%m-%d_%H%M).dump"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"; rmdir "$CANDADO" 2>/dev/null' EXIT
 "$PGDUMP" --format=custom --no-owner --no-privileges --dbname="$URL" --file="$TMP/$NOMBRE" 2>> "$LOG" \
   || fallo "pg_dump falló (¿sin internet?)"
 # Control: el archivo tiene que poder leerse y traer la tabla principal.
