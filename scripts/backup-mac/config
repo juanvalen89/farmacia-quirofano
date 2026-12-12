@@ -1,0 +1,8 @@
+# Configuración del backup de la app de farmacia. Se lee en cada corrida.
+# Dónde guardar las copias. Hoy, esta carpeta de la Mac.
+# Para mandarlas a otro lado más adelante, cambiar solo esta línea, por ejemplo:
+#   DESTINO="$HOME/Dropbox/Backups/Farmacia"     (carpeta sincronizada)
+#   DESTINO="drive:Backups/Farmacia"             (remoto de rclone)
+DESTINO="$HOME/Backups/Farmacia"
+CONSERVAR=30     # copias que se guardan
+CADA_HORAS=20    # mínimo entre una copia y la siguiente

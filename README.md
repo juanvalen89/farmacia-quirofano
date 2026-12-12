@@ -36,3 +36,7 @@ Cada médico entra en `/medico` con un código personal y ve solo su cuenta (cir
 - El código lo genera Juan desde Más > Cuenta de cada médico, con la clave de Dirección puesta. Se muestra una sola vez; en la tabla `medicos` se guarda solo su huella. Generar uno nuevo anula el anterior.
 - El servidor le manda al médico únicamente los registros con su nombre (`/m/api/docs`). Lo único que puede escribir son renglones nuevos de su ficha.
 - El nombre del médico tiene que ser igual al que se carga como cirujano en las cirugías.
+
+## Backup en la Mac
+
+`scripts/backup-mac/`: copia diaria completa de la base (`pg_dump`) en la computadora de Juan, con destino configurable. Ver `scripts/backup-mac/LEEME.md`.
