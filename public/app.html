@@ -2364,13 +2364,33 @@ function dDef(k){
   return null;
 }
 const DIR={st:"",log:[],cfg:{},tab:"sem",sim:{precio:0,extra:0,crec:null},vol:null,mes:null,err:"",amo:null,per:"",sc:{q:{},pr:{},fx:{},hx:0,ext:false,cq:null,chi:null,chf:null,cd:null}};
-function dv(k){return k in DIR.cfg?DIR.cfg[k]:dDef(k)}
+// Lo cargado a mano manda; si no hay nada (o se borró), se usa lo leído de Treelan; si tampoco, el valor precargado.
+function dv(k){ if(k in DIR.cfg&&DIR.cfg[k]!=null)return DIR.cfg[k]; const t=dTl(k); if(t!=null)return t; return k in DIR.cfg?DIR.cfg[k]:dDef(k) }
+/* ---------- cirugías leídas de la agenda de Treelan por el servidor (pedido de Juan, 2026-12-11) ----------
+   mes:AAAA-MM:g  = hechas (turnos verdes) de un mes ya terminado y leído entero.
+   agen:AAAA-MM:g = agendadas del mes actual o de los que vienen: hechas hasta ayer + todo lo cargado de hoy en adelante. */
+function dTlMes(m){ const M=DIR.tl&&DIR.tl.meses&&DIR.tl.meses[m]; if(!M)return null; const [y,mm]=m.split("-").map(Number); M.entero=M.dias>=new Date(y,mm,0).getDate(); return M }
+function dTl(k){ if(!DIR.tl||k.charCodeAt(0)!==109&&k.charCodeAt(0)!==97)return null; let x;
+  if(x=/^mes:(\d{4}-\d\d):(of|dev|pl)$/.exec(k)){ const M=dTlMes(x[1]); return M&&M.entero&&x[1]<dHoyMes()?M.g[x[2]].hechas:null }
+  if(x=/^agen:(\d{4}-\d\d):(of|dev|pl)$/.exec(k)){ const M=dTlMes(x[1]); return M&&x[1]>=dHoyMes()?M.g[x[2]].agen:null }
+  return null }
+function dTlCj(mes,n){ const M=dTlMes(mes); if(!M||mes>dHoyMes())return null; const w=norm(n).split(/[^a-z0-9]+/).filter(x=>x.length>1); if(!w.length)return null;
+  let t=0; for(const c in M.cj){const cn=norm(c); if(w.every(x=>cn.includes(x)))t+=M.cj[c].hechas} return t }
+function dTlCargar(){ return fetch("/api/dir/treelan",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(j=>{DIR.tl=j;render()}).catch(()=>{}) }
+function dTlEstado(){ const t=DIR.tl; if(!t)return "";
+  const cuando=x=>x?new Date(x).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"";
+  let msg; if(!t.on)msg="Para leer Treelan solo, faltan las variables TREELAN_USER y TREELAN_PASS en Render.";
+  else if(DIR.tlLee||t.leyendo)msg="Leyendo la agenda de Treelan… tarda un minuto.";
+  else if(t.ultima&&!t.ultima.ok)msg="No se pudo leer Treelan ("+cuando(t.ultima.at)+"): "+(t.ultima.msg||"error")+"."+(t.ultimaOk?" Se usan los números leídos el "+cuando(t.ultimaOk)+".":"");
+  else if(t.ultimaOk)msg="Cirugías leídas de la agenda de Treelan el "+cuando(t.ultimaOk)+". Se lee sola todas las mañanas.";
+  else msg="Treelan todavía no se leyó. Se lee sola todas las mañanas, o tocá el botón.";
+  return `<p class="note">${esc(msg)} ${t.on&&!DIR.tlLee&&!t.leyendo?`<button class="btn sm" data-a="dirtlleer">Leer Treelan ahora</button>`:""}</p>` }
 function dn(k){const v=dv(k);return v===null||v===""||v===undefined?null:+v}
 function dCargar(){
   DIR.st="cargando";
   fetch("/api/dir",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
     if(!j.on){DIR.st="off";render();return} if(!j.ok){DIR.st="login";render();return}
-    DIR.log=j.log; DIR.cfg={}; for(const e of j.log) DIR.cfg[e.k]=e.v; DIR.st="ok"; render();
+    DIR.log=j.log; DIR.cfg={}; for(const e of j.log) DIR.cfg[e.k]=e.v; DIR.st="ok"; render(); dTlCargar();
   }).catch(()=>{DIR.st="sinserv";render()});
 }
 async function dGuardar(items){
@@ -2380,7 +2400,8 @@ async function dGuardar(items){
     return true }catch(e){ toast("No se pudo guardar. Probá de nuevo."); return false }
 }
 /* ---------- datos derivados ---------- */
-function dMeses(){ const s=new Set(D_MESES0); for(const k in DIR.cfg){const m=/^mes:(\d{4}-\d\d):/.exec(k); if(m)s.add(m[1])} return [...s].sort() }
+function dMeses(){ const s=new Set(D_MESES0); for(const k in DIR.cfg){const m=/^mes:(\d{4}-\d\d):/.exec(k); if(m)s.add(m[1])}
+  if(DIR.tl&&DIR.tl.meses)for(const m in DIR.tl.meses){const M=dTlMes(m); if(M&&M.entero&&m<dHoyMes())s.add(m)} return [...s].sort() }
 function dMesCnt(mes,g){return dn("mes:"+mes+":"+g)}
 function dCompletos(){return dMeses().filter(m=>DG.every(([g])=>dMesCnt(m,g)!=null))}
 function dProm(g,n){const ms=dCompletos().slice(-n); if(!ms.length)return 0; return ms.reduce((a,m)=>a+dMesCnt(m,g),0)/ms.length}
@@ -2483,7 +2504,8 @@ function vDirSem(){
   ${p.notas.map(n=>`<p class="note">${esc(n)}</p>`).join("")}
   ${p.F>0&&p.res<0?`<p class="note">Para no perder ese mes faltan unas ${Math.ceil(-p.res/Math.max(1,dEquilibrio().mProm))} cirugías más con el margen promedio.</p>`:""}
   <div class="card form"><h3 class="full">Agendadas para ${dMesTxt(DIR.mes)} (de la agenda de Treelan)</h3>${DG.map(([g,l])=>`<label class="f">${l}${dIn("agen:"+DIR.mes+":"+g,"Cantidad")}</label>`).join("")}
-    <p class="note full">Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de 12 meses ajustado por la estacionalidad del mes (enero y diciembre son flojos). Se cambia en Datos.</p></div>
+    <p class="note full">Se completan solas con la agenda de Treelan (en el mes actual: hechas hasta ayer más lo agendado desde hoy). Si escribís un número, manda el tuyo; borralo para volver a Treelan. Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de 12 meses ajustado por la estacionalidad del mes (enero y diciembre son flojos). Se cambia en Datos.</p></div>
+  ${dTlEstado()}
   <p class="note">Umbrales (editables en Datos): verde si cubre el ${num(dn("umbV")??100)} % de los gastos fijos o más; amarillo desde ${num(dn("umbA")??85)} %; rojo por debajo.</p></div>`;
 }
 function vDirEq(){
@@ -2585,7 +2607,7 @@ function dResMes(mes){ const man=dn("perd:"+mes); if(man!=null)return {perd:man,
   const p=dProy(mes); return {perd:-p.res,de:"proyección del semáforo ("+Math.round(p.N)+" cirugías)"} }
 // No socios: monto fijo por cirugía del mes. Socios: cubren el resto según su porcentaje, llevado al 100 % entre los que aportan.
 function dAportes(mes){ const R=dResMes(mes), ap=dn("apCx")||0, cx=dCx(mes);
-  const ns=dLista("ns").map(x=>{const man=dn("nsq:"+mes+":"+x.id), app=cx.filter(m=>dEsDe(m,x.n)).length, q=man!=null?man:app; return {...x,q,app,ap:q*ap}});
+  const ns=dLista("ns").map(x=>{const man=dn("nsq:"+mes+":"+x.id), app=cx.filter(m=>dEsDe(m,x.n)).length, tl=dTlCj(mes,x.n), q=man!=null?man:tl!=null?tl:app; return {...x,q,app,tl,ap:q*ap}});
   const tns=ns.reduce((a,x)=>a+x.ap,0), perd=Math.max(0,R.perd), resto=Math.max(0,perd-tns), soc=dLista("soc"), tp=soc.reduce((a,x)=>a+(+x.pct||0),0);
   return {R,perd,ap,ns,tns,resto,tp,soc:soc.map(x=>({...x,pr:tp?(+x.pct||0)/tp:0,ap:tp?resto*(+x.pct||0)/tp:0}))} }
 // Extra por tiempo de oftalmología (apagado por ahora): tramos enteros o fracción sobre el tope. Plástica y Devoto ya tienen tiempo excedido por módulo.
@@ -2621,9 +2643,9 @@ function vDirApo(){
   ${a.R.perd<=0?`<p class="note">Ese mes no da pérdida: no hay nada para cubrir.</p>`:a.tns>a.perd?`<p class="note">Los aportes de los no socios superan la pérdida del mes: sobran ${money(a.tns-a.perd)}.</p>`:""}
   <h3>Socios</h3><div class="list">${a.soc.length?a.soc.map(x=>`<div class="row"><span class="g"><span class="n">${esc(x.n)}</span><br><span class="s">${num(+x.pct||0)} % de la sociedad · ${pct(x.pr)} de lo que se cubre</span></span><span class="q">${money(x.ap)}</span></div>`).join(""):`<div class="empty">Sin socios cargados.</div>`}</div>
   ${a.tp&&Math.abs(a.tp-100)>0.05?`<p class="note">Los porcentajes cargados suman ${num(Math.round(a.tp*10)/10)} %. El ${num(Math.round((100-a.tp)*10)/10)} % restante no aporta, así que cada socio cubre su porcentaje llevado al 100 %.</p>`:""}
-  <h3>No socios · ${money(a.ap)} por cirugía</h3><div class="list">${a.ns.length?a.ns.map(x=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(x.n)}</span><br><span class="s">En la app: ${x.app} cirugías en ${dMesTxt(mes)}</span></span>
-    <span style="display:flex;gap:8px;align-items:center">${dIn("nsq:"+mes+":"+x.id,String(x.app),'style="width:70px" aria-label="Cirugías del mes"')}<span class="q">${money(x.ap)}</span></span></div>`).join(""):`<div class="empty">Sin médicos no socios cargados.</div>`}</div>
-  <p class="note">Las cirugías de cada no socio se cuentan solas de las hojas de consumo de la app (cerradas o en consumo, del mes). Si la app todavía no tiene todas, escribí la cantidad en el casillero y se usa esa.</p>
+  <h3>No socios · ${money(a.ap)} por cirugía</h3><div class="list">${a.ns.length?a.ns.map(x=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(x.n)}</span><br><span class="s">${x.tl!=null?`Treelan: ${x.tl} hechas · `:""}En la app: ${x.app} cirugías en ${dMesTxt(mes)}</span></span>
+    <span style="display:flex;gap:8px;align-items:center">${dIn("nsq:"+mes+":"+x.id,String(x.tl!=null?x.tl:x.app),'style="width:70px" aria-label="Cirugías del mes"')}<span class="q">${money(x.ap)}</span></span></div>`).join(""):`<div class="empty">Sin médicos no socios cargados.</div>`}</div>
+  <p class="note">Las cirugías de cada no socio se cuentan solas: de la agenda de Treelan (turnos verdes hasta ayer) y, si Treelan no está leído, de las hojas de consumo de la app. Si escribís la cantidad en el casillero, se usa esa; borrala para volver a la cuenta sola.</p>${dTlEstado()}
   <div class="card form"><label class="f full">Pérdida de ${dMesTxt(mes)} a cubrir, si querés fijarla a mano${dIn("perd:"+mes,"$ (vacío = la calcula la app)")}</label>
     <p class="note full">${dv("conDeu")?"Incluye":"No incluye"} deudas y planes de pago (se cambia en Break-even). No cuenta la dirección médica si su gasto está en cero.</p></div></div>
   <div class="sec"><h3>Quiénes aportan</h3><div class="list">${socs.map(x=>`<div class="row" style="flex-wrap:wrap"><span class="g">${dObjIn("soc:"+x.id,"n",x.n,"Socio",170)}</span><span style="display:flex;gap:6px;align-items:center">${dObjIn("soc:"+x.id,"pct",x.pct,"%",70)} %<button class="btn sm danger" data-a="dirlistadel" data-k="soc:${x.id}" aria-label="Quitar">✕</button></span></div>`).join("")}
@@ -2691,6 +2713,10 @@ Object.assign(A,{
   dirtab(b){DIR.tab=b.dataset.t;render();window.scrollTo(0,0)},
   dirmes(b){DIR.mes=b.dataset.m;render()},
   dirrecarga(){DIR.st="";render()},
+  async dirtlleer(){ DIR.tlLee=true; render();
+    try{ const r=await fetch("/api/dir/treelan/leer",{method:"POST",credentials:"same-origin"}); const j=await r.json().catch(()=>({}));
+      if(r.status===403){DIR.st="login";return} toast(j.ok?"Treelan leído: "+j.dias+" días.":"No se pudo leer Treelan: "+(j.error||"error")) }
+    catch(e){ toast("No se pudo leer Treelan. Probá de nuevo.") } finally{ DIR.tlLee=false; await dTlCargar(); render() } },
   async dirlogin(){ const c=$("#dir-clave").value; const r=await fetch("/api/dir/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({clave:c})}).catch(()=>null);
     if(r&&r.ok){DIR.err="";DIR.st="";render()} else {DIR.err=r?((await r.json().catch(()=>({}))).error||"No se pudo entrar."):"Sin conexión.";render()} },
   async dirsalir(){ await fetch("/api/dir/salir",{method:"POST",credentials:"same-origin"}).catch(()=>{}); DIR.st="login"; DIR.cfg={}; DIR.log=[]; render() },

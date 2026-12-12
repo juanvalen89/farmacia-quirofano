@@ -16,6 +16,7 @@ Prototipo de gestión de farmacia quirúrgica. Una página web (`public/app.html
 | `DIR_PASSWORD` | Clave aparte de la sección Dirección (break-even). Sin ella, la sección queda apagada. Sus datos van a la tabla `dir_log` y no se mezclan con los de farmacia |
 | `SMTP_USER`, `SMTP_PASS` | Casilla desde la que se mandan por mail las liquidaciones semanales (botón "PDF y mail" en la cuenta de cada médico). Con Gmail: la dirección y una contraseña de aplicación. Sin ellas el botón de envío queda apagado y el PDF se puede descargar igual |
 | `SMTP_HOST`, `SMTP_PORT`, `MAIL_NAME` | Opcionales: servidor (por defecto `smtp.gmail.com`), puerto (465, TLS) y nombre que ve quien recibe |
+| `TREELAN_USER`, `TREELAN_PASS` | Usuario y clave de Treelan con los que el servidor lee solo la agenda de quirófanos (una vez por día desde las 6, y con el botón "Leer Treelan ahora" en Dirección > Semáforo). Conviene un usuario que solo pueda consultar. `TREELAN_URL` es opcional (por defecto `http://cdelgolf.dyndns.org/treelan/`) |
 | `SESSION_SECRET` | Texto largo al azar (Render lo genera solo con `render.yaml`) |
 
 ## Correr en una computadora

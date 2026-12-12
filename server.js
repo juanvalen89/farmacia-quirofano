@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const tls = require("tls");
 const { Pool } = require("pg");
 const Anthropic = require("@anthropic-ai/sdk");
+const treelanMod = require("./treelan");
 
 const PORT = process.env.PORT || 3000;
 const PASSWORD = process.env.APP_PASSWORD || "";
@@ -29,6 +30,7 @@ const pool = new Pool({
   max: 5,
 });
 
+let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
   await pool.query(`
     CREATE SEQUENCE IF NOT EXISTS doc_seq;
@@ -397,6 +399,17 @@ async function handle(req, res) {
     await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('medico', $1, 'nuevo-codigo', '{}')", [nombre]);
     return send(res, 200, { codigo: codigo.slice(0, 5) + "-" + codigo.slice(5) });
   }
+  // Cirugías de la agenda de Treelan, por mes y grupo (las lee el servidor solo, una vez por día).
+  if (p === "/api/dir/treelan" && req.method === "GET") {
+    if (!dirOk(req)) return send(res, 403, { error: "clave" });
+    return send(res, 200, await TL.resumen());
+  }
+  if (p === "/api/dir/treelan/leer" && req.method === "POST") {
+    if (!dirOk(req)) return send(res, 403, { error: "clave" });
+    if (!TL.configurado()) return send(res, 503, { error: "Faltan TREELAN_USER y TREELAN_PASS en Render" });
+    const r = await TL.leer("botón");
+    return send(res, r.ok ? 200 : 502, r);
+  }
   if (p === "/api/dir/salir" && req.method === "POST") {
     return send(res, 200, { ok: true }, "application/json; charset=utf-8", { "Set-Cookie": "fqd=; Path=/; Max-Age=0" });
   }
@@ -485,4 +498,5 @@ http.createServer((req, res) => {
   });
 }).listen(PORT, () => console.log("Farmacia escuchando en el puerto " + PORT));
 
-migrate().then(() => console.log("Base lista")).catch(e => { console.error("No se pudo preparar la base:", e.message); process.exit(1); });
+TL = treelanMod(pool);
+migrate().then(() => TL.migrar()).then(() => { console.log("Base lista"); TL.iniciar(); }).catch(e => { console.error("No se pudo preparar la base:", e.message); process.exit(1); });
