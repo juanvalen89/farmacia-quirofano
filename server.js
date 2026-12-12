@@ -9,6 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const tls = require("tls");
 const { Pool } = require("pg");
+const Anthropic = require("@anthropic-ai/sdk");
 
 const PORT = process.env.PORT || 3000;
 const PASSWORD = process.env.APP_PASSWORD || "";
@@ -96,6 +97,62 @@ const tries = new Map();
 function tooMany(ip) {
   const now = Date.now(), t = (tries.get(ip) || []).filter(x => now - x < 15 * 60e3);
   tries.set(ip, t); return t.length >= 10;
+}
+
+/* ---------- lectura de facturas con IA ---------- */
+let JSQR;
+const IA = process.env.ANTHROPIC_API_KEY ? new Anthropic({ maxRetries: 2, timeout: 120e3 }) : null;
+// Modelo: por defecto Claude Opus 5.5. Se puede cambiar sin tocar el código con FACTURA_MODELO (por ejemplo claude-haiku-5-5, más barato).
+const FAC_MODELO = process.env.FACTURA_MODELO || "claude-opus-5-5";
+const FAC_IMG = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const FAC_NUM = ["n21", "n105", "n27", "iva21", "iva105", "iva27", "exe", "piva", "piibb", "otros"];
+const FAC_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: ["es_comprobante", "tipo", "letra", "proveedor", "cuit", "punto_venta", "numero", "fecha", "moneda", "total", ...FAC_NUM, "dudas"],
+  properties: {
+    es_comprobante: { type: "boolean", description: "true si la imagen es una factura, nota de crédito o nota de débito" },
+    tipo: { type: "string", enum: ["Factura", "Nota de crédito", "Nota de débito", "Recibo", "Otro"] },
+    letra: { type: "string", enum: ["A", "B", "C", "M", "E", ""] },
+    proveedor: { type: "string", description: "Razón social del EMISOR del comprobante (no del cliente)" },
+    cuit: { type: "string", description: "CUIT del emisor, formato 30-12345678-9" },
+    punto_venta: { type: "string", description: "Punto de venta, solo dígitos" },
+    numero: { type: "string", description: "Número del comprobante, solo dígitos" },
+    fecha: { type: "string", description: "Fecha de emisión, AAAA-MM-DD" },
+    moneda: { type: "string", description: "PES, DOL u otra" },
+    total: { type: "number" },
+    n21: { type: "number", description: "Neto gravado al 21 %" },
+    n105: { type: "number", description: "Neto gravado al 10,5 %" },
+    n27: { type: "number", description: "Neto gravado al 27 %" },
+    iva21: { type: "number" }, iva105: { type: "number" }, iva27: { type: "number" },
+    exe: { type: "number", description: "Importe exento más no gravado" },
+    piva: { type: "number", description: "Percepciones de IVA" },
+    piibb: { type: "number", description: "Percepciones de Ingresos Brutos (sumar todas las jurisdicciones)" },
+    otros: { type: "number", description: "Otros tributos o impuestos internos" },
+    dudas: { type: "string", description: "Datos que no se leen bien o no cierran, en una frase en español; vacío si no hay" },
+  },
+};
+const FAC_PROMPT = `Leé este comprobante de compra argentino (de un proveedor de una clínica) y devolvé sus datos.
+- Los datos del proveedor son los del EMISOR (arriba, junto a la letra). No uses los del cliente (la clínica).
+- Montos en número, sin separador de miles y con punto decimal (por ejemplo 123456.78). Si un importe no figura, poné 0.
+- Si la factura no discrimina el IVA (por ejemplo B o C), dejá netos, IVA y percepciones en 0 y poné solo el total.
+- Si no se lee un dato, dejalo vacío o en 0 y explicalo en "dudas". No inventes.
+- Revisá que neto + IVA + exento + percepciones + otros sumen el total; si no cierra, decilo en "dudas".`;
+async function leerFactura(buf, mt) {
+  const src = { type: "base64", media_type: mt, data: buf.toString("base64") };
+  const r = await IA.beta.messages.create({
+    model: FAC_MODELO,
+    max_tokens: 8000,
+    // Si el modelo rechaza el pedido, la API lo reintenta sola con otro modelo.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: { type: "json_schema", schema: FAC_SCHEMA } },
+    messages: [{ role: "user", content: [mt === "application/pdf" ? { type: "document", source: src } : { type: "image", source: src }, { type: "text", text: FAC_PROMPT }] }],
+  });
+  if (r.stop_reason === "refusal") throw new Error("rechazo");
+  const txt = r.content.filter(b => b.type === "text").map(b => b.text).join("");
+  const d = JSON.parse(txt);
+  console.log("factura leída", r.model, "tokens", r.usage.input_tokens, "+", r.usage.output_tokens);
+  return { ...d, modelo: r.model };
 }
 
 /* ---------- utilidades HTTP ---------- */
@@ -252,6 +309,23 @@ async function handle(req, res) {
       await smtpSend({ to, subject: "Clínica del Golf · Liquidación " + per, text: texto || "Adjuntamos la liquidación de la " + per + ".", pdf, filename: "liquidacion-" + (per.replace(/[^\w]+/g, "-") || "semanal") + ".pdf" });
     } catch (e) { console.error("mail", e.message); return send(res, 502, { error: "envio" }); }
     return send(res, 200, { ok: true, to });
+  }
+
+  // Lector de QR de facturas (jsQR, licencia Apache 2.0): se baja solo cuando alguien lee una factura sin IA.
+  if (p === "/jsqr.js") { JSQR = JSQR || fs.readFileSync(require.resolve("jsqr/dist/jsQR.js")); res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); return res.end(JSQR); }
+
+  // Lectura de facturas de proveedores con IA (Claude). Solo funciona si en Render está ANTHROPIC_API_KEY.
+  // No guarda nada: devuelve los datos para que administración los revise en el formulario antes de guardar.
+  if (p === "/api/factura/estado" && req.method === "GET") return send(res, 200, { ia: !!IA });
+  if (p === "/api/factura/leer" && req.method === "POST") {
+    if (!IA) return send(res, 503, { error: "sin-configurar" });
+    { const k = "fac:" + clientIp(req), now = Date.now(), t = (tries.get(k) || []).filter(x => now - x < 15 * 60e3); if (t.length >= 40) return send(res, 429, { error: "demasiados" }); t.push(now); tries.set(k, t); }
+    const buf = await readBody(req, 8e6);
+    const ctype = String(req.headers["content-type"] || "").split(";")[0].trim();
+    const pdf = ctype === "application/pdf" && buf.subarray(0, 5).toString() === "%PDF-";
+    if (!pdf && !FAC_IMG.has(ctype)) return send(res, 415, { error: "tipo" });
+    try { return send(res, 200, await leerFactura(buf, pdf ? "application/pdf" : ctype)); }
+    catch (e) { console.error("factura", e.status || "", e.message); return send(res, 502, { error: e.message === "rechazo" ? "rechazo" : "ia" }); }
   }
 
   if (p === "/api/blob" && req.method === "POST") {
