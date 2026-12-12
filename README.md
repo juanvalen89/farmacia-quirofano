@@ -2,10 +2,11 @@
 
 Prototipo de gestión de farmacia quirúrgica. Una página web (`public/app.html`) servida por un servidor chico en Node (`server.js`) que guarda los datos en Postgres, para que todo el equipo vea lo mismo.
 
-- Entrada con una clave común del equipo (variable `APP_PASSWORD`). Después cada persona elige su usuario dentro de la app.
+- Cada persona entra con **su usuario y su clave** (tabla `usuarios`, clave guardada como huella scrypt). Juan crea usuarios y genera claves en Más › Usuarios y permisos, con la clave de Dirección puesta. La clave se muestra una sola vez.
+- Mientras se reparten las claves sigue funcionando la clave común del equipo (variable `APP_PASSWORD`), con la que se elige el usuario de la lista. Juan la apaga desde la misma pantalla cuando todos tengan la suya. Cambiar `APP_PASSWORD` cierra todas las sesiones abiertas con la clave común.
 - Si se corta el wifi, lo que se carga queda guardado en el celular y se envía solo al volver la conexión (aviso amarillo arriba a la derecha).
 - Los registros no se borran: se agregan o se marcan como anulados. Además, cada escritura queda en la tabla `doc_history`.
-- Copia de seguridad completa en JSON: entrar a `/api/backup` con la sesión iniciada.
+- Copia de seguridad completa en JSON: entrar a `/api/backup` con la sesión iniciada y la clave de Dirección puesta. La copia diaria completa la hace `scripts/backup-mac`.
 
 ## Variables
 

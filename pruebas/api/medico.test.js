@@ -91,9 +91,10 @@ test("TST-10: un lote del médico con una operación inválida no debería guard
   assert.equal(quedo, false, "la 1.ª operación quedó guardada aunque el lote dio 400 (y el celular la marca como rechazada)");
 });
 
-test("TST-11: unir cuentas de médicos (malias) debería requerir la clave de Dirección", { todo: "HALLAZGO TST-11: cualquiera con la clave del equipo une cuentas y expone datos de otro médico" }, async () => {
-  // Cualquier usuaria con la clave del equipo (no hace falta Dirección) une la cuenta de B a la de A.
-  await write(C, [{ id: uid("alias"), data: { t: "malias", de: nomB, a: nomA, por: "Juan" } }]);
+test("TST-11: unir cuentas de médicos (malias) debería requerir la clave de Dirección", async () => {
+  // Con la clave del equipo, sin Dirección, el servidor rechaza unir la cuenta de B a la de A.
+  const w = await write(C, [{ id: uid("alias"), data: { t: "malias", de: nomB, a: nomA, por: "Juan" } }]);
+  assert.equal(w.status, 403);
   const d = (await req("/m/api/docs?since=0&nk=", { cookie: MA })).data.docs.map(x => x.data);
   assert.ok(!d.some(x => x.cirujano === nomB || x.med === nomB), "el médico A ahora ve cirugías, pacientes y cargos del médico B");
 });

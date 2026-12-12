@@ -48,14 +48,15 @@ test("freno de intentos: al 11.º intento desde la misma IP responde 429 (aunque
   assert.equal(r.status, 429); assert.match(r.text, /Demasiados intentos/);
 });
 
-test("TST-03: el freno no se puede evadir cambiando X-Forwarded-For", { todo: "HALLAZGO TST-03: el server confía en el primer valor de X-Forwarded-For" }, async () => {
-  // Un atacante manda 30 claves desde la misma conexión, cambiando solo el encabezado.
+test("TST-03: el freno no se puede evadir cambiando X-Forwarded-For", async () => {
+  // Un atacante manda 30 claves desde la misma conexión, cambiando solo el encabezado. El proxy (Render) agrega
+  // la IP real al final: aquí se simula con un último valor fijo.
   let bloqueos = 0;
-  for (let i = 0; i < 30; i++) { const r = await login("adivinanza" + i, "203.0.113." + (i + 1)); if (r.status === 429) bloqueos++; }
+  for (let i = 0; i < 30; i++) { const r = await login("adivinanza" + i, "203.0.113." + (i + 1) + ", 198.51.100.77"); if (r.status === 429) bloqueos++; }
   assert.ok(bloqueos > 0, "30 intentos fallidos seguidos sin ningún 429: el freno no actúa");
 });
 
-test("TST-14: /salir debería invalidar la sesión en el servidor", { todo: "HALLAZGO TST-14: la cookie sigue sirviendo después de salir (no hay revocación)" }, async () => {
+test("TST-14 (clave del equipo): /salir debería invalidar la sesión en el servidor", { todo: "Con la clave del equipo la sesión no se puede revocar una por una: se corta cambiando APP_PASSWORD o apagando la clave del equipo. Con usuario propio sí (ver usuarios.test.js)" }, async () => {
   const { cookie } = await login();
   const s = await req("/salir", { cookie, json: false });
   assert.equal(s.status, 303);

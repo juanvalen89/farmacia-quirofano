@@ -37,6 +37,8 @@ const pool = new Pool({
 // Una conexión inactiva que la base corta no debe tirar abajo todo el servidor.
 pool.on("error", e => console.error("base: conexión inactiva perdida:", e.message));
 
+const USUARIOS_INICIALES = [["Paula", "jefa"], ["Johana", "circ"], ["Brenda", "circ"], ["Otra circulante", "circ2"], ["Agustina Piccoli", "adm"], ["Juan", "dir"], ["Directores (solo ver)", "dirv"]];
+const ROLES = new Set(["jefa", "circ", "circ2", "adm", "dir", "dirv"]);
 let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
   await pool.query(`
@@ -57,9 +59,22 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS blobs (
       id text PRIMARY KEY, ctype text NOT NULL, data bytea NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now());
+    -- Usuario y clave por persona (pedido de Juan, 2026-12-12). La clave se guarda solo como huella (scrypt).
+    CREATE TABLE IF NOT EXISTS usuarios (
+      nombre text PRIMARY KEY, rol text NOT NULL, clave_hash text, activo boolean NOT NULL DEFAULT true,
+      at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS sesiones (
+      id text PRIMARY KEY, nombre text NOT NULL, vence timestamptz NOT NULL, ip text,
+      at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS ajustes (k text PRIMARY KEY, v jsonb NOT NULL);
+    ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS usuario text;
+    ALTER TABLE blobs ADD COLUMN IF NOT EXISTS dueno text;
   `);
+  // Los usuarios que ya existían en la app, sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
+  for (const [n, r] of USUARIOS_INICIALES) await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [n, r]);
 }
 
+const sha = v => crypto.createHash("sha256").update(v).digest("hex");
 /* ---------- sesión con cookie firmada ---------- */
 function sign(v) { return crypto.createHmac("sha256", SECRET).update(v).digest("hex"); }
 // name "fq" = entrada a la app; "fqd" = sección Dirección (firma distinta, depende de DIR_PASSWORD).
@@ -68,19 +83,18 @@ function cookieOk(req, name = "fq") {
   if (!m) return false;
   const [exp, sig] = decodeURIComponent(m[1]).split(".");
   if (!exp || !sig || +exp < Date.now()) return false;
-  const good = sign(name === "fq" ? exp : name + ":" + DIR_PASSWORD + ":" + exp);
+  const good = sign(name === "fq" ? "fq:" + sha(PASSWORD) + ":" + exp : name + ":" + DIR_PASSWORD + ":" + exp);
   return sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good));
 }
 function setCookie(res, name = "fq") {
   const exp = String(Date.now() + DAYS * 864e5);
-  const v = sign(name === "fq" ? exp : name + ":" + DIR_PASSWORD + ":" + exp);
+  const v = sign(name === "fq" ? "fq:" + sha(PASSWORD) + ":" + exp : name + ":" + DIR_PASSWORD + ":" + exp);
   res.setHeader("Set-Cookie", `${name}=${encodeURIComponent(exp + "." + v)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DAYS * 86400}` + (process.env.RENDER ? "; Secure" : ""));
 }
 function sameSecret(a, b) {
   return crypto.timingSafeEqual(crypto.createHash("sha256").update(a).digest(), crypto.createHash("sha256").update(b).digest());
 }
 /* ---------- acceso de cada médico: código propio, ve solo su cuenta ---------- */
-const sha = v => crypto.createHash("sha256").update(v).digest("hex");
 const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin letras ni números que se confunden
 function newCode() { let c = ""; for (let i = 0; i < 10; i++) c += ABC[crypto.randomInt(ABC.length)]; return c; }
 const normCode = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -103,10 +117,39 @@ async function medAuth(req) {
 const dirOk = req => !!DIR_PASSWORD && cookieOk(req, "fqd");
 // Freno simple a intentos de clave: 10 por IP cada 15 minutos.
 const tries = new Map();
-function tooMany(ip) {
+function tooMany(ip, max = 10) {
   const now = Date.now(), t = (tries.get(ip) || []).filter(x => now - x < 15 * 60e3);
-  tries.set(ip, t); return t.length >= 10;
+  tries.set(ip, t); return t.length >= max;
 }
+// El mapa de intentos no crece sin límite (SEG-15): cada 15 minutos se limpian las entradas viejas.
+setInterval(() => { const now = Date.now(); for (const [k, t] of tries) if (!t.some(x => now - x < 15 * 60e3)) tries.delete(k); }, 15 * 60e3).unref();
+
+/* ---------- usuario y clave por persona ---------- */
+const UDAYS = 60; // la sesión personal dura 60 días en cada celular; "Salir" o una clave nueva la cortan
+function hashClave(c) { const salt = crypto.randomBytes(16); return "s1:" + salt.toString("hex") + ":" + crypto.scryptSync(c, salt, 32).toString("hex"); }
+function claveOk(c, h) {
+  const [v, salt, hx] = String(h || "").split(":"); if (v !== "s1" || !salt || !hx) return false;
+  const a = crypto.scryptSync(c, Buffer.from(salt, "hex"), 32), b = Buffer.from(hx, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+async function claveComun() { const r = await pool.query("SELECT v FROM ajustes WHERE k = 'clave_comun'"); return r.rows.length ? r.rows[0].v === true : true; }
+async function nuevaSesion(res, req, nombre) {
+  const tok = crypto.randomBytes(32).toString("base64url");
+  await pool.query("INSERT INTO sesiones (id, nombre, vence, ip) VALUES ($1,$2, now() + interval '" + UDAYS + " days', $3)", [sha(tok), nombre, clientIp(req)]);
+  res.setHeader("Set-Cookie", [`fqu=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${UDAYS * 86400}` + (process.env.RENDER ? "; Secure" : ""), "fq=; Path=/; Max-Age=0"]);
+}
+// Quién está usando la app: {nombre, rol} con usuario propio, {comun:true} con la clave del equipo (mientras siga activa), o null.
+async function quien(req) {
+  const m = /(?:^|;\s*)fqu=([A-Za-z0-9_-]{20,100})/.exec(req.headers.cookie || "");
+  if (m) {
+    const r = await pool.query(`SELECT u.nombre, u.rol FROM sesiones s JOIN usuarios u ON u.nombre = s.nombre
+      WHERE s.id = $1 AND s.vence > now() AND u.activo`, [sha(m[1])]);
+    if (r.rows.length) return r.rows[0];
+  }
+  if (cookieOk(req) && await claveComun()) return { comun: true };
+  return null;
+}
+const quienTxt = w => w && w.nombre ? w.nombre : "clave común";
 
 /* ---------- lectura de facturas con IA ---------- */
 let JSQR;
@@ -210,7 +253,21 @@ function smtpSend({ to, subject, text, pdf, filename }) {
     });
   });
 }
-function clientIp(req) { return (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress; }
+// IP para el freno de intentos (auditoría SEG-05): el primer valor de X-Forwarded-For lo escribe quien hace el pedido y se
+// puede inventar. Se usa la IP que pone Cloudflare (delante de Render) o, si no está, el último valor, que agrega el proxy.
+// Sin proxy delante (una computadora local) no se confía en ningún encabezado.
+const PROXY = !!(process.env.RENDER || process.env.TRUST_PROXY);
+let ipFuente = "";
+function clientIp(req) {
+  let ip = "", f = "conexión";
+  if (PROXY) {
+    const cf = String(req.headers["cf-connecting-ip"] || "").trim();
+    const xff = String(req.headers["x-forwarded-for"] || "").split(",").map(x => x.trim()).filter(Boolean);
+    if (cf) { ip = cf; f = "cf-connecting-ip"; } else if (xff.length) { ip = xff[xff.length - 1]; f = "x-forwarded-for (último)"; }
+  }
+  if (f !== ipFuente) { ipFuente = f; console.log("freno de intentos: la IP sale de " + f); }
+  return ip || req.socket.remoteAddress;
+}
 
 const LOGIN = fs.readFileSync(path.join(__dirname, "public", "login.html"), "utf8");
 const SHIM = fs.readFileSync(path.join(__dirname, "public", "shim.js"), "utf8");
@@ -221,6 +278,25 @@ const MLOGIN = LOGIN.replace('action="/login"', 'action="/medico"').replace("<h1
   .replace("Ingresá la clave del equipo. Queda recordada en este celular.", "Ingresá tu código personal. Queda recordado en este celular.")
   .replace('type="password" name="clave" autocomplete="current-password" placeholder="Clave"', 'type="text" name="codigo" autocomplete="off" autocapitalize="characters" placeholder="Código"');
 
+// Archivos: solo fotos comunes y PDF. Un SVG puede llevar código y ejecutarse con la sesión de quien lo abre (SEG-02).
+const BLOB_OK = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/;
+function blobTipo(req) { const t = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase(); return BLOB_OK.test(t) ? t : null; }
+function blobHdr(ctype) {
+  const h = { "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" };
+  // Lo que no es foto o PDF (por ejemplo un SVG viejo) se descarga como archivo y nunca se abre como página.
+  if (!BLOB_OK.test(ctype)) return { ...h, "Content-Type": "application/octet-stream", "Content-Disposition": "attachment", "Content-Security-Policy": "sandbox" };
+  h["Content-Type"] = ctype;
+  // A las fotos se les agrega "sandbox" (no ejecutan nada). Al PDF no, porque Chrome se niega a mostrarlo con sandbox.
+  if (ctype.startsWith("image/")) h["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self' data:";
+  return h;
+}
+// Cabeceras de la pantalla de la app (SEG-10): no se puede meter en un marco de otro sitio.
+const PAGE_HDR = { "X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'; object-src 'none'", "Referrer-Policy": "same-origin",
+  ...(process.env.RENDER ? { "Strict-Transport-Security": "max-age=15552000" } : {}) };
+// Con usuario propio, la app abre ya con esa persona (no se elige de la lista).
+const appYo = yo => APP.replace("<body>", () => "<body>\n<script>window.FQ_YO=" + JSON.stringify({ nombre: yo.nombre, rol: yo.rol }).replace(/</g, "\\u003c") + "</script>");
+const LOGIN_U = comun => LOGIN.replace("<!--USR-->", '<input type="text" name="usuario" autocomplete="username" autocapitalize="words" placeholder="Usuario (tu nombre)"' + (comun ? "" : " required") + ">")
+  .replace("Ingresá la clave del equipo. Queda recordada en este celular.", comun ? "Ingresá tu usuario y tu clave. Si todavía no tenés usuario, dejalo vacío y poné la clave del equipo." : "Ingresá tu usuario y tu clave. Queda recordada en este celular.");
 let FONT;
 // Service worker, manifiesto e ícono: públicos (no tienen datos). La versión cambia con cada app.html o shim.js nuevo.
 const SW_VER = crypto.createHash("sha256").update(APP_RAW + SHIM).digest("hex").slice(0, 12);
@@ -255,26 +331,47 @@ async function handle(req, res) {
       const ip = clientIp(req);
       if (tooMany(ip)) return send(res, 429, LOGIN.replace("<!--ERR-->", "<p class=err>Demasiados intentos. Esperá 15 minutos.</p>"), "text/html; charset=utf-8");
       const form = new URLSearchParams((await readBody(req, 4096)).toString());
-      const pw = form.get("clave") || "";
-      const a = crypto.createHash("sha256").update(pw).digest(), b = crypto.createHash("sha256").update(PASSWORD).digest();
-      if (crypto.timingSafeEqual(a, b)) { setCookie(res); res.writeHead(303, { Location: "/" }); return res.end(); }
+      const pw = form.get("clave") || "", usr = String(form.get("usuario") || "").trim().slice(0, 120);
+      const err = t => send(res, 401, (LOGIN_U(comun)).replace("<!--ERR-->", "<p class=err>" + t + "</p>").replace('name="usuario"', 'name="usuario" value="' + usr.replace(/[&<>"']/g, "") + '"'), "text/html; charset=utf-8");
+      const comun = await claveComun();
+      if (usr) {
+        const uk = "u:" + usr.toLowerCase();
+        if (tooMany(uk, 20)) return send(res, 429, LOGIN_U(comun).replace("<!--ERR-->", "<p class=err>Demasiados intentos con ese usuario. Esperá 15 minutos.</p>"), "text/html; charset=utf-8");
+        const r = await pool.query("SELECT nombre, clave_hash FROM usuarios WHERE lower(nombre) = lower($1) AND activo", [usr]);
+        if (r.rows.length && r.rows[0].clave_hash && claveOk(normCode(pw), r.rows[0].clave_hash)) {
+          await nuevaSesion(res, req, r.rows[0].nombre);
+          await pool.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ('usuario', $1, 'entrada', $2, $1)", [r.rows[0].nombre, { ip: ip }]);
+          res.writeHead(303, { Location: "/" }); return res.end();
+        }
+        tries.get(ip).push(Date.now()); tries.get(uk).push(Date.now());
+        return err("Usuario o clave incorrectos.");
+      }
+      if (comun) {
+        const a = crypto.createHash("sha256").update(pw).digest(), b = crypto.createHash("sha256").update(PASSWORD).digest();
+        if (crypto.timingSafeEqual(a, b)) { setCookie(res); res.writeHead(303, { Location: "/" }); return res.end(); }
+      }
       tries.get(ip).push(Date.now());
-      return send(res, 401, LOGIN.replace("<!--ERR-->", "<p class=err>Clave incorrecta.</p>"), "text/html; charset=utf-8");
+      return err(comun ? "Clave incorrecta." : "Escribí tu usuario y tu clave.");
     }
-    return send(res, 200, LOGIN, "text/html; charset=utf-8");
+    return send(res, 200, LOGIN_U(await claveComun()), "text/html; charset=utf-8");
   }
 
   /* ---------- portal del médico: /medico y /m/... (no usa la clave del equipo) ---------- */
   if (p === "/medico" || p.startsWith("/m/")) return handleMed(req, res, url, p);
 
-  if (!cookieOk(req)) {
+  if (p === "/salir") {
+    const m = /(?:^|;\s*)fqu=([A-Za-z0-9_-]{20,100})/.exec(req.headers.cookie || "");
+    if (m) await pool.query("DELETE FROM sesiones WHERE id = $1", [sha(m[1])]);
+    res.writeHead(303, { Location: "/login", "Set-Cookie": ["fq=; Path=/; Max-Age=0", "fqu=; Path=/; Max-Age=0", "fqd=; Path=/; Max-Age=0"] }); return res.end();
+  }
+  const yo = await quien(req);
+  if (!yo) {
     if (p.startsWith("/api/") || p.startsWith("/_blob/")) return send(res, 401, { error: "login" });
     res.writeHead(303, { Location: "/login" }); return res.end();
   }
 
-  if (p === "/" && req.method === "GET") return send(res, 200, APP, "text/html; charset=utf-8");
+  if (p === "/" && req.method === "GET") return send(res, 200, yo.nombre ? appYo(yo) : APP, "text/html; charset=utf-8", PAGE_HDR);
   if (p === "/shim.js") return send(res, 200, SHIM, "text/javascript; charset=utf-8");
-  if (p === "/salir") { res.writeHead(303, { Location: "/login", "Set-Cookie": "fq=; Path=/; Max-Age=0" }); return res.end(); }
 
   // Lectura: todos los documentos cambiados después de "since" (número de secuencia).
   if (p === "/api/docs" && req.method === "GET") {
@@ -290,6 +387,15 @@ async function handle(req, res) {
     const body = JSON.parse((await readBody(req, 2e6)).toString() || "{}");
     const ops = Array.isArray(body.ops) ? body.ops : [];
     const done = [];
+    // Con usuario propio el servidor sabe quién escribe: "solo ver" no graba, y la firma (por) es la del usuario real.
+    if (yo.rol === "dirv" && ops.length) return send(res, 403, { error: "Tu usuario es de solo lectura." });
+    for (const o of ops) {
+      if (o && o.data && typeof o.data === "object" && !Array.isArray(o.data)) {
+        if (yo.nombre && o.op === "set" && typeof o.data.por === "string" && o.data.por !== "Automático") o.data.por = yo.nombre;
+        // Unir cuentas de médicos expone los datos de uno al otro (SEG-09): solo Dirección.
+        if (o.data.t === "malias" && !dirOk(req)) return send(res, 403, { error: "Unir médicos necesita la clave de Dirección." });
+      }
+    }
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -303,7 +409,7 @@ async function handle(req, res) {
           await client.query(`INSERT INTO docs (col, id, data) VALUES ($1,$2,$3)
             ON CONFLICT (col, id) DO UPDATE SET data = docs.data || EXCLUDED.data, seq = nextval('doc_seq'), updated_at = now()`, [o.col, o.id, o.data]);
         } else throw Object.assign(new Error("operación inválida"), { code: 400 });
-        await client.query("INSERT INTO doc_history (col, id, op, body) VALUES ($1,$2,$3,$4)", [o.col, o.id, o.op, o.data]);
+        await client.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ($1,$2,$3,$4,$5)", [o.col, o.id, o.op, o.data, quienTxt(yo)]);
         done.push(o.k);
       }
       await client.query("COMMIT");
@@ -351,17 +457,17 @@ async function handle(req, res) {
 
   if (p === "/api/blob" && req.method === "POST") {
     const buf = await readBody(req, 8e6);
-    const ctype = String(req.headers["content-type"] || "application/octet-stream").slice(0, 100);
-    if (!/^(image\/|application\/pdf)/.test(ctype)) return send(res, 415, { error: "tipo de archivo no permitido" });
+    const ctype = blobTipo(req);
+    if (!ctype) return send(res, 415, { error: "tipo de archivo no permitido" });
     const id = crypto.randomBytes(16).toString("hex");
-    await pool.query("INSERT INTO blobs (id, ctype, data) VALUES ($1,$2,$3)", [id, ctype, buf]);
+    await pool.query("INSERT INTO blobs (id, ctype, data, dueno) VALUES ($1,$2,$3,$4)", [id, ctype, buf, quienTxt(yo)]);
     return send(res, 200, { id });
   }
   const mb = /^\/_blob\/([0-9a-f]{32})$/.exec(p);
   if (mb) {
     const r = await pool.query("SELECT ctype, data FROM blobs WHERE id = $1", [mb[1]]);
     if (!r.rows.length) return send(res, 404, { error: "no existe" });
-    res.writeHead(200, { "Content-Type": r.rows[0].ctype, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+    res.writeHead(200, blobHdr(r.rows[0].ctype));
     return res.end(r.rows[0].data);
   }
 
@@ -429,12 +535,53 @@ async function handle(req, res) {
     const r = await TL.leer("botón");
     return send(res, r.ok ? 200 : 502, r);
   }
+  /* ---------- usuarios y claves: solo Juan con la clave de Dirección ---------- */
+  if (p.startsWith("/api/dir/usuario") && !(dirOk(req) && (yo.comun || yo.rol === "dir"))) return send(res, 403, { error: "clave" });
+  if (p === "/api/dir/usuarios" && req.method === "GET") {
+    const r = await pool.query(`SELECT u.nombre, u.rol, u.activo, u.clave_hash IS NOT NULL AS clave, u.at,
+      (SELECT count(*) FROM sesiones s WHERE s.nombre = u.nombre AND s.vence > now())::int AS sesiones,
+      (SELECT max(at) FROM sesiones s WHERE s.nombre = u.nombre) AS ultima FROM usuarios u ORDER BY u.activo DESC, u.nombre`);
+    return send(res, 200, { usuarios: r.rows, claveComun: await claveComun() });
+  }
+  if (p === "/api/dir/usuario" && req.method === "POST") {
+    const b = JSON.parse((await readBody(req, 4096)).toString() || "{}");
+    const nombre = String(b.nombre || "").trim().replace(/\s+/g, " "), acc = String(b.accion || "");
+    const log = (op, extra = {}) => pool.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ('usuario', $1, $2, $3, $4)", [nombre || "-", op, extra, quienTxt(yo)]);
+    if (acc === "clave-comun") {
+      await pool.query("INSERT INTO ajustes (k, v) VALUES ('clave_comun', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [JSON.stringify(!!b.activa)]);
+      await log(b.activa ? "clave-comun-encendida" : "clave-comun-apagada"); return send(res, 200, { ok: true });
+    }
+    if (!nombre || nombre.length > 60 || /[<>"]/.test(nombre)) return send(res, 400, { error: "Nombre inválido." });
+    if (acc === "crear") {
+      if (!ROLES.has(b.rol)) return send(res, 400, { error: "Perfil inválido." });
+      const r = await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [nombre, b.rol]);
+      if (!r.rowCount) return send(res, 409, { error: "Ya existe un usuario con ese nombre." });
+      await log("crear", { rol: b.rol }); return send(res, 200, { ok: true });
+    }
+    const ex = await pool.query("SELECT rol FROM usuarios WHERE nombre = $1", [nombre]);
+    if (!ex.rows.length) return send(res, 404, { error: "No existe ese usuario." });
+    if (acc === "clave") {
+      const c = newCode(), txt = c.slice(0, 5) + "-" + c.slice(5);
+      await pool.query("UPDATE usuarios SET clave_hash = $2, activo = true WHERE nombre = $1", [nombre, hashClave(normCode(txt))]);
+      await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
+      await log("nueva-clave"); return send(res, 200, { clave: txt });
+    }
+    if (acc === "desactivar" || acc === "activar") {
+      await pool.query("UPDATE usuarios SET activo = $2 WHERE nombre = $1", [nombre, acc === "activar"]);
+      if (acc === "desactivar") await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
+      await log(acc); return send(res, 200, { ok: true });
+    }
+    if (acc === "cerrar") { await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]); await log("cerrar-sesiones"); return send(res, 200, { ok: true }); }
+    return send(res, 400, { error: "Acción inválida." });
+  }
   if (p === "/api/dir/salir" && req.method === "POST") {
     return send(res, 200, { ok: true }, "application/json; charset=utf-8", { "Set-Cookie": "fqd=; Path=/; Max-Age=0" });
   }
 
   // Copia de seguridad: todo en un JSON
   if (p === "/api/backup" && req.method === "GET") {
+    // Toda la base, sueldos y caja incluidos: solo con la clave de Dirección (SEG-12).
+    if (!dirOk(req)) return send(res, 403, { error: "La copia completa necesita la clave de Dirección." });
     const r = await pool.query("SELECT col, id, data, created_at, updated_at FROM docs ORDER BY seq");
     const dir = dirOk(req) ? (await pool.query("SELECT id, k, v, at FROM dir_log ORDER BY id")).rows : undefined;
     return send(res, 200, { exportado: new Date().toISOString(), docs: r.rows, dir }, "application/json; charset=utf-8",
@@ -481,11 +628,14 @@ async function handleMed(req, res, url, p) {
   if (p === "/m/api/write" && req.method === "POST") {
     const body = JSON.parse((await readBody(req, 1e5)).toString() || "{}");
     const ops = Array.isArray(body.ops) ? body.ops : [], done = [];
+    // El médico solo puede adjuntar archivos que subió él mismo (SEG-17).
+    const ids = ops.map(o => o && o.data && o.data.blob).filter(x => /^[0-9a-f]{32}$/.test(x || ""));
+    const misBlobs = new Set(ids.length ? (await pool.query("SELECT id FROM blobs WHERE id = ANY($1) AND dueno = $2", [ids, "medico:" + med])).rows.map(x => x.id) : []);
     for (const o of ops) {
       const d = o.data;
       if (o.op !== "set" || o.col !== "mov" || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !d || typeof d !== "object" || Array.isArray(d) || d.t !== "mficha" || d.med !== med)
         throw Object.assign(new Error("operación inválida"), { code: 400 });
-      const data = { t: "mficha", med, campo: String(d.campo || "").slice(0, 20), v: String(d.v || "").slice(0, 200), blob: /^[0-9a-f]{32}$/.test(d.blob || "") ? d.blob : "", venc: /^\d{4}-\d\d-\d\d$/.test(d.venc || "") ? d.venc : "", por: med, ts: new Date().toISOString() };
+      const data = { t: "mficha", med, campo: String(d.campo || "").slice(0, 20), v: String(d.v || "").slice(0, 200), blob: /^[0-9a-f]{32}$/.test(d.blob || "") && misBlobs.has(d.blob) ? d.blob : "", venc: /^\d{4}-\d\d-\d\d$/.test(d.venc || "") ? d.venc : "", por: med, ts: new Date().toISOString() };
       const r = await pool.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2) ON CONFLICT (col, id) DO NOTHING", [o.id, data]);
       if (r.rowCount) await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('mov',$1,'set',$2)", [o.id, data]);
       done.push(o.k);
@@ -494,10 +644,10 @@ async function handleMed(req, res, url, p) {
   }
   if (p === "/m/api/blob" && req.method === "POST") {
     const buf = await readBody(req, 8e6);
-    const ctype = String(req.headers["content-type"] || "application/octet-stream").slice(0, 100);
-    if (!/^(image\/|application\/pdf)/.test(ctype)) return send(res, 415, { error: "tipo de archivo no permitido" });
+    const ctype = blobTipo(req);
+    if (!ctype) return send(res, 415, { error: "tipo de archivo no permitido" });
     const id = crypto.randomBytes(16).toString("hex");
-    await pool.query("INSERT INTO blobs (id, ctype, data) VALUES ($1,$2,$3)", [id, ctype, buf]);
+    await pool.query("INSERT INTO blobs (id, ctype, data, dueno) VALUES ($1,$2,$3,$4)", [id, ctype, buf, "medico:" + med]);
     return send(res, 200, { id });
   }
   const mb = /^\/m\/_blob\/([0-9a-f]{32})$/.exec(p);
@@ -505,7 +655,7 @@ async function handleMed(req, res, url, p) {
     const r = await pool.query(`SELECT b.ctype, b.data FROM blobs b WHERE b.id = $1 AND EXISTS (
       SELECT 1 FROM docs d WHERE d.col = 'mov' AND d.data->>'t' = 'mficha' AND d.data->>'med' = $2 AND d.data->>'blob' = $1)`, [mb[1], med]);
     if (!r.rows.length) return send(res, 404, { error: "no existe" });
-    res.writeHead(200, { "Content-Type": r.rows[0].ctype, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" });
+    res.writeHead(200, blobHdr(r.rows[0].ctype));
     return res.end(r.rows[0].data);
   }
   return send(res, 404, { error: "no existe" });
