@@ -33,15 +33,15 @@ jobs:
       - name: Playwright (solo Chromium)
         run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: Unitarias de cálculo (no necesitan server)
-        run: node --test pruebas/unit/
+        run: node --test 'pruebas/unit/*.test.js'
       - name: Levantar el server
         run: |
           nohup node server.js > server.log 2>&1 &
           for i in $(seq 1 40); do curl -sf $BASE_URL/healthz && grep -q "Base lista" server.log && break; sleep 0.5; done
       - name: API, permisos y concurrencia
-        run: node --test --test-concurrency=1 pruebas/api/ pruebas/permisos/ pruebas/concurrencia/
+        run: node --test --test-concurrency=1 'pruebas/api/*.test.js' 'pruebas/permisos/*.test.js' 'pruebas/concurrencia/*.test.js'
       - name: E2E (flujos críticos)
-        run: node --test --test-concurrency=1 pruebas/e2e/
+        run: node --test --test-concurrency=1 'pruebas/e2e/*.test.js'
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: evidencia, path: "server.log\npruebas/salida/" }
