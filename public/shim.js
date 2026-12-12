@@ -41,6 +41,8 @@
       let more = true, changed = false;
       while (more) {
         const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : ""));
+        // La base se restauró desde una copia: se descarta lo leído y se vuelve a leer todo (lo pendiente de enviar se conserva).
+        if (r.reset) { cache = {}; seq = "0"; changed = true; more = true; continue; }
         if (MED && r.nk != null && r.nk !== nk) { nk = r.nk; put(LSP + "nk", nk); changed = true; }
         for (const d of r.docs) { cache[d.col + "/" + d.id] = d.data; changed = true; }
         more = r.docs.length >= 5000; seq = r.seq;
@@ -64,7 +66,7 @@
       if (pend.length) { flushing = false; return flush(); }
     } catch (e) {
       online = false;
-      if (e.status === 400) { console.error("Registro rechazado por el servidor", pend[0]); rech.push(Object.assign({ at: new Date().toISOString() }, pend[0])); put(LS_RECH, rech); pend.shift(); put(LS_PEND, pend); }
+      if (e.status === 400 || e.status === 403) { console.error("Registro rechazado por el servidor", pend[0]); rech.push(Object.assign({ at: new Date().toISOString() }, pend[0])); put(LS_RECH, rech); pend.shift(); put(LS_PEND, pend); }
     } finally { flushing = false; badge(); }
   }
 

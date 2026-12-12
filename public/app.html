@@ -287,7 +287,7 @@ function ls(k,v){try{if(v===undefined){const x=localStorage.getItem(k);return x?
 function newId(){return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 
 /* ---------- datos ---------- */
-const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:(u=>["Paula","Johana","Brenda","Otra circulante","Agustina Piccoli","Juan","Directores (solo ver)"].includes(u)?u:"")(ls("fq_user")||""), readOnly:false, stale:false,
+const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:window.FQ_YO?window.FQ_YO.nombre:(u=>["Paula","Johana","Brenda","Otra circulante","Agustina Piccoli","Juan","Directores (solo ver)"].includes(u)?u:"")(ls("fq_user")||""), readOnly:false, stale:false,
   fStock:"todos", qStock:"",
   cx: ls("fq_cx") || nuevoCx(),
   ing:{prov:"",remito:"",prod:null,cant:"",lote:"",venc:"",precio:""},
@@ -456,7 +456,9 @@ const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
 const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios","verctrl","caja","cajaver"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>!["armaoc","caja","cajaver"].includes(p)),dirv:["cajaver"],dir:PERM_TXT.map(x=>x[0])};
 /* La "Otra circulante" no ve precios (su perfil no tiene "precios"); el médico en el portal sí ve lo suyo. */
 function verPr(){ return !!MED||can("precios") }
-function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
+/* Con usuario y clave propios (2026-12-12) el servidor dice quién entró y con qué perfil: window.FQ_YO. */
+const YO=window.FQ_YO||null;
+function rolDe(n){ if(YO&&n===YO.nombre) return YO.rol; return USERS.find(u=>u.n===n)?.rol||""}
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
@@ -465,8 +467,24 @@ function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
 }
+const UADM={st:"",list:[],comun:true};
+/* Confirmación de dos toques para acciones de usuarios: el primer toque avisa, el segundo hace. */
+function confirmar(msg,b){ if(b.dataset.ok==="1") return true; b.dataset.ok="1"; b.textContent="¿Seguro? Tocá de nuevo"; toast(msg); return false }
+function vUsrAdm(){
+  if(S.user!=="Juan"||S.mode!=="db") return "";
+  if(!UADM.st){ setTimeout(()=>A.usrcarga(),0); return `<div class="sec"><div class="empty">Cargando usuarios…</div></div>` }
+  if(UADM.st==="cargando") return `<div class="sec"><div class="empty">Cargando usuarios…</div></div>`;
+  if(UADM.st==="clave") return `<div class="sec"><h3>Usuarios y claves</h3><div class="card"><p class="note">Para crear usuarios y generar claves, entrá primero a Más › Dirección del quirófano con tu clave de dirección y volvé acá.</p><button class="btn sm" data-a="usrcarga">Ya entré, reintentar</button></div></div>`;
+  if(UADM.st==="error") return `<div class="sec"><div class="card"><p class="note">No se pudieron leer los usuarios.</p><button class="btn sm" data-a="usrcarga">Reintentar</button></div></div>`;
+  const sinClave=UADM.list.filter(u=>u.activo&&!u.clave).length;
+  return `<div class="sec"><h3>Usuarios y claves</h3><p class="note">Cada persona entra con su nombre y su propia clave. La clave se muestra una sola vez al generarla: pasala en persona.${sinClave?` Faltan claves para ${sinClave} usuario(s).`:""}</p>
+  <div class="list">${UADM.list.map(u=>`<div style="display:block;padding:12px 16px;border-bottom:1px solid var(--line)"><span class="g" style="display:block"><span class="n" style="font-weight:700">${esc(u.nombre)}${u.activo?"":" · desactivado"}</span><br><span class="s" style="color:var(--muted)">${esc(ROLES[u.rol]||u.rol)} · ${u.clave?"con clave":"sin clave"}${u.sesiones?" · "+u.sesiones+" celular(es) con sesión":""}</span></span>
+    <span class="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${u.activo?`<button class="btn sm${u.clave?"":" pri"}" data-a="usrop" data-acc="clave" data-n="${esc(u.nombre)}">${u.clave?"Clave nueva":"Generar clave"}</button>${u.sesiones?`<button class="btn sm" data-a="usrop" data-acc="cerrar" data-n="${esc(u.nombre)}">Cerrar sesiones</button>`:""}${u.nombre!=="Juan"?`<button class="btn sm danger" data-a="usrop" data-acc="desactivar" data-n="${esc(u.nombre)}">Desactivar</button>`:""}`:`<button class="btn sm" data-a="usrop" data-acc="activar" data-n="${esc(u.nombre)}">Activar</button>`}</span></div>`).join("")}</div>
+  <div class="card form"><label class="f">Nombre<input id="u-nom" placeholder="Ej.: Laura Gómez" maxlength="60"></label><label class="f">Perfil<select id="u-rol">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k==="circ2"?" selected":""}>${esc(v)}</option>`).join("")}</select></label><div class="full"><button class="btn" data-a="usrop" data-acc="crear">Agregar usuario</button></div></div>
+  <div class="card"><p class="note">${UADM.comun?"La clave del equipo todavía sirve para entrar (eligiendo el usuario de la lista). Apagala cuando todos tengan su clave.":"La clave del equipo está apagada: solo se entra con usuario y clave propios."}</p>${UADM.comun?`<button class="btn danger" data-a="usrop" data-acc="clave-comun" data-v="0">Apagar la clave del equipo</button>`:`<button class="btn" data-a="usrop" data-acc="clave-comun" data-v="1">Volver a encender la clave del equipo</button>`}</div></div>`;
+}
 function vUsers(){
-  return `<div class="sec">${back}<h2>Usuarios y permisos</h2><p class="note">Cada registro queda con el usuario que lo hizo. Por ahora se entra sin clave; la clave se agrega antes de usarlo en serio.</p>
+  return `<div class="sec">${back}<h2>Usuarios y permisos</h2><p class="note">Cada registro queda con el usuario que lo hizo.${YO?"":" Con la clave del equipo se elige el usuario de la lista; con usuario y clave propios queda fijo."}</p>${vUsrAdm()}
   <div class="list">${USERS.map(u=>`<div class="row"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span>${u.n===S.user?'<span class="pill ok">Vos</span>':""}</div>`).join("")}</div></div>
   <div class="sec"><h3>Qué puede hacer cada perfil</h3><div class="list">${PERM_TXT.map(x=>`<div class="row"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${USERS.filter(u=>PERM[u.rol].includes(x[0])).map(u=>u.n).join(" · ")}</span></span></div>`).join("")}</div>
   <p class="note">Es una propuesta inicial para validar. Quien no tiene el último permiso solo puede anular registros propios.</p></div>`;
@@ -494,7 +512,7 @@ function render(){
     if(!$("#sheet").hidden && sheetFn && ![...$("#sheet").querySelectorAll("input")].some(i=>i.value!==i.defaultValue)) openSheet(sheetFn,true); return }
   renderTabs();
   if(window.FQ_BADGE) window.FQ_BADGE(); else $("#modo").textContent = S.mode==="wait"?"Conectando…":S.mode==="db"?"Datos compartidos":"Datos guardados solo en este dispositivo";
-  $("#userchip").textContent = S.user||"Elegir usuario"; $("#userchip").setAttribute("aria-label",S.user?"Usuario: "+S.user+". Tocá para cambiar":"Elegir usuario");
+  $("#userchip").textContent = S.user||"Elegir usuario"; $("#userchip").setAttribute("aria-label",YO?"Usuario: "+S.user+". Tocá para salir":S.user?"Usuario: "+S.user+". Tocá para cambiar":"Elegir usuario");
   if(!S.user){ $("#main").innerHTML=vLogin(); return }
   if((S.cx.paso==="ent"||S.cx.paso==="cce")&&!can("farm")){S.cx=nuevoCx()}
   if(!tabOk(S.view)){S.view=TABS.find(t=>tabOk(t[0]))[0];S.sub=null}
@@ -586,7 +604,7 @@ function vInicio(){
   const hoy=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.fecha===today());
   const ven=vencen(60);
   const urg=[...sin,...bajo].sort((a,b)=>b.cd*C.pr[b.id]-a.cd*C.pr[a.id]).slice(0,8);
-  const rec=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).slice(0,5);
+  const rec=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).slice(0,5);
   const ab=cxAbiertas().length+ccAbiertos().length, nAuto=vivos("ped").filter(m=>m.auto&&(m.estado||"pendiente")==="pendiente").length;
   const nOc=can("pedir")?vivos("oc").filter(o=>ocParaPedir(o)).length:0, nDif=CONTEO_CIEGO&&can("control")?difPend().length:0, nCont=CONTEO_CIEGO&&can("aj")?conteoHoy().filter(x=>!x.hecho).length:0;
   const pri=can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button>`:nOc?`<button class="btn pri" data-a="pedtab" data-t="oc" data-go="1">Órdenes para pedir · ${nOc}</button>`:"";
@@ -974,8 +992,11 @@ const TIPOS={sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"P
 /* Listas largas de a 80, con "Ver más" (antes se cortaban en 150 sin aviso). */
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
+/* Sueldos, caja y cuentas de médicos solo los ve quien tiene permiso de ver la caja (auditoría UX-01). */
+const MOV_OPER=new Set(["cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod"]);
+function movVer(m){ if(can("cajaver")) return true; return MOV_OPER.has(m.t)||(can("admin")&&["fac","pago"].includes(m.t)) }
 function vMov(){
-  const F=S.movF, all=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
+  const F=S.movF, all=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   const us=[...new Set(all.map(m=>m.por).filter(Boolean))].sort(), pv=[...new Set(all.map(m=>m.prov).filter(Boolean))].sort();
   const l=all.filter(m=>(!F.usr||m.por===F.usr)&&(!F.prov||m.prov===F.prov)&&(!F.tipo||m.t===F.tipo)&&(!F.desde||(m.fecha||(m.ts||"").slice(0,10))>=F.desde));
   const on=F.usr||F.prov||F.tipo||F.desde;
@@ -1542,6 +1563,8 @@ function shFac(id){ return ()=>{
   ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cuenta corriente","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
   <div class="card form"><label class="f full">Motivo para anular la factura<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${f.id}">Anular factura</button></div></div>`;
 }}
+function shYo(){ return `<div class="hd"><h2>${esc(S.user)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div>
+  <div class="card"><p class="note">Entraste con tu usuario y tu clave. Todo lo que cargás queda a tu nombre. Si este celular no es tuyo, salí al terminar.</p><div class="btns"><a class="btn danger" href="/salir">Salir</a></div></div>` }
 function shUser(){ return `<div class="hd"><h2>Cambiar de usuario</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span>${u.n===S.user?'<span class="pill ok">Actual</span>':'<span class="q">›</span>'}</button>`).join("")}</div>
   <p class="note">Cada registro queda con el usuario que lo hizo. Por ahora se entra sin clave.</p>` }
@@ -1589,7 +1612,18 @@ function cxAdd(id,q){const it=S.cx.items.find(x=>x.id===id); if(it)it.q+=q; else
 const A={
   go(b){S.view=b.dataset.v;S.sub=b.dataset.s||null;render();window.scrollTo(0,0)},
   fstock(b){S.view="stock";S.fStock=b.dataset.f;render()},
-  user(){ if(MED){location.href="/m/salir";return} openSheet(shUser)},
+  user(){ if(MED){location.href="/m/salir";return} if(YO){openSheet(shYo);return} openSheet(shUser)},
+  async usrcarga(){ UADM.st="cargando"; try{ const r=await fetch("/api/dir/usuarios",{credentials:"same-origin"}); if(r.status===403){UADM.st="clave";render();return} if(!r.ok)throw 0; const j=await r.json(); UADM.list=j.usuarios; UADM.comun=j.claveComun; UADM.st="ok" }catch(e){UADM.st="error"} render() },
+  async usrop(b){ const a=b.dataset.acc, n=b.dataset.n||"", body={accion:a,nombre:n};
+    if(a==="crear"){ body.nombre=($("#u-nom")?.value||"").trim(); body.rol=$("#u-rol")?.value||""; if(!body.nombre){toast("Escribí el nombre.");return} }
+    if(a==="clave-comun"){ body.activa=b.dataset.v==="1"; if(!body.activa&&!confirmar("¿Apagar la clave del equipo? Desde ese momento solo se entra con usuario y clave propios, y quien siga con la clave del equipo queda afuera.",b))return }
+    if(a==="clave"&&UADM.list.find(u=>u.nombre===n&&u.clave)&&!confirmar("¿Generar una clave nueva para "+n+"? La anterior deja de servir y se cierra su sesión en todos los celulares.",b))return;
+    if(a==="desactivar"&&!confirmar("¿Desactivar a "+n+"? No va a poder entrar. Lo que cargó queda igual.",b))return;
+    const r=await fetch("/api/dir/usuario",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).catch(()=>null);
+    const j=r?await r.json().catch(()=>({})):{}; if(!r||!r.ok){toast(j.error||"No se pudo. Revisá la conexión.");return}
+    if(j.clave) openSheet(()=>`<div class="hd"><h2>Clave de ${esc(body.nombre)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div><div class="card"><p class="note">Anotala y pasásela a ${esc(body.nombre)} en persona. No se vuelve a mostrar: si se pierde, se genera otra.</p><p style="font-size:28px;font-weight:700;letter-spacing:2px;margin:12px 0">${esc(j.clave)}</p><p class="note">Entra en ${esc(location.origin)} con el usuario <b>${esc(body.nombre)}</b> y esta clave.</p></div>`);
+    else toast("Listo.");
+    A.usrcarga() },
   userpick(b){S.user=b.dataset.n;ls("fq_user",S.user);closeSheet();S.view="inicio";S.sub=null;S.pedTab="lista";S.cta={med:null};render();toast("Entraste como "+S.user+".")},
   close(){closeSheet()},
   rctodo(){ for(const i of document.querySelectorAll("[data-rcq]")) i.value=i.dataset.rcq },
