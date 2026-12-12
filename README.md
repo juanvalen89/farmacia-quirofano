@@ -2,10 +2,11 @@
 
 Prototipo de gestión de farmacia quirúrgica. Una página web (`public/app.html`) servida por un servidor chico en Node (`server.js`) que guarda los datos en Postgres, para que todo el equipo vea lo mismo.
 
-- Entrada con una clave común del equipo (variable `APP_PASSWORD`). Después cada persona elige su usuario dentro de la app.
+- Cada persona entra con **su usuario y su clave** (tabla `usuarios`, clave guardada como huella scrypt). Juan crea usuarios y genera claves en Más › Usuarios y permisos, con la clave de Dirección puesta. La clave se muestra una sola vez.
+- Mientras se reparten las claves sigue funcionando la clave común del equipo (variable `APP_PASSWORD`), con la que se elige el usuario de la lista. Juan la apaga desde la misma pantalla cuando todos tengan la suya. Cambiar `APP_PASSWORD` cierra todas las sesiones abiertas con la clave común.
 - Si se corta el wifi, lo que se carga queda guardado en el celular y se envía solo al volver la conexión (aviso amarillo arriba a la derecha).
 - Los registros no se borran: se agregan o se marcan como anulados. Además, cada escritura queda en la tabla `doc_history`.
-- Copia de seguridad completa en JSON: entrar a `/api/backup` con la sesión iniciada.
+- Copia de seguridad completa en JSON: entrar a `/api/backup` con la sesión iniciada y la clave de Dirección puesta. La copia diaria completa la hace `scripts/backup-mac`.
 
 ## Variables
 
@@ -41,3 +42,11 @@ Cada médico entra en `/medico` con un código personal y ve solo su cuenta (cir
 ## Backup en la Mac
 
 `scripts/backup-mac/`: copia diaria completa de la base (`pg_dump`) en la computadora de Juan, con destino configurable. Ver `scripts/backup-mac/LEEME.md`.
+
+## Pruebas automáticas
+
+`npm test` (o `pruebas/run.sh`) levanta la app con una base Postgres local descartable y corre la batería de `pruebas/` (API, permisos, concurrencia y flujos en el navegador). GitHub las corre solas en cada PR. Las marcadas `todo` son errores conocidos de la auditoría del 2026-12-12 que todavía no se corrigieron. Ver `pruebas/README.md`.
+
+## Restaurar una copia
+
+Después de restaurar la base desde un backup, los celulares se dan cuenta solos (ya habían leído números de secuencia más altos que los de la copia) y vuelven a leer todo. Lo que tenían pendiente de enviar se conserva.

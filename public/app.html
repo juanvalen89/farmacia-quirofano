@@ -287,7 +287,7 @@ function ls(k,v){try{if(v===undefined){const x=localStorage.getItem(k);return x?
 function newId(){return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 
 /* ---------- datos ---------- */
-const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:(u=>["Paula","Johana","Brenda","Otra circulante","Agustina Piccoli","Juan","Directores (solo ver)"].includes(u)?u:"")(ls("fq_user")||""), readOnly:false, stale:false,
+const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:window.FQ_YO?window.FQ_YO.nombre:(u=>["Paula","Johana","Brenda","Otra circulante","Agustina Piccoli","Juan","Directores (solo ver)"].includes(u)?u:"")(ls("fq_user")||""), readOnly:false, stale:false,
   fStock:"todos", qStock:"",
   cx: ls("fq_cx") || nuevoCx(),
   ing:{prov:"",remito:"",prod:null,cant:"",lote:"",venc:"",precio:""},
@@ -367,7 +367,11 @@ function cxDif(m){ if(!m.ent||m.estado!=="cerrada")return []; const e=cxMap(m.en
   for(const id of new Set([...Object.keys(e),...Object.keys(u)])){ const f=Math.round(((e[id]||0)-(d[id]||0)-(u[id]||0))*100)/100; if(f!==0)out.push({id:+id,e:e[id]||0,u:u[id]||0,d:d[id]||0,f}) }
   return out }
 const EST_CX={entregada:["warn","Canasto entregado"],consumo:["warn","Falta cerrar"],cerrada:["ok","Cerrada"]};
-function compute(){
+/* Un registro con datos raros no puede trabar la app para todos (auditoría ARQ-03, FUN-01, TST-12):
+   si el cálculo falla, se avisa en pantalla y se sigue con lo que se pudo calcular. */
+let errCalc=null;
+function compute(){ try{ computeRaw(); errCalc=null }catch(e){ console.error("compute",e); errCalc=e } }
+function computeRaw(){
   ALIAS=aliasMap();
   const st={},pr={},lots={},movs={},prF={};
   for(const p of PL){st[p.id]=p.s0;pr[p.id]=p.p0}
@@ -431,7 +435,7 @@ async function autoFalt(){
   autoBusy=true; const d=today().replace(/-/g,"");
   try{ for(const p of l){ /* id por producto y cantidad de ingresos (no por fecha local): dos celulares generan el mismo id */
       const nI=S.mov.filter(m=>m.t==="ing"&&!m.anul&&m.prod===p.id).length; let id="auto-"+p.id+"-i"+nI; if(S.mov.some(m=>m.id===id)) id+="-"+d; if(S.mov.some(m=>m.id===id)) continue; const s=C.st[p.id],mn=minOf(p);
-      await db.collection("mov").doc(id).set({t:"ped",prod:p.id,cant:sugCant(p),prov:"",estado:"pendiente",auto:true,motivo:"Quedó con "+num(s)+" y el mínimo es "+num(mn),por:"Automático",vio:S.user,ts:new Date().toISOString()}) } }
+      const ref=db.collection("mov").doc(id); await (ref.create?ref.create.bind(ref):ref.set.bind(ref))({t:"ped",prod:p.id,cant:sugCant(p),prov:"",estado:"pendiente",auto:true,motivo:"Quedó con "+num(s)+" y el mínimo es "+num(mn),por:"Automático",vio:S.user,ts:new Date().toISOString()}) } }
   catch(e){} finally{ autoBusy=false }
 }
 function vencProd(id){ if(!(C.st[id]>0)||!C.lots[id])return null; const v=C.lots[id].map(l=>l.venc).sort()[0]; const d=Math.round((new Date(v)-new Date(today()))/864e5); return {v,d,c:d<0?"crit":d<=60?"warn":""} }
@@ -456,7 +460,9 @@ const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
 const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx"],adm:["stock","admin","fact","rep","precios","verctrl","caja","cajaver"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>!["armaoc","caja","cajaver"].includes(p)),dirv:["cajaver"],dir:PERM_TXT.map(x=>x[0])};
 /* La "Otra circulante" no ve precios (su perfil no tiene "precios"); el médico en el portal sí ve lo suyo. */
 function verPr(){ return !!MED||can("precios") }
-function rolDe(n){return USERS.find(u=>u.n===n)?.rol||""}
+/* Con usuario y clave propios (2026-12-12) el servidor dice quién entró y con qué perfil: window.FQ_YO. */
+const YO=window.FQ_YO||null;
+function rolDe(n){ if(YO&&n===YO.nombre) return YO.rol; return USERS.find(u=>u.n===n)?.rol||""}
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
@@ -465,8 +471,24 @@ function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
 }
+const UADM={st:"",list:[],comun:true};
+/* Confirmación de dos toques para acciones de usuarios: el primer toque avisa, el segundo hace. */
+function confirmar(msg,b){ if(b.dataset.ok==="1") return true; b.dataset.ok="1"; b.textContent="¿Seguro? Tocá de nuevo"; toast(msg); return false }
+function vUsrAdm(){
+  if(S.user!=="Juan"||S.mode!=="db") return "";
+  if(!UADM.st){ setTimeout(()=>A.usrcarga(),0); return `<div class="sec"><div class="empty">Cargando usuarios…</div></div>` }
+  if(UADM.st==="cargando") return `<div class="sec"><div class="empty">Cargando usuarios…</div></div>`;
+  if(UADM.st==="clave") return `<div class="sec"><h3>Usuarios y claves</h3><div class="card"><p class="note">Para crear usuarios y generar claves, entrá primero a Más › Dirección del quirófano con tu clave de dirección y volvé acá.</p><button class="btn sm" data-a="usrcarga">Ya entré, reintentar</button></div></div>`;
+  if(UADM.st==="error") return `<div class="sec"><div class="card"><p class="note">No se pudieron leer los usuarios.</p><button class="btn sm" data-a="usrcarga">Reintentar</button></div></div>`;
+  const sinClave=UADM.list.filter(u=>u.activo&&!u.clave).length;
+  return `<div class="sec"><h3>Usuarios y claves</h3><p class="note">Cada persona entra con su nombre y su propia clave. La clave se muestra una sola vez al generarla: pasala en persona.${sinClave?` Faltan claves para ${sinClave} usuario(s).`:""}</p>
+  <div class="list">${UADM.list.map(u=>`<div style="display:block;padding:12px 16px;border-bottom:1px solid var(--line)"><span class="g" style="display:block"><span class="n" style="font-weight:700">${esc(u.nombre)}${u.activo?"":" · desactivado"}</span><br><span class="s" style="color:var(--muted)">${esc(ROLES[u.rol]||u.rol)} · ${u.clave?"con clave":"sin clave"}${u.sesiones?" · "+u.sesiones+" celular(es) con sesión":""}</span></span>
+    <span class="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${u.activo?`<button class="btn sm${u.clave?"":" pri"}" data-a="usrop" data-acc="clave" data-n="${esc(u.nombre)}">${u.clave?"Clave nueva":"Generar clave"}</button>${u.sesiones?`<button class="btn sm" data-a="usrop" data-acc="cerrar" data-n="${esc(u.nombre)}">Cerrar sesiones</button>`:""}${u.nombre!=="Juan"?`<button class="btn sm danger" data-a="usrop" data-acc="desactivar" data-n="${esc(u.nombre)}">Desactivar</button>`:""}`:`<button class="btn sm" data-a="usrop" data-acc="activar" data-n="${esc(u.nombre)}">Activar</button>`}</span></div>`).join("")}</div>
+  <div class="card form"><label class="f">Nombre<input id="u-nom" placeholder="Ej.: Laura Gómez" maxlength="60"></label><label class="f">Perfil<select id="u-rol">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k==="circ2"?" selected":""}>${esc(v)}</option>`).join("")}</select></label><div class="full"><button class="btn" data-a="usrop" data-acc="crear">Agregar usuario</button></div></div>
+  <div class="card"><p class="note">${UADM.comun?"La clave del equipo todavía sirve para entrar (eligiendo el usuario de la lista). Apagala cuando todos tengan su clave.":"La clave del equipo está apagada: solo se entra con usuario y clave propios."}</p>${UADM.comun?`<button class="btn danger" data-a="usrop" data-acc="clave-comun" data-v="0">Apagar la clave del equipo</button>`:`<button class="btn" data-a="usrop" data-acc="clave-comun" data-v="1">Volver a encender la clave del equipo</button>`}</div></div>`;
+}
 function vUsers(){
-  return `<div class="sec">${back}<h2>Usuarios y permisos</h2><p class="note">Cada registro queda con el usuario que lo hizo. Por ahora se entra sin clave; la clave se agrega antes de usarlo en serio.</p>
+  return `<div class="sec">${back}<h2>Usuarios y permisos</h2><p class="note">Cada registro queda con el usuario que lo hizo.${YO?"":" Con la clave del equipo se elige el usuario de la lista; con usuario y clave propios queda fijo."}</p>${vUsrAdm()}
   <div class="list">${USERS.map(u=>`<div class="row"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span>${u.n===S.user?'<span class="pill ok">Vos</span>':""}</div>`).join("")}</div></div>
   <div class="sec"><h3>Qué puede hacer cada perfil</h3><div class="list">${PERM_TXT.map(x=>`<div class="row"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${USERS.filter(u=>PERM[u.rol].includes(x[0])).map(u=>u.n).join(" · ")}</span></span></div>`).join("")}</div>
   <p class="note">Es una propuesta inicial para validar. Quien no tiene el último permiso solo puede anular registros propios.</p></div>`;
@@ -494,7 +516,7 @@ function render(){
     if(!$("#sheet").hidden && sheetFn && ![...$("#sheet").querySelectorAll("input")].some(i=>i.value!==i.defaultValue)) openSheet(sheetFn,true); return }
   renderTabs();
   if(window.FQ_BADGE) window.FQ_BADGE(); else $("#modo").textContent = S.mode==="wait"?"Conectando…":S.mode==="db"?"Datos compartidos":"Datos guardados solo en este dispositivo";
-  $("#userchip").textContent = S.user||"Elegir usuario"; $("#userchip").setAttribute("aria-label",S.user?"Usuario: "+S.user+". Tocá para cambiar":"Elegir usuario");
+  $("#userchip").textContent = S.user||"Elegir usuario"; $("#userchip").setAttribute("aria-label",YO?"Usuario: "+S.user+". Tocá para salir":S.user?"Usuario: "+S.user+". Tocá para cambiar":"Elegir usuario");
   if(!S.user){ $("#main").innerHTML=vLogin(); return }
   if((S.cx.paso==="ent"||S.cx.paso==="cce")&&!can("farm")){S.cx=nuevoCx()}
   if(!tabOk(S.view)){S.view=TABS.find(t=>tabOk(t[0]))[0];S.sub=null}
@@ -508,7 +530,9 @@ function render(){
     +(loc?`<div class="banner">En este dispositivo hay ${loc} registro(s) cargados antes de conectarte. <button class="btn sm" data-a="subirlocal">Subirlos para que los vea todo el equipo</button></div>`:"");
   if(S.mode!=="local"&&!S.synced&&!S.mov.length){ $("#main").innerHTML=`<div class="sec" aria-busy="true"><div class="card"><h2>${S.stale?"Sin conexión":"Cargando los datos…"}</h2><p class="note">${S.stale?"Este celular todavía no tiene datos guardados. Apenas vuelva el wifi aparecen solos.":"Es solo un momento. La primera vez en un celular nuevo puede tardar un poco más."}</p></div></div>`; return }
   const fa=document.activeElement, fid=fa&&fa.id&&$("#main").contains(fa)?fa.id:null, fsel=fid&&/^(text|search|tel|url|)$/.test(fa.type||"")?[fa.selectionStart,fa.selectionEnd]:null;
-  $("#main").innerHTML=avis+(S.stale?`<div class="banner">No se pudo actualizar desde el servidor. Lo que ves puede estar desactualizado.</div>`:"")+v();
+  let cuerpo; try{ cuerpo=v() }catch(e){ console.error("pantalla",e); cuerpo=`<div class="sec"><div class="card"><h2>No se pudo mostrar esta pantalla</h2><p class="note">Probablemente hay un registro con un dato inválido (por ejemplo, una fecha vacía). Avisale a Juan con este texto: ${esc(String(e&&e.message||e))}</p><button class="btn" data-a="go" data-v="mas">Ir a Más</button></div></div>` }
+  const avCalc=errCalc?`<div class="banner" style="background:var(--crit-soft,#fde8e8);color:var(--crit,#b42318)">Hay un registro con datos inválidos y algunos totales pueden estar incompletos. Avisale a Juan.</div>`:"";
+  $("#main").innerHTML=avis+avCalc+(S.stale?`<div class="banner">No se pudo actualizar desde el servidor. Lo que ves puede estar desactualizado.</div>`:"")+cuerpo;
   if(fid&&$("#sheet").hidden){ const n=document.getElementById(fid); if(n&&n!==document.activeElement){ n.focus({preventScroll:true}); if(fsel&&n.setSelectionRange)try{n.setSelectionRange(fsel[0],fsel[1])}catch(e){} } }
   if(!$("#sheet").hidden && sheetFn && ![...$("#sheet").querySelectorAll("input")].some(i=>i.type!=="checkbox"&&i.value!==i.defaultValue)) openSheet(sheetFn,true);
 }
@@ -586,7 +610,7 @@ function vInicio(){
   const hoy=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.fecha===today());
   const ven=vencen(60);
   const urg=[...sin,...bajo].sort((a,b)=>b.cd*C.pr[b.id]-a.cd*C.pr[a.id]).slice(0,8);
-  const rec=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).slice(0,5);
+  const rec=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).slice(0,5);
   const ab=cxAbiertas().length+ccAbiertos().length, nAuto=vivos("ped").filter(m=>m.auto&&(m.estado||"pendiente")==="pendiente").length;
   const nOc=can("pedir")?vivos("oc").filter(o=>ocParaPedir(o)).length:0, nDif=CONTEO_CIEGO&&can("control")?difPend().length:0, nCont=CONTEO_CIEGO&&can("aj")?conteoHoy().filter(x=>!x.hecho).length:0;
   const pri=can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button>`:nOc?`<button class="btn pri" data-a="pedtab" data-t="oc" data-go="1">Órdenes para pedir · ${nOc}</button>`:"";
@@ -974,8 +998,11 @@ const TIPOS={sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"P
 /* Listas largas de a 80, con "Ver más" (antes se cortaban en 150 sin aviso). */
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
+/* Sueldos, caja y cuentas de médicos solo los ve quien tiene permiso de ver la caja (auditoría UX-01). */
+const MOV_OPER=new Set(["cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod"]);
+function movVer(m){ if(can("cajaver")) return true; return MOV_OPER.has(m.t)||(can("admin")&&["fac","pago"].includes(m.t)) }
 function vMov(){
-  const F=S.movF, all=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
+  const F=S.movF, all=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
   const us=[...new Set(all.map(m=>m.por).filter(Boolean))].sort(), pv=[...new Set(all.map(m=>m.prov).filter(Boolean))].sort();
   const l=all.filter(m=>(!F.usr||m.por===F.usr)&&(!F.prov||m.prov===F.prov)&&(!F.tipo||m.t===F.tipo)&&(!F.desde||(m.fecha||(m.ts||"").slice(0,10))>=F.desde));
   const on=F.usr||F.prov||F.tipo||F.desde;
@@ -1023,7 +1050,7 @@ function liqMeses(){ const s=new Set([today().slice(0,7)]); for(const m of S.mov
 function liqData(mes){ return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&enPer(m.fecha,mes)).sort((a,b)=>a.fecha<b.fecha?-1:1).map(liqCx) }
 /* semanas de liquidación: de lunes a domingo; la clave es la fecha del lunes */
 function semDe(f){ if(!/^\d{4}-\d{2}-\d{2}/.test(f||""))return ""; const d=new Date(f.slice(0,10)+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10) }
-function semFin(l){ const d=new Date(l+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+6); return d.toISOString().slice(0,10) }
+function semFin(l){ if(!/^\d{4}-\d{2}-\d{2}$/.test(l||""))return ""; const d=new Date(l+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+6); return d.toISOString().slice(0,10) }
 function semTxt(l){ return "semana del "+fdate(l)+" al "+fdate(semFin(l)) }
 function perTxt(k){ return k.length===7?mesTxt(k):semTxt(k) }
 function enPer(f,k){ return k.length===7?(f||"").slice(0,7)===k:semDe(f)===k }
@@ -1539,9 +1566,11 @@ function shFac(id){ return ()=>{
   ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Tipo",f.imp.tipo||"Factura"],["Letra",f.imp.letra],["CUIT",f.imp.cuit],["Vence el pago",f.imp.vto?fdate(f.imp.vto):""],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
   ${/^[0-9a-f]{32}$/.test(f.foto||"")?(/pdf/.test(f.fotoTipo||"")?`<p><a class="btn" href="/_blob/${f.foto}" target="_blank" rel="noopener">Ver la factura (PDF)</a></p>`:`<a href="/_blob/${f.foto}" target="_blank" rel="noopener"><img src="/_blob/${f.foto}" alt="Foto de la factura" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></a><p class="note"><a href="/_blob/${f.foto}" target="_blank" rel="noopener">Abrir el archivo</a></p>`):""}${f.leida?`<p class="note">Datos leídos ${f.leida==="qr"?"del código QR":"con IA"} y revisados por quien la cargó.</p>`:""}
   <div class="sec"><h3>Pagos</h3><div class="list">${pag.length?pag.map(p=>`<div class="row"><span class="g"><span class="n">${esc(p.medio)}</span><br><span class="s">${fdate(p.fecha)}${chqTxt(p)?" · "+esc(chqTxt(p)):""} · registró ${esc(p.por)}</span></span><span class="q">${money(p.monto)}</span></div>`).join(""):`<div class="empty">Sin pagos registrados.</div>`}</div>
-  ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cuenta corriente","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
+  ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
   <div class="card form"><label class="f full">Motivo para anular la factura<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${f.id}">Anular factura</button></div></div>`;
 }}
+function shYo(){ return `<div class="hd"><h2>${esc(S.user)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div>
+  <div class="card"><p class="note">Entraste con tu usuario y tu clave. Todo lo que cargás queda a tu nombre. Si este celular no es tuyo, salí al terminar.</p><div class="btns"><a class="btn danger" href="/salir">Salir</a></div></div>` }
 function shUser(){ return `<div class="hd"><h2>Cambiar de usuario</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span>${u.n===S.user?'<span class="pill ok">Actual</span>':'<span class="q">›</span>'}</button>`).join("")}</div>
   <p class="note">Cada registro queda con el usuario que lo hizo. Por ahora se entra sin clave.</p>` }
@@ -1558,11 +1587,23 @@ function pm(v){ let s=String(v==null?"":v).trim().replace(/u\$s|usd|ars/gi,"").r
   if(s.includes(",")) s=s.replace(/\./g,"").replace(",",".");
   else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,"");
   if(!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN; const n=parseFloat(s); return isFinite(n)?n:NaN }
+/* Cantidades (auditoría STK-03 / FUN-07, B-14): mismo criterio que los montos. "1.000" son mil (antes se guardaba 1)
+   y un texto como "10abc" no se entiende (antes se guardaba 10). */
+function pq(v){ const s=String(v==null?"":v).trim().replace(/\s/g,""); if(!s)return NaN; if(!/^-?[\d.,]+$/.test(s))return NaN; return pm(s) }
 /* Lectura en vivo debajo del campo: "= $ 85.430". */
 function mhTxt(v,usd){ if(String(v==null?"":v).trim()==="")return ""; const n=pm(v); return isFinite(n)?"Se guarda: "+(usd?"U$S ":"$ ")+n.toLocaleString("es-AR",{maximumFractionDigits:2}):"No se entiende el número: usá solo cifras, punto para miles y coma para decimales" }
 function mh(v,usd){ return `<small class="mh${isFinite(pm(v))||String(v==null?"":v).trim()===""?"":" bad"}" aria-live="polite">${esc(mhTxt(v,usd))}</small>` }
 /* Montos chicos: se pide tocar Guardar dos veces, para que "85.430" escrito de otra forma no pase como $ 85. */
 let lowOk=null;
+/* Avisos que se confirman tocando Guardar otra vez (auditoría B-12): factura repetida, pago mayor que la deuda. */
+let dosOk=null;
+function dosVeces(key,msg){ if(dosOk===key){dosOk=null;return true} dosOk=key; toast(msg,8000); return false }
+/* Número de factura comparable: "0001-00000123", "1-123" y "00001-00000123" son la misma. */
+/* Arqueo (auditoría FIN-07, B-13): lo cargado con fecha igual o anterior al último arqueo de esa cuenta no cambia el saldo.
+   La regla de fondo la define Administración; mientras tanto se avisa antes de guardar. */
+function avArqueo(m,key){ const c=ctaDe(m); if(!c)return true; const a=arqueosDe(c)[0]; if(!a||!a.fecha||(m.fecha||"")>a.fecha)return true;
+  return dosVeces("arq:"+key+":"+c+":"+m.fecha,"Hay un arqueo de "+CTAS[c]+" del "+fdate(a.fecha)+": lo que cargues con esa fecha o antes no cambia el saldo de la cuenta. Si está bien, tocá Guardar de nuevo.") }
+function nroCmp(v){ const p=String(v||"").split(/\D+/).filter(Boolean).map(x=>String(+x)); return p.join("-") }
 function okChico(m,key){ if(!(m>0&&m<1000))return true; if(lowOk===key+":"+m){lowOk=null;return true} lowOk=key+":"+m; toast("Es un monto chico: "+money(m)+". Si está bien, tocá Guardar de nuevo.",6000); return false }
 function saveCx(){ls("fq_cx",S.cx)}
 /* Error marcado en el mismo campo (borde rojo + texto debajo) además del aviso; se limpia al escribir. */
@@ -1589,7 +1630,18 @@ function cxAdd(id,q){const it=S.cx.items.find(x=>x.id===id); if(it)it.q+=q; else
 const A={
   go(b){S.view=b.dataset.v;S.sub=b.dataset.s||null;render();window.scrollTo(0,0)},
   fstock(b){S.view="stock";S.fStock=b.dataset.f;render()},
-  user(){ if(MED){location.href="/m/salir";return} openSheet(shUser)},
+  user(){ if(MED){location.href="/m/salir";return} if(YO){openSheet(shYo);return} openSheet(shUser)},
+  async usrcarga(){ UADM.st="cargando"; try{ const r=await fetch("/api/dir/usuarios",{credentials:"same-origin"}); if(r.status===403){UADM.st="clave";render();return} if(!r.ok)throw 0; const j=await r.json(); UADM.list=j.usuarios; UADM.comun=j.claveComun; UADM.st="ok" }catch(e){UADM.st="error"} render() },
+  async usrop(b){ const a=b.dataset.acc, n=b.dataset.n||"", body={accion:a,nombre:n};
+    if(a==="crear"){ body.nombre=($("#u-nom")?.value||"").trim(); body.rol=$("#u-rol")?.value||""; if(!body.nombre){toast("Escribí el nombre.");return} }
+    if(a==="clave-comun"){ body.activa=b.dataset.v==="1"; if(!body.activa&&!confirmar("¿Apagar la clave del equipo? Desde ese momento solo se entra con usuario y clave propios, y quien siga con la clave del equipo queda afuera.",b))return }
+    if(a==="clave"&&UADM.list.find(u=>u.nombre===n&&u.clave)&&!confirmar("¿Generar una clave nueva para "+n+"? La anterior deja de servir y se cierra su sesión en todos los celulares.",b))return;
+    if(a==="desactivar"&&!confirmar("¿Desactivar a "+n+"? No va a poder entrar. Lo que cargó queda igual.",b))return;
+    const r=await fetch("/api/dir/usuario",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).catch(()=>null);
+    const j=r?await r.json().catch(()=>({})):{}; if(!r||!r.ok){toast(j.error||"No se pudo. Revisá la conexión.");return}
+    if(j.clave) openSheet(()=>`<div class="hd"><h2>Clave de ${esc(body.nombre)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div><div class="card"><p class="note">Anotala y pasásela a ${esc(body.nombre)} en persona. No se vuelve a mostrar: si se pierde, se genera otra.</p><p style="font-size:28px;font-weight:700;letter-spacing:2px;margin:12px 0">${esc(j.clave)}</p><p class="note">Entra en ${esc(location.origin)} con el usuario <b>${esc(body.nombre)}</b> y esta clave.</p></div>`);
+    else toast("Listo.");
+    A.usrcarga() },
   userpick(b){S.user=b.dataset.n;ls("fq_user",S.user);closeSheet();S.view="inicio";S.sub=null;S.pedTab="lista";S.cta={med:null};render();toast("Entraste como "+S.user+".")},
   close(){closeSheet()},
   rctodo(){ for(const i of document.querySelectorAll("[data-rcq]")) i.value=i.dataset.rcq },
@@ -1615,7 +1667,7 @@ const A={
   cccomp(b){openSheet(shComp(b.dataset.id))},
   async compok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada"){toast("Este canasto ya está cerrado.");return}
-    const id=+($("#comp-prod")?.value||0), q=pf($("#comp-q")?.value||""); if(!P[id]){toast("Elegí el insumo.");return} if(!(q>0)){toast("Falta la cantidad.");return}
+    const id=+($("#comp-prod")?.value||0), q=pq($("#comp-q")?.value||""); if(!P[id]){toast("Elegí el insumo.");return} if(!(q>0)){toast("Falta la cantidad.");return}
     const sel=[...document.querySelectorAll("[data-compcx]")].filter(i=>i.checked).map(i=>i.dataset.compcx); if(sel.length<2){toast("Marcá al menos dos cirugías. Si lo usó un solo paciente, cargalo en su cirugía.");return}
     const parte=Math.round(q/sel.length*10000)/10000, ts=new Date().toISOString(); let ok=true;
     for(const cid of sel){ const c=S.mov.find(x=>x.id===cid); if(!c)continue;
@@ -1626,19 +1678,19 @@ const A={
   cccerrar(b){openSheet(shCCCierre(b.dataset.id))},
   async ccok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada")return; const dev=[];
-    for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
+    for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pq(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
     if(await updDoc("mov",m.id,{estado:"cerrada",dev,cierre:{por:S.user,ts:new Date().toISOString()}})){ const n=cxDif({...m,estado:"cerrada",dev}).length; closeSheet(); toast(n?"Canasto cerrado con "+n+" diferencia(s). Quedan en Control de stock.":"Canasto cerrado. Todo coincide."); render() } },
   cxcorr(b){openSheet(shCorr(b.dataset.id))},
   async corrok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.estado!=="cerrada"||m.anul)return;
     const mot=($("#corr-mot")?.value||"").trim(); if(!mot){toast("Escribí el motivo de la corrección.");return}
-    const dev=[]; for(const i of document.querySelectorAll("[data-cdev]")){ const v=i.value.trim()===""?"0":i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades.");return} if(c>0)dev.push([+i.dataset.cdev,c]) }
+    const dev=[]; for(const i of document.querySelectorAll("[data-cdev]")){ const v=i.value.trim()===""?"0":i.value, c=pq(v); if(!(c>=0)){toast("Revisá las cantidades.");return} if(c>0)dev.push([+i.dataset.cdev,c]) }
     const a=cxMap(m.dev),d=cxMap(dev); if(![...new Set([...Object.keys(a),...Object.keys(d)])].some(i=>(a[i]||0)!==(d[i]||0))){toast("No cambiaste ninguna cantidad.");return}
     const corr=[...(m.corr||[]),{por:S.user,ts:new Date().toISOString(),motivo:mot,antes:m.dev||[],despues:dev}];
     if(await updDoc("mov",m.id,{dev,corr})){ const n=cxDif({...m,dev}).length; openSheet(m.t==="cxc"?shCC(m.id):shMov(m.id)); toast(n?"Corregido. Quedan "+n+" diferencia(s).":"Corregido. Ahora todo coincide."); render() } },
   async cierreok(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.estado!=="consumo")return; const dev=[];
-    for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pf(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
+    for(const i of document.querySelectorAll("[data-dev]")){ const v=i.value.trim()===""?i.placeholder:i.value, c=pq(v); if(!(c>=0)){toast("Revisá las cantidades devueltas.");return} if(c>0)dev.push([+i.dataset.dev,c]) }
     if(await updDoc("mov",m.id,{estado:"cerrada",dev,cierre:{por:S.user,ts:new Date().toISOString()}})){ const n=cxDif({...m,estado:"cerrada",dev}).length; const pl=m.esp==="Plástica"; closeSheet(); toast((n?"Cerrada con "+n+" diferencia(s). Quedan en Control de stock.":"Cirugía cerrada. Todo coincide.")+(pl&&!can("fact")?" La liquidación ya está lista para cobrar en administración.":"")); render(); if(pl&&can("fact"))openSheet(shLiqCx(m.id)) }
   },
   async cxsave(b){
@@ -1649,6 +1701,7 @@ const A={
       return }
     if(paso==="cc"){ const c0=S.mov.find(x=>x.id===d.cc); if(!c0||c0.anul||c0.estado!=="entregada"){toast("El canasto ya está cerrado o anulado.");return}
       if(!d.pac.trim()){bad("#cx-pac","Falta el paciente.");return} }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha||"")){bad("#cx-fecha","Falta la fecha de la cirugía.");return}
     if(!d.cirujano.trim()){bad("#cx-cir","Falta el cirujano.");return}
     const hdr={fecha:d.fecha,qx:d.qx,esp:d.esp,cirujano:d.cirujano.trim(),proc:d.proc.trim(),pac:d.pac.trim(),mod:d.mod||""};
     const moS=modById(d.mod); if(moS){hdr.modP=modPrecio(d.esp,moS.id); if(d.esp==="Plástica")hdr.ivaPl=ivaPlPct()}
@@ -1684,15 +1737,15 @@ const A={
   ingx(){S.ing.prod=null;render()},
   ingfrom(b){S.ing.prod=+b.dataset.id;closeSheet();S.view="mas";S.sub="ing";render()},
   async ingsave(){
-    if(needUser())return; const d=S.ing, c=pf(d.cant);
-    if(!(c>0)){bad("#ing-cant","Falta la cantidad.");return}
+    if(needUser())return; const d=S.ing, c=pq(d.cant);
+    if(!(c>0)){bad("#ing-cant",String(d.cant||"").trim()?"No se entiende la cantidad: usá solo números (1.000 = mil).":"Falta la cantidad.");return}
     const pr=pm(d.precio); if(String(d.precio).trim()!==""&&!(pr>0)){bad("#ing-precio","No se entiende el precio. Usá punto para miles y coma para decimales.");return}
     { const ant=cIva(d.prod); if(pr>0&&ant>0&&(pr<ant/5||pr>ant*5)&&lowOk!=="ing:"+pr){ lowOk="ing:"+pr; toast("El precio ("+money(pr)+") es muy distinto del último ("+money(ant)+"). Si está bien, tocá Guardar de nuevo.",6000); return } }
     const ok=await addDoc("mov",{t:"ing",prov:d.prov,remito:d.remito.trim(),prod:d.prod,cant:c,lote:d.lote.trim(),venc:d.venc,precio:pr>0?pr:Math.round(cIva(d.prod)*100)/100});
     if(ok){S.ing={prov:d.prov,remito:d.remito,prod:null,cant:"",lote:"",venc:"",precio:""};toast("Ingreso guardado.");render()}
   },
   async ajsave(b){
-    if(needUser())return; const id=+b.dataset.id, tipo=$("#aj-tipo").value, c=pf($("#aj-cant").value), mot=$("#aj-mot").value.trim();
+    if(needUser())return; const id=+b.dataset.id, tipo=$("#aj-tipo").value, c=pq($("#aj-cant").value), mot=$("#aj-mot").value.trim();
     if(!(c>=0)||(tipo!=="Conteo de inventario"&&!(c>0))){toast("Revisá la cantidad.");return}
     if(!mot){toast("El motivo es obligatorio.");return}
     const delta=tipo==="Conteo de inventario"?c-C.st[id]:tipo==="Devolución a stock"?c:-c;
@@ -1701,10 +1754,10 @@ const A={
   pedx(){S.ped.prod=null;render()},
   pedfrom(b){S.ped.prod=+b.dataset.id;closeSheet();S.view="pedidos";S.sub=null;render()},
   async pedadd(){
-    if(needUser())return; const d=S.ped,c=String(d.cant).trim()===""?null:pf(d.cant); if(c!==null&&!(c>0)){toast("Revisá la cantidad, o dejala vacía.");return}
+    if(needUser())return; const d=S.ped,c=String(d.cant).trim()===""?null:pq(d.cant); if(c!==null&&!(c>0)){toast("Revisá la cantidad, o dejala vacía.");return}
     if(await addDoc("mov",{t:"ped",prod:d.prod,cant:c,prov:d.prov,especial:!!d.esp,estado:"pendiente"})){S.ped={prod:null,cant:"",prov:d.prov,esp:false};toast("Anotado en la lista.");render()}
   },
-  async minok(b){ if(needUser())return; const id=+b.dataset.id, el=document.getElementById("min-"+id), v=Math.round(pf(el?.value||""));
+  async minok(b){ if(needUser())return; const id=+b.dataset.id, el=document.getElementById("min-"+id), v=Math.round(pq(el?.value||""));
     if(!(v>=0)){toast("Escribí un número.");return} if(await addDoc("mov",{t:"min",mins:{[id]:v},motivo:MIN_SUG[id]&&v===MIN_SUG[id][0]?"Sugerido aprobado":"Cargado a mano"})){toast("Mínimo guardado.");if(!$("#sheet").hidden)openSheet(shProd(id));render()} },
   async minauto(b){ if(needUser())return; const id=+b.dataset.id; if(await addDoc("mov",{t:"min",mins:{[id]:""},motivo:"Vuelve al automático"})){toast("Vuelve al mínimo automático.");if(!$("#sheet").hidden)openSheet(shProd(id));render()} },
   async minall(b){ if(needUser())return; if(b.dataset.ok===undefined){S.minAll=true;render();return} if(b.dataset.ok!=="1"){S.minAll=false;render();return}
@@ -1720,7 +1773,7 @@ const A={
     toast(err?n+" subidos, "+err+" no se pudieron subir. Probá de nuevo.":n+" registro(s) subidos. Ya los ve todo el equipo."); render() },
   librosel(b){S.libro=+b.dataset.id;render()},
   async cntsave(){ if(needUser())return; let n=0;
-    for(const i of document.querySelectorAll("[data-cnt]")){ const v=i.value.trim(); if(v==="")continue; const c=pf(v), id=+i.dataset.cnt; if(!(c>=0)){toast("Revisá las cantidades.");return}
+    for(const i of document.querySelectorAll("[data-cnt]")){ const v=i.value.trim(); if(v==="")continue; const c=pq(v), id=+i.dataset.cnt; if(!(c>=0)){toast("Revisá las cantidades.");return}
       if(await addDoc("mov",{t:"cnt",prod:id,cont:c,sis:C.st[id],fecha:today()})) n++ }
     if(!n){toast("Anotá al menos una cantidad.");return} toast(n+" producto(s) contados."); render() },
   async cntrec(b){ if(needUser())return; if(await updDoc("mov",b.dataset.id,{res:{a:"rec",por:S.user,ts:new Date().toISOString()}})){toast("Recuento pedido: aparece en el conteo del día.");render()} },
@@ -1823,6 +1876,7 @@ const A={
     if(await addDoc("mov",{t:"mcargo",med:S.cta.med,tipo,fecha,pac,monto,nota:$("#cg-nota").value.trim()})){toast("Cargo guardado.");render()} },
   async ctapago(){ if(needUser()||!can("admin"))return; const monto=pm($("#cp-monto").value), fecha=$("#cp-fecha").value;
     if(!fecha){toast("Falta la fecha.");return} if(!(monto>0)){bad("#cp-monto",$("#cp-monto").value.trim()?"No se entiende el monto.":"Falta el monto.");return} if(!okChico(monto,"cp"))return;
+    { const l=ctaLineas(S.cta.med), deuda=l.length?l[l.length-1].s:0; if(monto>Math.max(0,deuda)*1.05+1&&!dosVeces("cp:"+S.cta.med+":"+monto,"El pago ("+money(monto)+") es mayor que lo que debe "+S.cta.med+" ("+money(Math.max(0,deuda))+"). Queda saldo a favor. Si está bien, tocá Registrar de nuevo."))return }
     const c=await tomarComp("#cp-comp");
     if(await addDoc("mov",{t:"mcobro",med:S.cta.med,fecha,monto,medio:$("#cp-medio").value,...chqLeer("cp",$("#cp-medio").value),...c})){toast("Pago registrado.");render()} },
   liqmed(b){S.liq.med=b.dataset.n||null;render();window.scrollTo(0,0)},
@@ -1855,7 +1909,7 @@ const A={
     if(await updDoc("mov",b.dataset.id,{aut:{quien:q,por:S.user,ts:new Date().toISOString()}})){toast("Autorización registrada.");openSheet(shOc(b.dataset.id));render()} },
   async ocrec(b){
     if(needUser())return; const o=ocById(b.dataset.id); if(!o)return; const rem=$("#rc-rem")?.value.trim()||""; let n=0;
-    const rows=o.lines.map((l,i)=>({l,q:pf($("#rc-q-"+i)?.value||""),lote:$("#rc-l-"+i)?.value.trim()||"",venc:$("#rc-v-"+i)?.value||""})).filter(x=>x.q>0);
+    const rows=o.lines.map((l,i)=>({l,q:pq($("#rc-q-"+i)?.value||""),lote:$("#rc-l-"+i)?.value.trim()||"",venc:$("#rc-v-"+i)?.value||""})).filter(x=>x.q>0);
     if(!rows.length){toast("Cargá la cantidad que llegó en al menos un producto.");return}
     for(const x of rows){ if(await addDoc("mov",{t:"ing",prov:o.prov,remito:rem,prod:x.l[0],cant:x.q,lote:x.lote,venc:x.venc,precio:x.l[2],oc:o.id})) n++ }
     closeSheet(); openSheet(shOc(o.id)); toast(n+" producto(s) ingresados al stock."); render();
@@ -1885,6 +1939,8 @@ const A={
     if(x.any&&Math.abs(tot-x.t)>1){bad("#fac-total","El detalle de impuestos suma "+money(x.t)+" y el total es "+money(tot)+". Revisalo.");return}
     const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra; if(d.i_tipo&&d.i_tipo!=="Factura")imp.tipo=d.i_tipo; if(d.i_vto)imp.vto=d.i_vto;
     const nf=nroFac(d.nro); if(nf)d.nro=nf.pv+"-"+nf.nro; else if(d.i_letra&&String(d.nro||"").trim()){bad("#fac-nro","Con letra cargada, escribí el número como punto de venta y número: 00001-00000123.");return}
+    { const nc=nroCmp(d.nro), rep=nc&&vivos("fac").find(f=>f.prov===d.prov&&nroCmp(f.nro)===nc);
+      if(rep&&!dosVeces("fac:"+d.prov+":"+nc,"Ya hay una factura "+rep.nro+" de "+d.prov+" ("+money(rep.total)+", "+fdate(rep.fecha)+"). Si es otra factura, tocá Guardar de nuevo.")){const el=$("#fac-nro");if(el)el.focus();return} }
     let foto=d.foto||"", fotoTipo=d.fotoTipo||""; const fi=$("#fac-foto"); 
     if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); const r=await subirComp(fi.files[0]); foto=r.id; fotoTipo=r.tipo }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
     if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto,...(fotoTipo?{fotoTipo}:{}),...(d.leida?{leida:d.leida}:{}),...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
@@ -1892,6 +1948,7 @@ const A={
   async pagosave(b){
     if(needUser())return; const f=ocById(b.dataset.id); if(!f)return; const saldo=f.total-facPagado(f);
     const m=$("#pg-monto").value.trim()?pm($("#pg-monto").value):Math.round(saldo*100)/100; if(!(m>0)){bad("#pg-monto","Revisá el monto.");return} if(!okChico(m,"pg"))return;
+    if(m>saldo+1&&!dosVeces("pg:"+f.id+":"+m,"El pago ("+money(m)+") es mayor que lo que falta pagar de esta factura ("+money(saldo)+"). Si está bien, tocá de nuevo."))return;
     if(await addDoc("mov",{t:"pago",fac:f.id,prov:f.prov,monto:m,fecha:$("#pg-fecha").value,medio:$("#pg-medio").value,...chqLeer("pg",$("#pg-medio").value)})){toast("Pago registrado.");openSheet(shFac(f.id));render()}
   },
   async anular(b){
@@ -1899,6 +1956,7 @@ const A={
     const propiaSinPedir=m.t==="oc"&&m.por===S.user&&ocParaPedir(m), deLista=m.t==="ped"&&can("armaoc");
     if(!(propiaSinPedir||deLista)&&(!(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro","egr","ingr"].includes(m.t)&&!can("admin")))){toast("Tu usuario no puede anular este registro.");return}
     if(m.t==="cxc"&&ccHijas(m.id).length){toast("Primero anulá las cirugías cargadas en este canasto.");return}
+    if(m.t==="fac"){ const pg=vivos("pago").filter(p=>p.fac===m.id); if(pg.length){toast("Esta factura tiene "+pg.length+" pago(s) por "+money(pg.reduce((a,p)=>a+p.monto,0))+". Primero anulá esos pagos (o registralos en la factura correcta) y después anulá la factura.",9000);return} }
     let mot=m.t==="ped"?"Quitado de la lista":($("#an-mot")?.value.trim()||"");
     if(!mot){toast("El motivo es obligatorio.");return}
     if(await updDoc("mov",m.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:mot}})){toast(m.t==="ped"?"Quitado.":"Registro anulado."); if(m.t==="oc"){for(const x of S.mov.filter(x=>x.t==="ped"&&x.oc===m.id))await updDoc("mov",x.id,{estado:"pendiente",oc:""})} if(m.t!=="ped")closeSheet(); render()}
@@ -1924,7 +1982,7 @@ const isBlob=v=>/^[0-9a-f]{32}$/.test(v||"");
 function cajaMes(mes){ const out=[];
   for(const m of S.mov){ const f=(m.fecha||(m.ts||"").slice(0,10)); if(!f.startsWith(mes))continue;
     if(m.t==="egr") out.push({m,f,sal:1,ars:m.usd?0:m.monto,usd:m.usd||0,txt:m.concepto||m.cat||"Salida",quien:m.aquien,cat:m.cat||"Sin categoría"});
-    else if(m.t==="pago") out.push({m,f,sal:1,ars:m.monto,usd:0,txt:"Pago a proveedor de farmacia",quien:m.prov,cat:"Proveedores de farmacia",prov:1});
+    else if(m.t==="pago"&&m.medio!=="Cuenta corriente") out.push({m,f,sal:1,ars:m.monto,usd:0,txt:"Pago a proveedor de farmacia",quien:m.prov,cat:"Proveedores de farmacia",prov:1});
     else if(m.t==="mcobro") out.push({m,f,sal:0,ars:m.usd?0:m.monto,usd:m.usd||0,txt:"Pago del médico"+(m.pac?" · "+m.pac:""),quien:m.med,cat:"Cobros a médicos"});
     else if(m.t==="ingr") out.push({m,f,sal:0,ars:m.usd?0:m.monto,usd:m.usd||0,txt:m.concepto||"Otra entrada",quien:m.de,cat:"Otras entradas"}) }
   return out.sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:(a.m.ts||"")<(b.m.ts||"")?1:-1) }
@@ -2275,11 +2333,13 @@ Object.assign(A,{
   cajaver(b){openSheet(shCaja(b.dataset.id))},
   async cajaegr(){ if(needUser()||!can("caja"))return; const d=S.caja.e, monto=pm(d.monto), usd=d.moneda==="USD", tc=usd&&String(d.tc||"").trim()?pm(d.tc):0;
     if(!d.fecha){toast("Falta la fecha.");return} if(!(monto>0)){bad('[data-caja="e.monto"]',String(d.monto).trim()?"No se entiende el monto.":"Falta el monto.");return} if(!usd&&!okChico(monto,"egr"))return; if(usd&&!(tc>=0)){toast("Revisá la cotización.");return} if(!d.aquien.trim()){bad('[data-caja="e.aquien"]',"Falta a quién se le pagó.");return} if(!d.concepto.trim()&&!d.cat.trim()){bad('[data-caja="e.concepto"]',"Falta el concepto.");return}
+    if(!avArqueo({fecha:d.fecha,medio:d.medio,usd:usd?monto:0},"egr"))return;
     const c=await tomarComp("#cj-comp");
     if(await addDoc("mov",{t:"egr",fecha:d.fecha,...(usd?{usd:monto,tc:tc>0?tc:0,monto:tc>0?Math.round(monto*tc*100)/100:0}:{monto}),aquien:d.aquien.trim(),concepto:d.concepto.trim(),cat:d.cat.trim(),medio:d.medio,...chqLeer("cje",d.medio,d),fact:d.fact,fijo:!!d.fijo,nota:d.nota.trim(),...c})){S.caja.e=cajaNuevaE();toast("Salida guardada.");render()} },
   async cajaing(){ if(needUser()||!can("caja"))return; const d=S.caja.i, v=pm(d.monto), usd=d.moneda==="USD", tc=usd?pm(d.tc):NaN;
     if(!d.fecha){toast("Falta la fecha.");return} if(!(v>0)){bad('[data-caja="i.monto"]',String(d.monto).trim()?"No se entiende el monto.":"Falta el monto.");return} if(!usd&&!okChico(v,"ingr"))return; if(usd&&d.tc.trim()&&!(tc>0)){toast("Revisá la cotización.");return}
     if(d.tipo==="med"&&!d.med.trim()){toast("Falta el cirujano.");return} if(d.tipo!=="med"&&!d.de.trim()){toast("Falta de quién.");return}
+    if(!avArqueo({fecha:d.fecha,medio:d.medio,usd:usd?v:0},"ingr"))return;
     const c=await tomarComp("#cj-comp"), mon=usd?{usd:v,tc:tc>0?tc:0,monto:tc>0?Math.round(v*tc*100)/100:0}:{monto:v};
     const doc=d.tipo==="med"?{t:"mcobro",med:d.med.trim(),pac:d.pac.trim(),fecha:d.fecha,medio:d.medio,...chqLeer("cji",d.medio,d),fact:d.fact,nota:d.nota.trim(),...mon,...c}:{t:"ingr",de:d.de.trim(),concepto:d.nota.trim(),fecha:d.fecha,medio:d.medio,...chqLeer("cji",d.medio,d),fact:d.fact,...mon,...c};
     if(await addDoc("mov",doc)){S.caja.i=cajaNuevaI();toast("Entrada guardada.");render()} },
@@ -2316,7 +2376,12 @@ document.addEventListener("click",e=>{
   if(e.target.id==="sheet"){closeSheet();return}
   const b=e.target.closest("[data-a]"); if(!b||b.disabled)return;
   const nd=NEED[b.dataset.a]; if(nd&&!can(nd)){toast("Tu usuario no tiene permiso para esto.");return}
-  const f=A[b.dataset.a]; if(f)f(b);
+  /* Doble toque (auditoría FIN-01, B-11): mientras una acción que guarda está trabajando (por ejemplo subiendo la foto del
+     comprobante) el botón queda trabado y un segundo toque no vuelve a guardar. */
+  if(b.dataset.busy)return;
+  const f=A[b.dataset.a]; if(!f)return; const r=f(b);
+  if(r&&typeof r.then==="function"){ b.dataset.busy="1"; b.setAttribute("aria-busy","true"); b.disabled=true;
+    r.catch(err=>{console.error(err);toast("No se pudo completar. Probá de nuevo.")}).finally(()=>{ delete b.dataset.busy; b.removeAttribute("aria-busy"); b.disabled=false }) }
 });
 document.addEventListener("input",e=>{
   const t=e.target, d=t.dataset;
@@ -2332,7 +2397,7 @@ document.addEventListener("input",e=>{
   else if(d.ped){ S.ped[d.ped]=t.value }
   else if(d.pedchk){ S.ped.esp=t.checked }
   else if(d.fac){ S.fac[d.fac]=t.value; if(/^i_|^total$/.test(d.fac)){ const o=$("#fac-imps"); if(o)o.innerHTML=facImpTxt(S.fac) } }
-  else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pf(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
+  else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pq(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
 document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=S.cx.esp==="Oftalmología"?"of":"";saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
@@ -2340,7 +2405,7 @@ document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1")
   const mf=e.target.dataset.movf; if(mf){ S.movF[mf]=e.target.value; render() }
   const cs=e.target.dataset.ctrlset; if(cs){ if(!can("ctrl"))return; const pid=+cs; addDoc("mov",{t:"ctrl",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const pp=e.target.dataset.pedprov; if(pp&&e.target.value){ updDoc("mov",pp,{prov:e.target.value}).then(()=>render()) }
-  const pc=e.target.dataset.pedcant; if(pc){ const m=S.mov.find(x=>x.id===pc); if(!m||needUser())return; const v=e.target.value.trim(), c=v===""?null:pf(v);
+  const pc=e.target.dataset.pedcant; if(pc){ const m=S.mov.find(x=>x.id===pc); if(!m||needUser())return; const v=e.target.value.trim(), c=v===""?null:pq(v);
     if(c!==null&&!(c>0)){toast("Revisá la cantidad.");e.target.value=m.cant>0?num(m.cant):"";return}
     if((m.cant||null)===c)return;
     updDoc("mov",pc,{cant:c,camb:[...(m.camb||[]),{por:S.user,ts:new Date().toISOString(),antes:m.cant??null,despues:c}]}).then(ok=>{if(ok)toast("Cantidad actualizada.");render()}) } });
@@ -2499,17 +2564,20 @@ function vDir(){
   const body={sem:vDirSem,eq:vDirEq,apo:vDirApo,hora:vDirHora,simu:vDirSimu,tie:vDirTie,ins:vDirIns,mod:vDirMod,dat:vDirDat}[DIR.tab]();
   const f=dFaltan();
   return hd+`<div class="seg" style="flex-wrap:wrap">${tabs.map(t=>`<button data-a="dirtab" data-t="${t[0]}" aria-pressed="${DIR.tab===t[0]}">${t[1]}</button>`).join("")}</div></div>`
+    +(DIR.tab!=="dat"&&DIR.tab!=="tie"&&DIR.tab!=="ins"?`<p class="note"><span class="pill">Modelo</span> Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.</p>`:"")
     +(f.length&&DIR.tab!=="dat"?`<p class="note"><span class="pill warn">Cálculo incompleto</span> faltan ${f.length} dato(s): el detalle está abajo.</p>`:"")+body
     +(f.length&&DIR.tab!=="dat"?`<details class="fold"><summary>Qué datos faltan (${f.length})</summary><p class="note">${f.map(esc).join(" · ")}.</p><div class="btns"><button class="btn" data-a="dirtab" data-t="dat">Cargar datos</button></div></details>`:"");
 }
 function vDirSem(){
-  const hoy=dHoyMes(), ops=[hoy,dMesMas(hoy,1),dMesMas(hoy,2)]; if(!DIR.mes)DIR.mes=ops[0]; /* abre en el mes actual (Juan, 2026-12-11) */ const p=dProy(DIR.mes);
-  const txt={ok:"Verde: cubre los gastos",warn:"Amarillo: pérdida chica",crit:"Rojo: pérdida grande",mute:"Sin gastos fijos cargados"}[p.color];
+  const hoy=dHoyMes(), ops=[hoy,dMesMas(hoy,1),dMesMas(hoy,2)]; if(!DIR.mes)DIR.mes=ops[0]; /* abre en el mes actual (Juan, 2026-12-11) */ const p=dProy(DIR.mes), falta=dFaltan().length>0;
+  /* Con datos incompletos no se muestra un color que parezca seguro (auditoría BI-03, B-16). */
+  if(falta) p.color="mute";
+  const txt=falta?"Sin color: faltan datos para calcularlo":{ok:"Verde: cubre los gastos",warn:"Amarillo: pérdida chica",crit:"Rojo: pérdida grande",mute:"Sin gastos fijos cargados"}[p.color];
   const col={ok:"var(--ok)",warn:"var(--warn)",crit:"var(--crit)",mute:"var(--muted)"}[p.color];
   return `<div class="sec"><div class="seg">${ops.map(m=>`<button data-a="dirmes" data-m="${m}" aria-pressed="${DIR.mes===m}">${dMesTxt(m)}</button>`).join("")}</div>
   <div class="card" style="display:flex;gap:14px;align-items:center"><span style="width:64px;height:64px;border-radius:50%;background:${col};flex:none" aria-hidden="true"></span>
     <div><div style="font-weight:700;font-size:17px">${txt}</div><div class="note">${dMesTxt(DIR.mes)} · ${Math.round(p.N)} cirugías proyectadas</div>
-    <div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${p.F>0?(p.res>=0?"Gana ":"Pierde ")+money(Math.abs(p.res)):"—"}</div>
+    <div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${p.F>0?(falta?"≈ ":"")+(p.res>=0?"Gana ":"Pierde ")+money(Math.abs(p.res)):"—"}</div>${falta&&p.F>0?`<div class="note">Número aproximado: se calculó con datos que faltan cargar.</div>`:""}
     ${p.cob!=null?`<div class="note">El margen de las cirugías cubre el ${pct(p.cob)} de los gastos fijos (${money(p.F)}).</div>`:""}</div></div>
   <div class="list">${DG.map(([g,l])=>{const o=p.out[g];return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">${o.de} · margen ${money(o.m)} por cirugía</span></span><span class="q">${num(Math.round(o.q*10)/10)}<small>${money(o.q*o.m)}</small></span></div>`}).join("")}</div>
   ${p.notas.map(n=>`<p class="note">${esc(n)}</p>`).join("")}
@@ -2608,7 +2676,10 @@ function dLista(pre){ const o=[]; for(const k in DIR.cfg){ if(!k.startsWith(pre+
 function dGr(m){ return /devoto/i.test(m.cirujano||"")?"dev":m.esp==="Oftalmología"?"of":"pl" }
 function dCx(mes){ return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&(!mes||(m.fecha||"").slice(0,7)===mes)) }
 // Una cirugía es de un médico si todas las palabras del nombre cargado aparecen en el cirujano de la hoja (sin acentos ni mayúsculas).
-function dEsDe(m,n){ const c=norm(m.cirujano||""), w=norm(n).split(/[^a-z0-9]+/).filter(x=>x.length>1); return w.length>0&&w.every(x=>c.includes(x)) }
+/* Aportes (auditoría BI-04, B-15): antes alcanzaba con que las palabras aparecieran dentro del nombre ("Dr. Gómez" contaba
+   las cirugías de "Alejandro Gómez Pérez"). Ahora tiene que ser el mismo nombre (sin "Dr."/"Dra."), o estar unido con un alias. */
+function dNom(n){ return norm(canon(String(n||"").trim())||"").split(/[^a-z0-9]+/).filter(x=>x&&!["dr","dra","doctor","doctora"].includes(x)).join(" ") }
+function dEsDe(m,n){ const a=dNom(m.cirujano), b=dNom(n); return !!b&&a===b }
 function dMesMenos(m,k){let [y,mm]=m.split("-").map(Number); mm-=k; while(mm<1){mm+=12;y--} return y+"-"+String(mm).padStart(2,"0")}
 function dCap(q,hi,hf,d){ q=q??dn("cap:q"); hi=hi??dn("cap:hi"); hf=hf??dn("cap:hf"); d=d??dn("cap:d"); return q>0&&hf>hi&&d>0?q*(hf-hi)*d:null }
 // Pérdida del mes: la cargada a mano; si no, mes cerrado con cirugías contadas; si no, la proyección del semáforo.
