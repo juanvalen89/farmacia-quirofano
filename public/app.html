@@ -814,6 +814,10 @@ function vOrdenes(){
 /* Detalle de impuestos de la factura de compra (pedido de Agustina, 2026-12-11): lo que necesitan los contadores para liquidar
    impuestos. Es opcional; si se carga, tiene que sumar el total. Se guarda en f.imp. Los campos exactos están por confirmar con los contadores. */
 const FAC_IMP=[["n21","Neto gravado 21 %"],["n105","Neto gravado 10,5 %"],["n27","Neto gravado 27 %"],["iva21","IVA 21 %"],["iva105","IVA 10,5 %"],["iva27","IVA 27 %"],["exe","Exento o no gravado"],["piva","Percepción de IVA"],["piibb","Percepción de Ingresos Brutos"],["otros","Otros impuestos"]];
+/* Datos que pide Xubio para importar la factura de compra (pedido de Juan 2026-12-12, prueba de API OK):
+   tipo de comprobante, número completo (punto de venta + número) y vencimiento del pago. Se guardan en f.imp.tipo / f.imp.vto. */
+const FAC_TIPOS=["Factura","Nota de débito","Nota de crédito","Recibo","Otro"];
+function nroFac(n){ const m=/^\s*(?:[ABCME]\s*-?\s*)?(\d{1,5})\s*-\s*(\d{1,8})\s*$/i.exec(n||""); return m?{pv:m[1].padStart(5,"0"),nro:m[2].padStart(8,"0")}:null }
 function cuitDe(prov){ const f=vivos("fac").filter(x=>x.prov===prov&&x.imp&&x.imp.cuit).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0]; return f?f.imp.cuit:"" }
 function facImpSuma(d){ let t=0, any=false, bad=""; for(const [k,lb] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(!v)continue; const n=pm(v); if(!isFinite(n)){bad=lb;continue} any=true; t+=n } return {t:Math.round(t*100)/100,any,bad} }
 function facImpTxt(d){ const x=facImpSuma(d), tot=pm(d.total); if(x.bad)return `<span class="pill crit">No se entiende: ${esc(x.bad)}</span>`; if(!x.any)return "";
@@ -857,7 +861,9 @@ function facLlenar(r){ const d=S.fac, hecho=[], ojo=[];
   else if(r.total>0){ d.total=numIn(r.total); hecho.push("total") }
   for(const k of FAC_IMP.map(x=>x[0])) d["i_"+k]=usd?"":numIn(r[k]);
   if(!usd&&FAC_IMP.some(x=>r[x[0]]))hecho.push("detalle de impuestos");
-  if(r.tipo&&r.tipo!=="Factura") ojo.push(`Es una <b>${esc(r.tipo)}</b>, no una factura: no la guardes como factura sin consultarlo.`);
+  if(r.tipo&&FAC_TIPOS.includes(r.tipo)){ d.i_tipo=r.tipo; hecho.push("tipo") }
+  if(/^\d{4}-\d{2}-\d{2}$/.test(r.vencimiento||"")){ d.i_vto=r.vencimiento; hecho.push("vencimiento") }
+  if(r.tipo&&r.tipo!=="Factura") ojo.push(`Es una <b>${esc(r.tipo)}</b>, no una factura: quedó marcado el tipo, pero la app la suma como deuda con el proveedor. Consultalo antes de guardar.`);
   if(r.es_comprobante===false) ojo.push("No parece una factura.");
   if(r.dudas) ojo.push("Dudas de la lectura: "+esc(r.dudas));
   if(r.qr) ojo.push("Se leyó el código QR: trae CUIT, número, fecha y total. Los netos, el IVA y las percepciones se cargan a mano.");
@@ -874,14 +880,17 @@ function vFacturas(){
     <div class="full btns"><button class="btn" data-a="facleer">${d.leyendo?"Leyendo…":"Leer los datos de la factura"}</button></div>
     ${d.lect?`<div class="banner full" aria-live="polite">${d.lect}</div>`:""}`:`<p class="note full">La foto de la factura se puede adjuntar cuando el prototipo se usa con datos compartidos.</p>`}
     <label class="f">Proveedor<select id="fac-prov" data-fac="prov" data-rr="3">${opts(PROVS,d.prov,"Elegir")}</select></label>
-    <label class="f">N° de factura<input id="fac-nro" data-fac="nro" value="${esc(d.nro)}"></label>
+    <label class="f">N° de factura<input id="fac-nro" data-fac="nro" value="${esc(d.nro)}" placeholder="00001-00000123"></label>
     <label class="f">Fecha<input type="date" id="fac-fecha" data-fac="fecha" value="${esc(d.fecha)}"></label>
     <label class="f">Total con IVA<input id="fac-total" inputmode="decimal" data-fac="total" data-m value="${esc(d.total)}">${mh(d.total)}</label>
-    <details class="fold full" ${FAC_IMP.some(x=>String(d["i_"+x[0]]||"").trim())||d.i_letra?"open":""}><summary>Detalle de impuestos (para los contadores)</summary><div class="form" style="padding:8px 0 0">
-      <label class="f">Letra<select data-fac="i_letra"><option value="">Sin indicar</option>${["A","B","C","M"].map(x=>`<option ${d.i_letra===x?"selected":""}>${x}</option>`).join("")}</select></label>
+    <details class="fold full" ${FAC_IMP.some(x=>String(d["i_"+x[0]]||"").trim())||d.i_letra||d.i_vto||(d.i_tipo&&d.i_tipo!=="Factura")?"open":""}><summary>Detalle de impuestos (para los contadores y Xubio)</summary><div class="form" style="padding:8px 0 0">
+      <label class="f">Tipo de comprobante<select data-fac="i_tipo">${FAC_TIPOS.map(x=>`<option ${(d.i_tipo||"Factura")===x?"selected":""}>${x}</option>`).join("")}</select></label>
+      <label class="f">Vence el pago<input type="date" data-fac="i_vto" value="${esc(d.i_vto||"")}"></label>
+      <label class="f">Letra<select data-fac="i_letra"><option value="">Sin indicar</option>${["A","B","C","M","E"].map(x=>`<option ${d.i_letra===x?"selected":""}>${x}</option>`).join("")}</select></label>
       <label class="f">CUIT del proveedor<input data-fac="i_cuit" inputmode="numeric" value="${esc(d.i_cuit||cuitDe(d.prov))}" placeholder="30-12345678-9"></label>
       ${FAC_IMP.map(([k,lb])=>`<label class="f">${lb}<input inputmode="decimal" data-fac="i_${k}" data-m value="${esc(d["i_"+k]||"")}">${mh(d["i_"+k]||"")}</label>`).join("")}
-      <p class="note full" id="fac-imps" aria-live="polite">${facImpTxt(d)}</p></div></details>
+      <p class="note full" id="fac-imps" aria-live="polite">${facImpTxt(d)}</p>
+      <p class="note full">Para pasarla a Xubio hacen falta tipo, letra, CUIT, el número completo (punto de venta y número, por ejemplo 00001-00000123), netos e IVA.</p></div></details>
     <label class="f full">Orden de compra<select id="fac-oc" data-fac="oc"><option value="">Sin orden asociada</option>${ocs.map(o=>`<option value="${o.id}" ${o.id===d.oc?"selected":""}>${esc(o.nro)} · ${esc(o.prov)} · ${money(ocTotal(o))}</option>`).join("")}</select></label>
     <div class="full"><button class="btn pri" data-a="facsave">Guardar factura</button></div></div></div>
   <div class="sec"><h3>Facturas</h3>${facs.length?`<div class="btns"><button class="btn sm" data-a="faccsv">Bajar facturas a Excel</button></div>`:""}<div class="list">${facs.length?facs.map(f=>{const c=facControl(f),s=f.total-facPagado(f);return `<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.prov)} · ${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)} · <span class="pill ${c[0]}">${esc(c[1])}</span></span></span><span class="q">${money(f.total)}<small><span class="pill ${s>0.5?"warn":"ok"}">${s>0.5?"Debe "+money(s):"Pagada"}</span></small></span></button>`}).join(""):`<div class="empty">Todavía no hay facturas cargadas.</div>`}</div>
@@ -1527,7 +1536,7 @@ function shFac(id){ return ()=>{
   return `<div class="hd"><h2>Factura ${esc(f.nro||"s/n")} · ${esc(f.prov)}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
   <div class="kpis"><div class="kpi"><b>${money(f.total)}</b><span>total · ${fdate(f.fecha)}</span></div><div class="kpi ${saldo>0.5?"warn":""}"><b>${money(saldo)}</b><span>${saldo>0.5?"pendiente de pago":"pagada"}</span></div></div>
   <div class="card"><span class="pill ${c[0]}">${esc(c[1])}</span>${oc?`<p class="note">${esc(oc.nro)}: pedido ${money(ocTotal(oc))} · recibido ${money(ocRecVal(oc))} · facturado ${money(f.total)}</p>`:`<p class="note">Sin orden asociada: no hay contra qué comparar.</p>`}<p class="note">Cargó ${esc(f.por)} el ${fdate(f.ts)}.</p></div>
-  ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Letra",f.imp.letra],["CUIT",f.imp.cuit],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
+  ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Tipo",f.imp.tipo||"Factura"],["Letra",f.imp.letra],["CUIT",f.imp.cuit],["Vence el pago",f.imp.vto?fdate(f.imp.vto):""],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
   ${/^[0-9a-f]{32}$/.test(f.foto||"")?(/pdf/.test(f.fotoTipo||"")?`<p><a class="btn" href="/_blob/${f.foto}" target="_blank" rel="noopener">Ver la factura (PDF)</a></p>`:`<a href="/_blob/${f.foto}" target="_blank" rel="noopener"><img src="/_blob/${f.foto}" alt="Foto de la factura" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></a><p class="note"><a href="/_blob/${f.foto}" target="_blank" rel="noopener">Abrir el archivo</a></p>`):""}${f.leida?`<p class="note">Datos leídos ${f.leida==="qr"?"del código QR":"con IA"} y revisados por quien la cargó.</p>`:""}
   <div class="sec"><h3>Pagos</h3><div class="list">${pag.length?pag.map(p=>`<div class="row"><span class="g"><span class="n">${esc(p.medio)}</span><br><span class="s">${fdate(p.fecha)}${chqTxt(p)?" · "+esc(chqTxt(p)):""} · registró ${esc(p.por)}</span></span><span class="q">${money(p.monto)}</span></div>`).join(""):`<div class="empty">Sin pagos registrados.</div>`}</div>
   ${saldo>0.5?`<div class="card form"><label class="f">Monto<input id="pg-monto" inputmode="decimal" data-m placeholder="${Math.round(saldo)}">${mh("")}</label><label class="f">Fecha<input type="date" id="pg-fecha" value="${today()}"></label><label class="f full">Medio de pago<select id="pg-medio" data-chq="pg">${opts(["Transferencia","Cuenta corriente","Cheque","E-cheq","Efectivo"],"Transferencia")}</select></label>${chqCampos("pg","Transferencia")}<div class="full"><button class="btn pri" data-a="pagosave" data-id="${f.id}">Registrar pago</button></div></div>`:""}</div>
@@ -1851,9 +1860,10 @@ const A={
     for(const x of rows){ if(await addDoc("mov",{t:"ing",prov:o.prov,remito:rem,prod:x.l[0],cant:x.q,lote:x.lote,venc:x.venc,precio:x.l[2],oc:o.id})) n++ }
     closeSheet(); openSheet(shOc(o.id)); toast(n+" producto(s) ingresados al stock."); render();
   },
-  faccsv(){ const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"', out=[["Fecha","Proveedor","CUIT","Letra","Número",...FAC_IMP.map(x=>x[1]),"Total","Pagado","Saldo","Orden de compra","Foto","Cargó"]];
+  faccsv(){ const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"', out=[["Fecha","Proveedor","CUIT","Tipo","Letra","Punto de venta","Número","Vence el pago",...FAC_IMP.map(x=>x[1]),"Total","Pagado","Saldo","Orden de compra","Foto","Cargó"]];
     for(const f of vivos("fac").sort((a,b)=>(a.fecha||"")<(b.fecha||"")?-1:1)){ const i=f.imp||{}, pg=facPagado(f), oc=f.oc&&ocById(f.oc);
-      out.push([fdate(f.fecha),f.prov,i.cuit||"",i.letra||"",f.nro||"",...FAC_IMP.map(x=>i[x[0]]??""),f.total,Math.round(pg*100)/100,Math.round((f.total-pg)*100)/100,oc?oc.nro:"",isBlob(f.foto)?location.origin+"/_blob/"+f.foto:"",f.por||""]) }
+      const nf=nroFac(f.nro);
+      out.push([fdate(f.fecha),f.prov,i.cuit||"",i.tipo||"Factura",i.letra||"",nf?nf.pv:"",nf?nf.nro:(f.nro||""),i.vto?fdate(i.vto):"",...FAC_IMP.map(x=>i[x[0]]??""),f.total,Math.round(pg*100)/100,Math.round((f.total-pg)*100)/100,oc?oc.nro:"",isBlob(f.foto)?location.origin+"/_blob/"+f.foto:"",f.por||""]) }
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+out.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="facturas-proveedores.csv"; document.body.appendChild(a); a.click(); a.remove() },
   async facleer(){ const fi=$("#fac-foto"), file=fi&&fi.files&&fi.files[0], d=S.fac; if(!file){bad("#fac-foto","Elegí la foto o el PDF de la factura.");return} if(d.leyendo)return;
     d.leyendo=true; d.lect=""; render(); let r=null, ia=false;
@@ -1873,7 +1883,8 @@ const A={
     if(!String(d.total||"").trim()&&x.any&&x.t>0) tot=x.t;
     if(!d.prov){bad("#fac-prov","Elegí el proveedor.");return} if(!(tot>0)){bad("#fac-total",String(d.total).trim()?"No se entiende el total.":"Falta el total.");return} if(!okChico(tot,"fac"))return;
     if(x.any&&Math.abs(tot-x.t)>1){bad("#fac-total","El detalle de impuestos suma "+money(x.t)+" y el total es "+money(tot)+". Revisalo.");return}
-    const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra;
+    const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra; if(d.i_tipo&&d.i_tipo!=="Factura")imp.tipo=d.i_tipo; if(d.i_vto)imp.vto=d.i_vto;
+    const nf=nroFac(d.nro); if(nf)d.nro=nf.pv+"-"+nf.nro; else if(d.i_letra&&String(d.nro||"").trim()){bad("#fac-nro","Con letra cargada, escribí el número como punto de venta y número: 00001-00000123.");return}
     let foto=d.foto||"", fotoTipo=d.fotoTipo||""; const fi=$("#fac-foto"); 
     if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); const r=await subirComp(fi.files[0]); foto=r.id; fotoTipo=r.tipo }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
     if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto,...(fotoTipo?{fotoTipo}:{}),...(d.leida?{leida:d.leida}:{}),...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
