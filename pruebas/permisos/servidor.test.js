@@ -45,8 +45,7 @@ test("TST-02e: un 'set' no debería poder reemplazar entero un registro existent
   assert.equal(d.data.monto, 300000, "el pago quedó reemplazado por {t:'nota'}: desaparece de la cuenta del médico");
 });
 
-test("el historial (doc_history) guarda la versión anterior? -> solo el cuerpo enviado, sin usuario ni IP", async () => {
+test("el historial (doc_history) guarda quién escribió (usuario real o 'clave común'); el valor anterior todavía no (etapa 1)", async () => {
   const cols = (await db().query("SELECT column_name FROM information_schema.columns WHERE table_name='doc_history' ORDER BY ordinal_position")).rows.map(r => r.column_name);
-  assert.deepEqual(cols, ["hid", "col", "id", "op", "body", "at"]);
-  // No hay columna de usuario/IP: la autoría depende de lo que el navegador escriba en 'por'.
+  assert.deepEqual(cols, ["hid", "col", "id", "op", "body", "at", "usuario"]);
 });

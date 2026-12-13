@@ -66,7 +66,7 @@
       if (pend.length) { flushing = false; return flush(); }
     } catch (e) {
       online = false;
-      if (e.status === 400) { console.error("Registro rechazado por el servidor", pend[0]); rech.push(Object.assign({ at: new Date().toISOString() }, pend[0])); put(LS_RECH, rech); pend.shift(); put(LS_PEND, pend); }
+      if (e.status === 400 || e.status === 403) { console.error("Registro rechazado por el servidor", pend[0]); rech.push(Object.assign({ at: new Date().toISOString() }, pend[0])); put(LS_RECH, rech); pend.shift(); put(LS_PEND, pend); }
     } finally { flushing = false; badge(); }
   }
 

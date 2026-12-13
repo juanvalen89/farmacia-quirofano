@@ -33,10 +33,10 @@ test("con clave: escribe renglones nuevos y los lee; valida claves", async () =>
   assert.equal((await req("/api/dir/write", { method: "POST", cookie: both, body: { items: Array(201).fill({ k: "a", v: 1 }) } })).status, 400);
 });
 
-test("backup: con clave de equipo trae docs y NO trae dir_log; con Dirección sí", async () => {
+test("backup: con la clave del equipo sola, 403; con Dirección trae docs y dir_log (SEG-12)", async () => {
   const sin = await req("/api/backup", { cookie: C });
-  assert.equal(sin.status, 200); assert.ok(Array.isArray(sin.data.docs)); assert.equal(sin.data.dir, undefined);
-  assert.match(sin.headers.get("content-disposition"), /farmacia-backup-\d{4}-\d\d-\d\d\.json/);
+  assert.equal(sin.status, 403);
   const con = await req("/api/backup", { cookie: C + "; " + D });
-  assert.ok(Array.isArray(con.data.dir));
+  assert.equal(con.status, 200); assert.ok(Array.isArray(con.data.docs)); assert.ok(Array.isArray(con.data.dir));
+  assert.match(con.headers.get("content-disposition"), /farmacia-backup-\d{4}-\d\d-\d\d\.json/);
 });

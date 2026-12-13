@@ -33,7 +33,7 @@ test("el portal del médico no lee adjuntos que no son de su ficha", async () =>
   assert.equal((await req("/m/_blob/" + up.data.id)).status, 401);
 });
 
-test("TST-04: un SVG con script no debería poder subirse ni servirse como documento activo", { todo: "HALLAZGO TST-04: se acepta image/svg+xml y /_blob lo sirve sin CSP sandbox (XSS almacenado; ver e2e/blob-svg)" }, async () => {
+test("TST-04: un SVG con script no debería poder subirse ni servirse como documento activo", async () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/docs")</script></svg>';
   const up = await req("/api/blob", { method: "POST", cookie: C, body: Buffer.from(svg), headers: { "Content-Type": "image/svg+xml" } });
   if (up.status !== 200) return; // rechazado: correcto

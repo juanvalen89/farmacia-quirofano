@@ -8,7 +8,7 @@ set -u
 cd "$(dirname "$0")"
 PORT=${PORT:-4008}; DB_NAME=${DB_NAME:-audit_testing}; PGURL_BASE=${PGURL_BASE:-postgres://postgres@127.0.0.1:5433}
 export REPO=${REPO:-$(cd .. && pwd)}
-export BASE_URL=${BASE_URL:-http://127.0.0.1:$PORT} DATABASE_URL=$PGURL_BASE/$DB_NAME APP_PASSWORD=prueba DIR_PASSWORD=dir
+export BASE_URL=${BASE_URL:-http://127.0.0.1:$PORT} DATABASE_URL=$PGURL_BASE/$DB_NAME APP_PASSWORD=prueba DIR_PASSWORD=dir TRUST_PROXY=1
 case "$BASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "BASE_URL tiene que ser local"; exit 2;; esac
 mkdir -p salida
 if [ "${NO_SERVER:-0}" != 1 ]; then
@@ -22,7 +22,7 @@ fi
 G=${1:-all}
 FILES=()
 [[ $G == all || $G == unit ]] && FILES+=(unit/calculos.test.js)
-[[ $G == all || $G == api ]] && FILES+=(api/servidor.test.js api/auth.test.js api/write.test.js api/dir.test.js api/blob.test.js)
+[[ $G == all || $G == api ]] && FILES+=(api/servidor.test.js api/usuarios.test.js api/auth.test.js api/write.test.js api/dir.test.js api/blob.test.js)
 [[ $G == all || $G == e2e ]] && FILES+=(e2e/flujos.test.js)
 [[ $G == all || $G == api ]] && FILES+=(api/medico.test.js)
 [[ $G == all || $G == permisos ]] && FILES+=(permisos/servidor.test.js permisos/ui.test.js)
