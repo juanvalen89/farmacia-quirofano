@@ -19,7 +19,7 @@ async function inicio(usuario) {
   await ctx.close(); return { main, errs };
 }
 
-test("TST-12: un pago de médico con fecha en formato dd/mm/aaaa no debería trabar la app de Administración y Dirección", { todo: "HALLAZGO TST-12: vencidos()/semFin() tira RangeError y la pantalla queda en '¿Quién sos?'" }, async () => {
+test("TST-12: un pago de médico con fecha en formato dd/mm/aaaa no debería trabar la app de Administración y Dirección", async () => {
   const id = uid("fecha");
   // Así lo guardaría la importación de historial (histimp, app.html:1745) si la planilla trae la fecha como 15/11/2026.
   await write(C, [{ id, data: { t: "mcobro", med: "Dr. Prueba Fecha", fecha: "15/11/2026", monto: 1000, medio: "Transferencia", por: "Juan", ts: new Date().toISOString() } },
@@ -35,7 +35,7 @@ test("TST-12: un pago de médico con fecha en formato dd/mm/aaaa no debería tra
   assert.deepEqual(res["Juan"].errs, [], "Dirección no puede entrar a Inicio");
 });
 
-test("TST-12 (por la interfaz): una cirugía guardada con la fecha borrada no debería trabar Inicio de Administración", { todo: "HALLAZGO TST-12: cxsave no valida la fecha; con fecha vacía Agustina y Juan quedan en '¿Quién sos?'" }, async () => {
+test("TST-12 (por la interfaz): una cirugía guardada con la fecha borrada no debería trabar Inicio de Administración", async () => {
   const ctx = await br.newContext({ viewport: { width: 420, height: 900 } });
   const [n, v] = C.split("="); await ctx.addCookies([{ name: n, value: v, url: BASE }]);
   const pg = await ctx.newPage(); await pg.goto(BASE + "/"); await pg.click('[data-a=userpick][data-n="Brenda"]');
