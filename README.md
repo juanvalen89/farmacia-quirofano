@@ -54,6 +54,9 @@ Además, para todos:
 - **Escrituras que no se pisan:** el celular manda cómo veía cada campo; si otra persona lo cambió, el servidor responde 409 y el celular avisa. Si los dos agregaron a la misma lista, se suman los dos.
 - **Número de orden de compra:** lo pone el servidor (secuencia `oc_seq`), nunca se repite.
 
+- **Mails de liquidación:** los manda quien ve la facturación a médicos. Si el mail lo cargó el médico desde su portal, no se usa hasta que Administración lo guarde de nuevo en la ficha. Cada envío queda en `doc_history` (col `mail`).
+- **Cuota de archivos:** 150 archivos o 300 MB por persona por día (`CUOTA_ARCHIVOS`, `CUOTA_MB`); el portal del médico, 20 archivos o 40 MB.
+
 Con la clave común el servidor no sabe quién es y deja todo como antes: estas protecciones valen de verdad cuando la clave común está apagada.
 
 ## Backup en la Mac
