@@ -133,3 +133,26 @@ test("cuenta del médico: cirugía cerrada + cargo − pagos; lo anulado no cuen
   const l = await ev(() => ctaLineas("Dr. Prueba U").map(x => [x.v, x.s]));
   assert.equal(l[l.length - 1][1], 598000 + 12600 + 50000 - 100000);
 });
+
+test("B-14: pq() lee cantidades como los montos: '1.000' son mil y '10abc' no se entiende", async () => {
+  const r = await ev(() => ["1.000", "12", "2,5", "10abc", "", "1.000.000"].map(v => pq(v)));
+  assert.deepEqual(r.map(x => Number.isNaN(x) ? "NaN" : x), [1000, 12, 2.5, "NaN", "NaN", 1000000]);
+});
+
+test("B-12: nroCmp() reconoce la misma factura escrita de distintas formas", async () => {
+  const r = await ev(() => [nroCmp("0001-00000123"), nroCmp("1-123"), nroCmp("00001-00000123"), nroCmp("0001-00000124")]);
+  assert.equal(r[0], r[1]); assert.equal(r[0], r[2]); assert.notEqual(r[0], r[3]);
+});
+
+test("B-15: Aportes compara por nombre completo, no por pedazos ('Dr. Gómez' no es 'Alejandro Gómez Pérez')", async () => {
+  const r = await ev(() => [dEsDe({ cirujano: "Alejandro Gómez Pérez" }, "Dr. Gómez"), dEsDe({ cirujano: "Dr. Alejandro Gómez Pérez" }, "Alejandro Gómez Pérez"), dEsDe({ cirujano: "Dra. Ana Ruiz" }, "Ana Ruiz")]);
+  assert.deepEqual(r, [false, true, true]);
+});
+
+test("B-12: un pago con forma 'Cuenta corriente' no cuenta como salida de caja", async () => {
+  await conMov([{ id: "f1", t: "fac", prov: "Prov X", nro: "1-1", fecha: "2026-11-02", total: 1000, ts: "2026-11-02T10:00:00Z" },
+    { id: "p1", t: "pago", fac: "f1", prov: "Prov X", monto: 300, medio: "Cuenta corriente", fecha: "2026-11-03", ts: "2026-11-03T10:00:00Z" },
+    { id: "p2", t: "pago", fac: "f1", prov: "Prov X", monto: 200, medio: "Transferencia", fecha: "2026-11-03", ts: "2026-11-03T11:00:00Z" }]);
+  const ids = await ev(() => cajaMes("2026-11").map(x => x.m.id));
+  assert.deepEqual(ids, ["p2"]);
+});

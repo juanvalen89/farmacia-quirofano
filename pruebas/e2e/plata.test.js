@@ -1,0 +1,70 @@
+// Etapa 0, PR-D (B-11, B-12): doble toque, factura repetida, pago mayor que la deuda y anulación de factura con pagos.
+"use strict";
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const { BASE, login, docs, write, uid } = require("../lib/h");
+let br, C;
+before(async () => { br = await chromium.launch(); C = (await login()).cookie; });
+after(async () => { await br?.close(); });
+
+async function abrir(usuario) {
+  const ctx = await br.newContext({ viewport: { width: 420, height: 900 } });
+  await ctx.addInitScript(u => { if (!localStorage.getItem("fq_user")) localStorage.setItem("fq_user", JSON.stringify(u)); }, usuario);
+  const [n, v] = C.split("="); await ctx.addCookies([{ name: n, value: v, url: BASE }]);
+  const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", e => errs.push(e.message));
+  await pg.goto(BASE + "/");
+  await pg.waitForFunction(() => typeof S !== "undefined" && S.synced && S.user, null, { timeout: 15000 });
+  return { ctx, pg, errs };
+}
+const esperar = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await new Promise(r => setTimeout(r, 400)); } return false; };
+const toast = pg => pg.evaluate(() => document.querySelector("#toast")?.textContent || "");
+
+test("B-11: doble toque en 'Guardar salida' guarda una sola vez", async () => {
+  const { ctx, pg, errs } = await abrir("Agustina Piccoli");
+  const quien = "Proveedor Doble " + uid("d");
+  await pg.evaluate(q => { S.view = "caja"; const K = cajaS(); K.tab = "egr"; Object.assign(S.caja.e, { monto: "123.456", aquien: q, concepto: "Prueba doble toque", medio: "Efectivo" }); render(); }, quien);
+  await pg.dblclick("[data-a=cajaegr]");
+  await pg.waitForTimeout(2500);
+  const ok = await esperar(async () => (await docs(C)).some(d => d.data.aquien === quien));
+  const n = (await docs(C)).filter(d => d.data.t === "egr" && d.data.aquien === quien).length;
+  await ctx.close();
+  assert.ok(ok); assert.equal(n, 1, "se guardaron " + n + " salidas"); assert.deepEqual(errs, []);
+});
+
+test("B-12: factura repetida pide confirmación, pago mayor que el saldo también, y no se anula una factura con pagos", async () => {
+  const prov = "Prov Rep " + uid("p");
+  await write(C, [{ id: uid("fac"), data: { t: "fac", prov, nro: "0001-00000002", fecha: "2026-12-05", total: 50000, por: "Agustina Piccoli", ts: new Date().toISOString() } }]);
+  const { ctx, pg, errs } = await abrir("Agustina Piccoli");
+  await esperar(() => pg.evaluate(p => S.mov.some(m => m.t === "fac" && m.prov === p), prov));
+  // 1) misma factura escrita distinto
+  const facDe = async () => (await docs(C)).filter(d => d.data.t === "fac" && d.data.prov === prov && !d.data.anul);
+  await pg.evaluate(p => { Object.assign(S.fac, { prov: p, nro: "1-2", fecha: "2026-12-06", total: "50.000" }); return A.facsave(); }, prov);
+  const t1 = await toast(pg);
+  await pg.waitForTimeout(800);
+  assert.equal((await facDe()).length, 1, "la factura repetida se guardó sin preguntar");
+  assert.match(t1, /Ya hay una factura/);
+  // 2) pago mayor que el saldo
+  const f = await pg.evaluate(p => S.mov.find(m => m.t === "fac" && m.prov === p).id, prov);
+  await pg.evaluate(id => { openSheet(shFac(id)); }, f);
+  await pg.fill("#pg-monto", "70.000");
+  await pg.click("[data-a=pagosave]");
+  const t2 = await toast(pg);
+  await pg.waitForTimeout(800);
+  const pagos = async () => (await docs(C)).filter(d => d.data.t === "pago" && d.data.fac === f && !d.data.anul);
+  assert.equal((await pagos()).length, 0, "el pago mayor se registró sin preguntar");
+  assert.match(t2, /mayor que lo que falta pagar/);
+  const medios = await pg.$$eval("#pg-medio option", o => o.map(x => x.value));
+  assert.ok(!medios.includes("Cuenta corriente"), "'Cuenta corriente' sigue como medio de pago");
+  await pg.click("[data-a=pagosave]");            // confirma
+  assert.ok(await esperar(async () => (await pagos()).length === 1), "el pago confirmado no se guardó");
+  // 3) anular la factura con un pago
+  await pg.evaluate(id => { closeSheet(); openSheet(shFac(id)); }, f);
+  await pg.evaluate(id => { const b = document.createElement("button"); b.dataset.id = id; const i = document.getElementById("an-mot") || Object.assign(document.body.appendChild(document.createElement("input")), { id: "an-mot" }); i.value = "prueba"; return A.anular(b); }, f);
+  const t3 = await toast(pg);
+  await pg.waitForTimeout(800);
+  assert.equal((await facDe()).length, 1, "se anuló la factura con pagos");
+  assert.match(t3, /Primero anulá esos pagos/);
+  await ctx.close();
+  assert.deepEqual(errs, []);
+});

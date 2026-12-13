@@ -27,7 +27,7 @@ FILES=()
 [[ $G == all || $G == api ]] && FILES+=(api/medico.test.js)
 [[ $G == all || $G == permisos ]] && FILES+=(permisos/servidor.test.js permisos/ui.test.js)
 [[ $G == all || $G == concurrencia ]] && FILES+=(concurrencia/servidor.test.js concurrencia/navegador.test.js)
-[[ $G == all || $G == e2e ]] && FILES+=(e2e/blob-svg.test.js e2e/robustez.test.js)
+[[ $G == all || $G == e2e ]] && FILES+=(e2e/blob-svg.test.js e2e/robustez.test.js e2e/plata.test.js)
 OUT=salida/resultado-$(date +%Y%m%d-%H%M%S).txt
 node --test --test-concurrency=1 --test-reporter=spec "${FILES[@]}" 2>&1 | tee "$OUT"
 RC=${PIPESTATUS[0]}
