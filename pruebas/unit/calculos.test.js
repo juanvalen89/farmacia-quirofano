@@ -156,3 +156,36 @@ test("B-12: un pago con forma 'Cuenta corriente' no cuenta como salida de caja",
   const ids = await ev(() => cajaMes("2026-11").map(x => x.m.id));
   assert.deepEqual(ids, ["p2"]);
 });
+
+test("E2-6: el costo guarda historia; un ingreso sin precio (estimado) no pisa el costo", async () => {
+  await conMov([
+    { id: "a", t: "ing", prod: 89, cant: 10, precio: 1210, fecha: "2026-10-05", ts: "2026-10-05T09:00:00Z" },
+    { id: "b", t: "ing", prod: 89, cant: 10, precio: 2420, fecha: "2026-12-01", ts: "2026-12-01T09:00:00Z" },
+    { id: "c", t: "ing", prod: 89, cant: 10, precio: 99999, est: 1, fecha: "2026-12-05", ts: "2026-12-05T09:00:00Z" }]);
+  const r = await ev(() => ({ pr: C.pr[89], antes: costoAl(89, "2026-09-01"), oct: costoAl(89, "2026-11-15"), dic: costoAl(89, "2026-12-10"), p0: P[89].p0 }));
+  assert.equal(Math.round(r.pr), 2000, "costo vigente = última compra con precio, sin IVA");
+  assert.equal(r.antes, r.p0, "antes de cualquier compra vale el precio base");
+  assert.equal(Math.round(r.oct), 1000, "una cirugía de noviembre usa el costo de octubre");
+  assert.equal(Math.round(r.dic), 2000);
+});
+
+test("E2-6: un ingreso con IVA guardado usa ese IVA y no el del catálogo", async () => {
+  await conMov([{ id: "a", t: "ing", prod: 89, cant: 1, precio: 1105, iva: 10.5, fecha: "2026-12-01", ts: "2026-12-01T09:00:00Z" }]);
+  assert.equal(Math.round(await ev(() => C.pr[89])), 1000);
+});
+
+test("E2-8: la nota de crédito se descuenta de la factura más vieja pendiente del mismo proveedor", async () => {
+  await conMov([
+    { id: "f1", t: "fac", prov: "Prov X", nro: "A-00001-00000001", fecha: "2026-11-01", total: 1000, ts: "2026-11-01T10:00:00Z" },
+    { id: "f2", t: "fac", prov: "Prov X", nro: "A-00001-00000002", fecha: "2026-11-10", total: 500, ts: "2026-11-10T10:00:00Z" },
+    { id: "f3", t: "fac", prov: "Prov Y", nro: "A-00001-00000003", fecha: "2026-11-01", total: 700, ts: "2026-11-01T10:00:00Z" },
+    { id: "p1", t: "pago", fac: "f1", prov: "Prov X", monto: 800, medio: "Transferencia", fecha: "2026-11-05", ts: "2026-11-05T10:00:00Z" },
+    { id: "n1", t: "fac", prov: "Prov X", nro: "A-00001-00000009", fecha: "2026-11-20", total: 300, imp: { tipo: "Nota de crédito" }, ts: "2026-11-20T10:00:00Z" }]);
+  const r = await ev(() => Object.fromEntries(["f1", "f2", "f3", "n1"].map(id => { const f = S.mov.find(m => m.id === id); return [id, { nc: esNC(f) ? null : facNC(f), pagado: facPagado(f) }]; })));
+  assert.deepEqual(r.f1, { nc: 200, pagado: 1000 }, "f1 debía 200: la nota cubre eso");
+  assert.deepEqual(r.f2, { nc: 100, pagado: 100 }, "lo que sobra va a la siguiente");
+  assert.deepEqual(r.f3, { nc: 0, pagado: 0 }, "otro proveedor no se toca");
+  assert.equal(r.n1.pagado, 300, "la nota en sí no queda como deuda");
+  const ids = await ev(() => cajaMes("2026-11").map(x => x.m.id));
+  assert.deepEqual(ids, ["p1"], "la nota de crédito no es plata que sale de la caja");
+});

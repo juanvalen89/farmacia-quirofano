@@ -251,7 +251,9 @@ function pvPl(id){const p=P[id]; if(p.r==="S")return 10000; for(const r of PV_PL
 function pFact(m,i){ return m.rec? i.pr*(1+m.rec) : i.pr }
 // Costo viejo: la última compra con precio (o el Excel del 26/11) tiene más de 2 meses respecto de la fecha de la cirugía.
 const PRECIO_BASE="2026-11-26";
-function prViejo(id,fecha){ const f=(C.prF&&C.prF[id])||PRECIO_BASE, d=new Date((fecha||today())+"T12:00:00"); d.setMonth(d.getMonth()-2); return f<d.toISOString().slice(0,10) }
+/* Costo vigente a una fecha (historial de compras): las cirugías viejas no cambian de costo cuando entra una compra nueva (BI-06). */
+function costoAl(id,fecha){ const h=(C.prH&&C.prH[id])||[]; let c=null; for(const [f,v] of h){ if(f<=(fecha||"9999"))c=v; else break } return c!=null?c:(P[id]?.p0??0) }
+function prViejo(id,fecha){ if(!(C.pr&&C.pr[id]>0))return true; const f=(C.prF&&C.prF[id])||PRECIO_BASE, d=new Date((fecha||today())+"T12:00:00"); d.setMonth(d.getMonth()-2); return f<d.toISOString().slice(0,10) }
 // Reparte lo usado entre "incluido en el módulo" y "excedente". El módulo cubre primero lo de menor precio. items: [{id,q,pr}]
 function calcMod(items,modId){
   const m=modById(modId), tot=items.reduce((a,i)=>a+i.q*i.pr,0);
@@ -373,7 +375,7 @@ let errCalc=null;
 function compute(){ try{ computeRaw(); errCalc=null }catch(e){ console.error("compute",e); errCalc=e } }
 function computeRaw(){
   ALIAS=aliasMap();
-  const st={},pr={},lots={},movs={},prF={};
+  const st={},pr={},lots={},movs={},prF={},prH={};
   for(const p of PL){st[p.id]=p.s0;pr[p.id]=p.p0}
   const ms=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1);
   const add=(id,m)=>{(movs[id]=movs[id]||[]).push(m)};
@@ -381,7 +383,10 @@ function computeRaw(){
   for(const m of ms){
     if(m.anul) continue;
     if(m.t==="cx"||m.t==="cxc"){ const o=cxSale(m); for(const id in o){ if(st[id]==null||!o[id])continue; st[id]-=o[id]; add(id,{m,d:-o[id]}) } }
-    else if(m.t==="ing"){ if(st[m.prod]==null)continue; st[m.prod]+=m.cant; if(m.precio>0){pr[m.prod]=m.oc?m.precio:m.precio/(1+ivaDe(m.prod,iva0)/100);prF[m.prod]=(m.fecha||m.ts||"").slice(0,10)} if(m.venc)(lots[m.prod]=lots[m.prod]||[]).push(m); add(m.prod,{m,d:m.cant}) }
+    else if(m.t==="ing"){ if(st[m.prod]==null)continue; st[m.prod]+=m.cant;
+      /* Costo (auditoría STK-05, FIN-13, STK-15, etapa 2): solo un precio escrito de verdad cambia el costo (un ingreso sin precio
+         o una orden recibida sin precio de factura queda "est" y no lo rejuvenece). El IVA es el de ese día, no el de hoy. */
+      if(m.precio>0&&!m.est){ const f=(m.fecha||m.ts||"").slice(0,10); pr[m.prod]=m.oc?m.precio:m.precio/(1+(m.iva!=null?+m.iva:ivaDe(m.prod,iva0))/100); prF[m.prod]=f; (prH[m.prod]=prH[m.prod]||[]).push([f,pr[m.prod]]) } if(m.venc)(lots[m.prod]=lots[m.prod]||[]).push(m); add(m.prod,{m,d:m.cant}) }
     else if(m.t==="aj"){ if(st[m.prod]==null)continue; st[m.prod]+=m.delta; add(m.prod,{m,d:m.delta}) }
   }
   const ctrl={...CTRL0}, libro={}, cod={}, codOf={}, iva={}, mins={}, minBy={};
@@ -389,7 +394,8 @@ function computeRaw(){
   for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ if(m.v)ctrl[m.prod]=m.v; else delete ctrl[m.prod] } else if(m.t==="libro"){ libro[m.prod]=m.hasta } else if(m.t==="min"){ for(const k in m.mins||{}){ if(m.mins[k]===""||m.mins[k]==null){delete mins[k];delete minBy[k]} else {mins[k]=+m.mins[k];minBy[k]=m} } } }
   const modpr={}; for(const m of [...S.mov].filter(m=>m.t==="modpr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) modpr[m.esp+":"+m.mod]=m.precio;
   const ivp=[...S.mov].filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), vd=[...S.mov].filter(m=>m.t==="vencd"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), smg=[...S.mov].filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), fus=[...S.mov].filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop();
-  C={st,pr,prF,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
+  for(const k in prH) prH[k].sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);
+  C={st,pr,prF,prH,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
 }
 /* Mínimo vigente: el aprobado por Paula o Juan; si no hay, el automático de siempre (10 días hábiles de consumo). */
 function minAprob(id){return C.mins&&C.mins[id]!==undefined}
@@ -791,7 +797,16 @@ function shOcRev(prov){ return ()=>{ const pen=vivos("ped").filter(m=>(m.estado|
   ${prov==="Martorani"&&tot<MIN_MARTORANI?`<p class="note"><span class="pill warn">Debajo del mínimo</span> Martorani pide ${money(MIN_MARTORANI)} y la orden suma ${money(tot)}.</p>`:""}
   ${pen.some(m=>m.especial)?`<p class="note"><span class="pill warn">Especial</span> Tiene productos especiales: antes de pedirla hace falta la autorización.</p>`:""}
   <div class="btns">${sinC.length?`<p class="note">Falta la cantidad de ${sinC.length} producto(s).</p>`:`<button class="btn pri" data-a="ocnew" data-prov="${esc(prov)}">Armar la orden</button>`}<button class="btn" data-a="close">Volver a la lista</button></div>` }}
-function facPagado(f){return vivos("pago").filter(p=>p.fac===f.id).reduce((a,p)=>a+p.monto,0)}
+/* Notas de crédito (auditoría FIN-14, etapa 2): restan de la deuda con el proveedor. Se descuentan solas de sus facturas
+   pendientes, de la más vieja a la más nueva (no son plata que sale: no van a la caja). */
+const esNC=f=>!!(f&&f.imp&&f.imp.tipo==="Nota de crédito");
+function ncAplicadas(){ const out={}, pag={}; for(const p of vivos("pago")) pag[p.fac]=(pag[p.fac]||0)+p.monto;
+  const fs=vivos("fac"), byP={}; for(const f of fs){ (byP[f.prov]=byP[f.prov]||{nc:0,fac:[]}); if(esNC(f)) byP[f.prov].nc+=f.total; else byP[f.prov].fac.push(f) }
+  for(const pv in byP){ let c=byP[pv].nc; for(const f of byP[pv].fac.sort((a,b)=>(a.fecha||"")<(b.fecha||"")?-1:1)){ if(c<=0)break; const sal=f.total-(pag[f.id]||0); if(sal<=0)continue; const u=Math.min(sal,c); out[f.id]=u; c-=u } }
+  return out }
+let NC_AP=null, NC_REF=null;
+function facNC(f){ if(NC_REF!==S.mov){NC_REF=S.mov;NC_AP=ncAplicadas()} return NC_AP[f.id]||0 }
+function facPagado(f){return esNC(f)?f.total:vivos("pago").filter(p=>p.fac===f.id).reduce((a,p)=>a+p.monto,0)+facNC(f)}
 function facControl(f){
   if(!f.oc) return ["mute","Sin orden para comparar"]; const oc=ocById(f.oc); if(!oc) return ["mute","Sin orden"];
   const v=ocRecVal(oc); if(v<=0) return ["warn","Todavía no se recibió nada"];
@@ -887,8 +902,8 @@ function facLlenar(r){ const d=S.fac, hecho=[], ojo=[];
   if(r.numero){ d.nro=(r.punto_venta?String(r.punto_venta).replace(/\D/g,"").padStart(5,"0")+"-":"")+String(r.numero).replace(/\D/g,"").padStart(8,"0"); hecho.push("número") }
   if(/^\d{4}-\d{2}-\d{2}$/.test(r.fecha||"")){ d.fecha=r.fecha; hecho.push("fecha") }
   const usd=r.moneda&&!/^(PES|ARS|\$)?$/i.test(String(r.moneda).trim());
-  if(usd) ojo.push(`La factura está en ${esc(r.moneda)}${r.ctz>1?" (cotización "+num(r.ctz)+")":""}: cargá el total en pesos a mano.`);
-  else if(r.total>0){ d.total=numIn(r.total); hecho.push("total") }
+  if(usd){ d.mon="USD"; if(r.total>0){ d.total=numIn(r.total); hecho.push("total en dólares") } if(r.ctz>1){ d.tc=numIn(r.ctz); hecho.push("cotización") } else ojo.push("La factura está en dólares: cargá la cotización."); }
+  else if(r.total>0){ d.mon="ARS"; d.total=numIn(r.total); hecho.push("total") }
   for(const k of FAC_IMP.map(x=>x[0])) d["i_"+k]=usd?"":numIn(r[k]);
   if(!usd&&FAC_IMP.some(x=>r[x[0]]))hecho.push("detalle de impuestos");
   if(r.tipo&&FAC_TIPOS.includes(r.tipo)){ d.i_tipo=r.tipo; hecho.push("tipo") }
@@ -901,7 +916,7 @@ function facLlenar(r){ const d=S.fac, hecho=[], ojo=[];
   d.lect=(hecho.length?`Se completó: ${hecho.join(", ")}. <b>Revisá cada dato contra la factura antes de guardar.</b>`:"No se pudo leer ningún dato.")+(ojo.length?"<br>"+ojo.join("<br>"):"") }
 function vFacturas(){
   const facs=vivos("fac").sort((a,b)=>a.ts<b.ts?1:-1), d=S.fac;
-  const cc={}; for(const f of facs){const c=cc[f.prov]=cc[f.prov]||{f:0,p:0};c.f+=f.total;c.p+=facPagado(f)}
+  const cc={}; for(const f of facs){ if(esNC(f))continue; const c=cc[f.prov]=cc[f.prov]||{f:0,p:0};c.f+=f.total;c.p+=facPagado(f)}
   const ocs=vivos("oc").filter(o=>!d.prov||o.prov===d.prov);
   return `<div class="sec"><h3>Saldo con cada proveedor</h3><div class="list">${Object.keys(cc).length?Object.keys(cc).sort().map(pv=>`<div class="row"><span class="g"><span class="n">${esc(pv)}</span><br><span class="s">Facturado ${money(cc[pv].f)} · pagado ${money(cc[pv].p)}</span></span><span class="q">${money(cc[pv].f-cc[pv].p)}<small><span class="pill ${cc[pv].f-cc[pv].p>0.5?"warn":"ok"}">${cc[pv].f-cc[pv].p>0.5?"Pendiente":"Al día"}</span></small></span></div>`).join(""):`<div class="empty">El saldo aparece cuando se carga la primera factura.</div>`}</div></div>
   <div class="sec"><h3>Cargar una factura</h3><div class="card form">
@@ -912,7 +927,9 @@ function vFacturas(){
     <label class="f">Proveedor<select id="fac-prov" data-fac="prov" data-rr="3">${opts(PROVS,d.prov,"Elegir")}</select></label>
     <label class="f">N° de factura<input id="fac-nro" data-fac="nro" value="${esc(d.nro)}" placeholder="00001-00000123"></label>
     <label class="f">Fecha<input type="date" id="fac-fecha" data-fac="fecha" value="${esc(d.fecha)}"></label>
-    <label class="f">Total con IVA<input id="fac-total" inputmode="decimal" data-fac="total" data-m value="${esc(d.total)}">${mh(d.total)}</label>
+    <label class="f">Total con IVA${d.mon==="USD"?" (en dólares)":""}<input id="fac-total" inputmode="decimal" data-fac="total" data-m value="${esc(d.total)}">${mh(d.total,d.mon==="USD")}</label>
+    <label class="f">Moneda<select data-fac="mon" data-rr="2">${opts(["ARS","USD"],d.mon||"ARS")}</select></label>
+    ${d.mon==="USD"?`<label class="f">Cotización del dólar de la factura<input id="fac-tc" inputmode="decimal" data-fac="tc" data-m value="${esc(d.tc||"")}">${mh(d.tc||"")}</label>`:""}
     <details class="fold full" ${FAC_IMP.some(x=>String(d["i_"+x[0]]||"").trim())||d.i_letra||d.i_vto||(d.i_tipo&&d.i_tipo!=="Factura")?"open":""}><summary>Detalle de impuestos (para los contadores y Xubio)</summary><div class="form" style="padding:8px 0 0">
       <label class="f">Tipo de comprobante<select data-fac="i_tipo">${FAC_TIPOS.map(x=>`<option ${(d.i_tipo||"Factura")===x?"selected":""}>${x}</option>`).join("")}</select></label>
       <label class="f">Vence el pago<input type="date" data-fac="i_vto" value="${esc(d.i_vto||"")}"></label>
@@ -1416,7 +1433,9 @@ function vControl(){
   const rows=ids.map(id=>{const c=concil(id),pd=pend.filter(m=>m.prod===id).reduce((a,m)=>a+m.cont-m.sis,0);return {id,c,dif:c.cnt+pd,pd}}).filter(r=>r.dif!==0).sort((a,b)=>a.dif*C.pr[a.id]-b.dif*C.pr[b.id]);
   const dcx=S.mov.filter(m=>(m.t==="cx"||m.t==="cxc")&&!m.anul).flatMap(m=>cxDif(m).map(x=>({m,...x}))).sort((a,b)=>(a.m.cierre?.ts||"")<(b.m.cierre?.ts||"")?1:-1);
   const faltaV=rows.filter(r=>r.dif<0).reduce((a,r)=>a-r.dif*C.pr[r.id],0)+dcx.filter(x=>x.f>0).reduce((a,x)=>a+x.f*C.pr[x.id],0), an=anomalos();
+  const sin0=can("precios")?PL.filter(p=>!(C.pr[p.id]>0)&&(C.st[p.id]>0||p.cd>0)):[], viejo=can("precios")?PL.filter(p=>C.pr[p.id]>0&&p.cd>0&&prViejo(p.id)).length:0;
   return `<div class="sec">${back}<h2>Control de stock</h2>
+  ${sin0.length||viejo?`<div class="card"><h3>Costos para revisar</h3><p class="note">${sin0.length?`<b>${sin0.length}</b> producto(s) que se usan tienen costo $ 0: fuera del módulo se cobrarían $ 0. `:""}${viejo?`<b>${viejo}</b> producto(s) que se usan tienen el costo de hace más de 2 meses. `:""}El costo se actualiza al cargar un ingreso con el precio de la factura.</p>${sin0.length?`<details class="fold"><summary>Ver los de costo $ 0</summary><p class="note">${sin0.map(p=>esc(p.n)).join(" · ")}</p></details>`:""}</div>`:""}
   <div class="kpis">${CONTEO_CIEGO?`<div class="kpi ${pend.length?"warn":""}"><b>${pend.length}</b><span>diferencias de conteo para revisar</span></div>`:`<div class="kpi"><b>${rows.length}</b><span>productos con diferencia de conteo</span></div>`}<div class="kpi ${faltaV>0?"crit":""}"><b>${money(faltaV)}</b><span>faltante sin explicar</span></div><div class="kpi"><b>${cont30} de ${conSt.length}</b><span>productos contados en 30 días</span></div><div class="kpi ${an.length?"warn":""}"><b>${an.length}</b><span>consumos fuera de lo habitual</span></div></div></div>
   ${CONTEO_CIEGO?`  <div class="sec"><h3>Diferencias para revisar</h3><div class="list">${pend.length?pend.map(m=>{const d=m.cont-m.sis;return `<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${fdate(m.fecha)} · contó ${esc(m.por)}: ${num(m.cont)} · el sistema decía ${num(m.sis)}</span></span><span class="q">${d>0?"+":""}${num(d)}<small><span class="pill ${d<0?"crit":"warn"}">${d<0?"Faltan":"Sobran"} · ${money(Math.abs(d)*C.pr[m.prod])}</span></small></span>
     <div class="btns" style="width:100%"><button class="btn sm" data-a="cntrec" data-id="${m.id}">Pedir recuento</button><button class="btn sm" data-a="cntaj" data-id="${m.id}">Aceptar y ajustar stock</button><button class="btn sm" data-a="prod" data-id="${m.prod}">Ver historia</button></div></div>`}).join(""):`<div class="empty">No hay diferencias pendientes.</div>`}</div>
@@ -1558,16 +1577,16 @@ function shOc(id){ return ()=>{
   <div class="sec"><h3>${falta&&!bloqueada&&can("ing")?"Registrar lo que llegó":"Detalle"}</h3>
   ${falta&&!bloqueada&&can("ing")?`<div class="card form"><label class="f full">N° de remito<input id="rc-rem"></label></div>`:""}
   <div class="list">${o.lines.map((l,i)=>{const rc=r[l[0]]||0, pend=Math.max(0,l[1]-rc);return `<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(P[l[0]]?.n)}</span><br><span class="s">Pedido ${num(l[1])} · recibido ${num(rc)} · ${money(l[2]*(1+ivaDe(l[0])/100))} c/u con IVA</span></span><span class="pill ${pend?"warn":"ok"}">${pend?"Faltan "+num(pend):"Completo"}</span>
-    ${pend&&!bloqueada&&can("ing")?`<div class="form" style="width:100%;grid-template-columns:1fr 1fr 1.3fr"><label class="f">Llegó<input id="rc-q-${i}" data-rcq="${pend}" inputmode="decimal" placeholder="pedido ${num(pend)}"></label><label class="f">Lote<input id="rc-l-${i}"></label><label class="f">Vence<input type="date" id="rc-v-${i}"></label></div>`:""}</div>`}).join("")}</div>
+    ${pend&&!bloqueada&&can("ing")?`<div class="form" style="width:100%;grid-template-columns:1fr 1fr 1.3fr"><label class="f">Llegó<input id="rc-q-${i}" data-rcq="${pend}" inputmode="decimal" placeholder="pedido ${num(pend)}"></label><label class="f">Lote<input id="rc-l-${i}"></label><label class="f">Vence<input type="date" id="rc-v-${i}"></label>${can("precios")?`<label class="f" style="grid-column:1/-1">Precio de la factura, sin IVA (si no lo sabés, dejalo vacío)<input id="rc-p-${i}" inputmode="decimal" data-m placeholder="orden: ${esc(money(l[2]||0))}"></label>`:""}</div>`:""}</div>`}).join("")}</div>
   ${falta&&!bloqueada&&can("ing")?`<div class="btns"><button class="btn" data-a="rctodo">Llegó todo lo pedido</button><button class="btn pri" data-a="ocrec" data-id="${o.id}">Registrar recepción</button></div><p class="note">Escribí cuánto llegó de cada producto (o tocá "Llegó todo lo pedido" y corregí lo que no). Un casillero vacío es "no llegó". Lo recibido entra al stock con su lote y vencimiento.</p>`:""}</div>
   ${facs.length&&can("admin")?`<div class="sec"><h3>Facturas de esta orden</h3><div class="list">${facs.map(f=>`<button class="row" data-a="facopen" data-id="${f.id}"><span class="g"><span class="n">${esc(f.nro||"s/n")}</span><br><span class="s">${fdate(f.fecha)}</span></span><span class="q">${money(f.total)}</span></button>`).join("")}</div></div>`:""}
   ${can("compra")||(o.por===S.user&&ocParaPedir(o))?`<div class="card form"><label class="f full">Motivo para anular la orden<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${o.id}">Anular orden</button></div></div>`:""}`;
 }}
 function shFac(id){ return ()=>{
   const f=ocById(id); if(!f) return `<div class="hd"><h2>Factura</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>`;
-  const c=facControl(f), pag=vivos("pago").filter(p=>p.fac===f.id), pg=pag.reduce((a,p)=>a+p.monto,0), saldo=f.total-pg, oc=f.oc&&ocById(f.oc);
-  return `<div class="hd"><h2>Factura ${esc(f.nro||"s/n")} · ${esc(f.prov)}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
-  <div class="kpis"><div class="kpi"><b>${money(f.total)}</b><span>total · ${fdate(f.fecha)}</span></div><div class="kpi ${saldo>0.5?"warn":""}"><b>${money(saldo)}</b><span>${saldo>0.5?"pendiente de pago":"pagada"}</span></div></div>
+  const c=facControl(f), pag=vivos("pago").filter(p=>p.fac===f.id), nc=esNC(f)?0:facNC(f), pg=pag.reduce((a,p)=>a+p.monto,0)+nc, saldo=esNC(f)?0:f.total-pg, oc=f.oc&&ocById(f.oc);
+  return `<div class="hd"><h2>${esNC(f)?"Nota de crédito":"Factura"} ${esc(f.nro||"s/n")} · ${esc(f.prov)}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
+  <div class="kpis"><div class="kpi"><b>${money(f.total)}</b><span>total · ${fdate(f.fecha)}${f.usd?" · U$S "+num(f.usd)+" a "+money(f.tc):""}</span></div>${esNC(f)?`<div class="kpi ok"><b>a favor</b><span>se descuenta de las facturas pendientes de ${esc(f.prov)}</span></div>`:`<div class="kpi ${saldo>0.5?"warn":""}"><b>${money(saldo)}</b><span>${saldo>0.5?"pendiente de pago":"pagada"}${nc?" · incluye "+money(nc)+" de nota de crédito":""}</span></div>`}</div>
   <div class="card"><span class="pill ${c[0]}">${esc(c[1])}</span>${oc?`<p class="note">${esc(oc.nro)}: pedido ${money(ocTotal(oc))} · recibido ${money(ocRecVal(oc))} · facturado ${money(f.total)}</p>`:`<p class="note">Sin orden asociada: no hay contra qué comparar.</p>`}<p class="note">Cargó ${esc(f.por)} el ${fdate(f.ts)}.</p></div>
   ${f.imp?`<div class="sec"><h3>Detalle de impuestos</h3><div class="list">${[["Tipo",f.imp.tipo||"Factura"],["Letra",f.imp.letra],["CUIT",f.imp.cuit],["Vence el pago",f.imp.vto?fdate(f.imp.vto):""],...FAC_IMP.map(([k,lb])=>[lb,f.imp[k]!=null?money(f.imp[k]):""])].filter(r=>r[1]).map(r=>`<div class="row"><span class="g"><span class="n">${r[0]}</span></span><span class="q">${esc(r[1])}</span></div>`).join("")}</div></div>`:""}
   ${/^[0-9a-f]{32}$/.test(f.foto||"")?(/pdf/.test(f.fotoTipo||"")?`<p><a class="btn" href="/_blob/${f.foto}" target="_blank" rel="noopener">Ver la factura (PDF)</a></p>`:`<a href="/_blob/${f.foto}" target="_blank" rel="noopener"><img src="/_blob/${f.foto}" alt="Foto de la factura" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></a><p class="note"><a href="/_blob/${f.foto}" target="_blank" rel="noopener">Abrir el archivo</a></p>`):""}${f.leida?`<p class="note">Datos leídos ${f.leida==="qr"?"del código QR":"con IA"} y revisados por quien la cargó.</p>`:""}
@@ -1748,7 +1767,7 @@ const A={
     if(!(c>0)){bad("#ing-cant",String(d.cant||"").trim()?"No se entiende la cantidad: usá solo números (1.000 = mil).":"Falta la cantidad.");return}
     const pr=pm(d.precio); if(String(d.precio).trim()!==""&&!(pr>0)){bad("#ing-precio","No se entiende el precio. Usá punto para miles y coma para decimales.");return}
     { const ant=cIva(d.prod); if(pr>0&&ant>0&&(pr<ant/5||pr>ant*5)&&lowOk!=="ing:"+pr){ lowOk="ing:"+pr; toast("El precio ("+money(pr)+") es muy distinto del último ("+money(ant)+"). Si está bien, tocá Guardar de nuevo.",6000); return } }
-    const ok=await addDoc("mov",{t:"ing",prov:d.prov,remito:d.remito.trim(),prod:d.prod,cant:c,lote:d.lote.trim(),venc:d.venc,precio:pr>0?pr:Math.round(cIva(d.prod)*100)/100});
+    const ok=await addDoc("mov",{t:"ing",prov:d.prov,remito:d.remito.trim(),prod:d.prod,cant:c,lote:d.lote.trim(),venc:d.venc,precio:pr>0?pr:Math.round(cIva(d.prod)*100)/100,iva:ivaDe(d.prod),...(pr>0?{}:{est:1})});
     if(ok){S.ing={prov:d.prov,remito:d.remito,prod:null,cant:"",lote:"",venc:"",precio:""};toast("Ingreso guardado.");render()}
   },
   async ajsave(b){
@@ -1916,9 +1935,10 @@ const A={
     if(await updDoc("mov",b.dataset.id,{aut:{quien:q,por:S.user,ts:new Date().toISOString()}})){toast("Autorización registrada.");openSheet(shOc(b.dataset.id));render()} },
   async ocrec(b){
     if(needUser())return; const o=ocById(b.dataset.id); if(!o)return; const rem=$("#rc-rem")?.value.trim()||""; let n=0;
-    const rows=o.lines.map((l,i)=>({l,q:pq($("#rc-q-"+i)?.value||""),lote:$("#rc-l-"+i)?.value.trim()||"",venc:$("#rc-v-"+i)?.value||""})).filter(x=>x.q>0);
+    const rows=o.lines.map((l,i)=>({l,q:pq($("#rc-q-"+i)?.value||""),lote:$("#rc-l-"+i)?.value.trim()||"",venc:$("#rc-v-"+i)?.value||"",p:String($("#rc-p-"+i)?.value||"").trim()})).filter(x=>x.q>0);
+    { const mal=rows.find(x=>x.p&&!(pm(x.p)>0)); if(mal){toast("No se entiende el precio de "+(P[mal.l[0]]?.n||"un producto")+".");return} }
     if(!rows.length){toast("Cargá la cantidad que llegó en al menos un producto.");return}
-    for(const x of rows){ if(await addDoc("mov",{t:"ing",prov:o.prov,remito:rem,prod:x.l[0],cant:x.q,lote:x.lote,venc:x.venc,precio:x.l[2],oc:o.id})) n++ }
+    for(const x of rows){ if(await addDoc("mov",{t:"ing",prov:o.prov,remito:rem,prod:x.l[0],cant:x.q,lote:x.lote,venc:x.venc,...(x.p?{precio:pm(x.p)}:{precio:x.l[2],est:1}),oc:o.id})) n++ }
     closeSheet(); openSheet(shOc(o.id)); toast(n+" producto(s) ingresados al stock."); render();
   },
   faccsv(){ const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"', out=[["Fecha","Proveedor","CUIT","Tipo","Letra","Punto de venta","Número","Vence el pago",...FAC_IMP.map(x=>x[1]),"Total","Pagado","Saldo","Orden de compra","Foto","Cargó"]];
@@ -1947,15 +1967,18 @@ const A={
     if(needUser())return; const d=S.fac, x=facImpSuma(d); let tot=pm(d.total);
     if(x.bad){toast("No se entiende el monto de "+x.bad+".");return}
     if(!String(d.total||"").trim()&&x.any&&x.t>0) tot=x.t;
-    if(!d.prov){bad("#fac-prov","Elegí el proveedor.");return} if(!(tot>0)){bad("#fac-total",String(d.total).trim()?"No se entiende el total.":"Falta el total.");return} if(!okChico(tot,"fac"))return;
-    if(x.any&&Math.abs(tot-x.t)>1){bad("#fac-total","El detalle de impuestos suma "+money(x.t)+" y el total es "+money(tot)+". Revisalo.");return}
-    const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra; if(d.i_tipo&&d.i_tipo!=="Factura")imp.tipo=d.i_tipo; if(d.i_vto)imp.vto=d.i_vto;
+    const usd=d.mon==="USD", tc=usd?pm(d.tc):0;
+    if(!d.prov){bad("#fac-prov","Elegí el proveedor.");return} if(!(tot>0)){bad("#fac-total",String(d.total).trim()?"No se entiende el total.":"Falta el total.");return} if(!usd&&!okChico(tot,"fac"))return;
+    if(usd&&!(tc>0)){bad("#fac-tc","Falta la cotización del dólar de la factura.");return}
+    if(x.any&&Math.abs(tot-x.t)>(usd?0.05:1)){bad("#fac-total","El detalle de impuestos suma "+money(x.t)+" y el total es "+money(tot)+". Revisalo.");return}
+    const totUsd=usd?tot:0; if(usd) tot=Math.round(totUsd*tc*100)/100;
+    const imp={}; for(const [k] of FAC_IMP){ const v=String(d["i_"+k]||"").trim(); if(v&&pm(v))imp[k]=usd?Math.round(pm(v)*tc*100)/100:pm(v) } const cuit=String(d.i_cuit||cuitDe(d.prov)).trim(); if(cuit)imp.cuit=cuit; if(d.i_letra)imp.letra=d.i_letra; if(d.i_tipo&&d.i_tipo!=="Factura")imp.tipo=d.i_tipo; if(d.i_vto)imp.vto=d.i_vto;
     const nf=nroFac(d.nro); if(nf)d.nro=nf.pv+"-"+nf.nro; else if(d.i_letra&&String(d.nro||"").trim()){bad("#fac-nro","Con letra cargada, escribí el número como punto de venta y número: 00001-00000123.");return}
-    { const nc=nroCmp(d.nro), rep=nc&&vivos("fac").find(f=>f.prov===d.prov&&nroCmp(f.nro)===nc);
+    { const nc=nroCmp(d.nro), rep=nc&&vivos("fac").find(f=>f.prov===d.prov&&nroCmp(f.nro)===nc&&esNC(f)===(d.i_tipo==="Nota de crédito"));
       if(rep&&!dosVeces("fac:"+d.prov+":"+nc,"Ya hay una factura "+rep.nro+" de "+d.prov+" ("+money(rep.total)+", "+fdate(rep.fecha)+"). Si es otra factura, tocá Guardar de nuevo.")){const el=$("#fac-nro");if(el)el.focus();return} }
     let foto=d.foto||"", fotoTipo=d.fotoTipo||""; const fi=$("#fac-foto"); 
     if(assetsApi&&fi&&fi.files&&fi.files[0]){ try{ toast("Subiendo la foto…"); const r=await subirComp(fi.files[0]); foto=r.id; fotoTipo=r.tipo }catch(e){ toast("No se pudo subir la foto. La factura se guarda sin ella.") } }
-    if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,oc:d.oc||"",foto,...(fotoTipo?{fotoTipo}:{}),...(d.leida?{leida:d.leida}:{}),...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast("Factura guardada.");render()}
+    if(await addDoc("mov",{t:"fac",prov:d.prov,nro:d.nro.trim(),fecha:d.fecha,total:tot,...(usd?{usd:totUsd,tc}:{}),oc:d.oc||"",foto,...(fotoTipo?{fotoTipo}:{}),...(d.leida?{leida:d.leida}:{}),...(Object.keys(imp).length?{imp}:{})})){S.fac={prov:"",nro:"",fecha:today(),total:"",oc:""};toast(d.i_tipo==="Nota de crédito"?"Nota de crédito guardada: se descuenta de lo que se le debe a "+d.prov+".":"Factura guardada.");render()}
   },
   async pagosave(b){
     if(needUser())return; const f=ocById(b.dataset.id); if(!f)return; const saldo=f.total-facPagado(f);
@@ -2562,7 +2585,7 @@ function dHoyMes(){return today().slice(0,7)}
 function pct(x){return (Math.round(x*1000)/10).toLocaleString("es-AR")+" %"}
 /* material promedio por cirugía según lo cargado en la app (precios actuales de insumos) */
 function dMatApp(g){ const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&m.estado!=="consumo").filter(m=>{const dev=/devoto/i.test(m.cirujano||""); return g==="dev"?dev:g==="of"?(!dev&&m.esp==="Oftalmología"):(!dev&&m.esp==="Plástica")});
-  if(!cx.length)return null; const t=cx.reduce((a,m)=>{const o=cxSale(m);let s=0;for(const id in o)s+=(o[id]||0)*(C.pr[id]||0);return a+s},0); return {n:cx.length,v:t/cx.length} }
+  if(!cx.length)return null; const t=cx.reduce((a,m)=>{const o=cxSale(m);let s=0;for(const id in o)s+=(o[id]||0)*(costoAl(id,m.fecha)||0);return a+s},0); return {n:cx.length,v:t/cx.length} }
 /* ---------- pantallas ---------- */
 function dIn(k,ph,extra){const v=dv(k);return `<input inputmode="decimal" data-dk="${k}" value="${v==null?"":esc(String(v))}" placeholder="${ph||""}" ${extra||""}>`}
 function vDir(){
@@ -2712,7 +2735,7 @@ function dTiempos(mes){ const by={};
   return Object.values(by).map(o=>{const s=[...o.d].sort((a,b)=>a-b), k=s.length; return {...o,k,prom:k?s.reduce((a,b)=>a+b,0)/k:null,med:k?(s[(k-1)>>1]+s[k>>1])/2:null,max:k?s[k-1]:null}}).sort((a,b)=>b.q-a.q) }
 // Insumos: lo que salió de farmacia (al costo actual) contra lo que se le cobra al médico aparte del módulo. Solo cirugías cerradas.
 function dInsumos(mes){ const by={};
-  for(const m of dCx(mes)){ if(m.estado==="consumo")continue; const L=liqCx(m), s=cxSale(m); let c=0; for(const id in s)c+=(s[id]||0)*(C.pr[id]||0);
+  for(const m of dCx(mes)){ if(m.estado==="consumo")continue; const L=liqCx(m), s=cxSale(m); let c=0; for(const id in s)c+=(s[id]||0)*(costoAl(id,m.fecha)||0);
     const k=m.cirujano||"Sin dato", o=by[k]=by[k]||{n:k,g:dGr(m),q:0,costo:0,ins:0,mod:0,neg:0}; o.q++; o.costo+=c; o.ins+=L.ins; o.mod+=L.mod+L.ext; if(c>L.tot)o.neg++ }
   return Object.values(by).sort((a,b)=>(b.costo-b.ins)-(a.costo-a.ins)) }
 function dHoraMes(mes){ let h=0,N=0,v=0,ing=0; for(const [g] of DG){const q=dMesCnt(mes,g), G=dGrupo(g); if(q==null||!(G.h>0))return null; h+=q*G.h; N+=q; v+=q*G.v; ing+=q*G.ing}

@@ -68,3 +68,26 @@ test("B-12: factura repetida pide confirmación, pago mayor que el saldo tambié
   await ctx.close();
   assert.deepEqual(errs, []);
 });
+
+test("E2-8: factura en dólares guarda pesos + dólares + cotización; nota de crédito baja la deuda", async () => {
+  const prov = "Prov USD " + uid("u");
+  const { ctx, pg, errs } = await abrir("Agustina Piccoli");
+  const facDe = async () => (await docs(C)).filter(d => d.data.t === "fac" && d.data.prov === prov && !d.data.anul).map(d => d.data);
+  // sin cotización no guarda
+  await pg.evaluate(p => { Object.assign(S.fac, { prov: p, nro: "00001-00000010", fecha: "2026-12-06", total: "100", mon: "USD", tc: "" }); render(); return A.facsave(); }, prov);
+  await pg.waitForTimeout(800);
+  assert.equal((await facDe()).length, 0, "guardó una factura en dólares sin cotización");
+  await pg.evaluate(p => { Object.assign(S.fac, { prov: p, nro: "00001-00000010", fecha: "2026-12-06", total: "100", mon: "USD", tc: "1.050,50", i_n21: "82,64", i_iva21: "17,36" }); return A.facsave(); }, prov);
+  assert.ok(await esperar(async () => (await facDe()).length === 1), "no se guardó la factura en dólares");
+  const f = (await facDe())[0];
+  assert.equal(f.total, 105050); assert.equal(f.usd, 100); assert.equal(f.tc, 1050.5);
+  assert.equal(f.imp.n21, Math.round(82.64 * 1050.5 * 100) / 100, "el detalle de impuestos también pasa a pesos");
+  // nota de crédito por $5.050: la deuda baja a $100.000
+  await pg.evaluate(p => { Object.assign(S.fac, { prov: p, nro: "00001-00000011", fecha: "2026-12-07", total: "5.050", mon: "ARS", tc: "", i_n21: "", i_iva21: "", i_tipo: "Nota de crédito" }); return A.facsave(); }, prov);
+  assert.ok(await esperar(async () => (await facDe()).length === 2), "no se guardó la nota de crédito");
+  assert.ok(await esperar(() => pg.evaluate(p => S.mov.filter(m => m.t === "fac" && m.prov === p).length === 2, prov)));
+  const saldo = await pg.evaluate(p => { const f = S.mov.find(m => m.t === "fac" && m.prov === p && !esNC(m)); return f.total - facPagado(f); }, prov);
+  assert.equal(saldo, 100000);
+  await ctx.close();
+  assert.deepEqual(errs, []);
+});
