@@ -40,6 +40,8 @@ test("E2E 1 · Cirugía completa: entrega del canasto → consumo → cierre con
   await pg.fill("#cxq-89", "5"); await pg.press("#cxq-89", "Tab");
   await pg.fill("#pk-cx", "Equipo oftalmo"); await pg.click('[data-a=pick][data-id="56"]');
   await pg.click("[data-a=cxsave]:not([data-rep])");
+  // E2-4: un médico nuevo parecido a otro con cuenta pide confirmar con un segundo toque
+  if (/no tiene cuenta/.test(await toast(pg))) await pg.click("[data-a=cxsave]:not([data-rep])");
   assert.match(await toast(pg), /Canasto entregado/);
   await sincro(pg);
   let cx = (await docs(C)).find(d => d.data.t === "cx" && d.data.pac === PAC);

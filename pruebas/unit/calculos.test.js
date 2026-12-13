@@ -233,3 +233,20 @@ test("E2-5: cierre de semana: lo que cambia después va como ajuste en la siguie
   await conMov([...base, { ...cierre1, anul: { motivo: "Reabierta: prueba" } }]);
   assert.equal(await ev(() => cierreDe("2026-11-02")), null);
 });
+
+test("E2-4: padrón de proveedores: CUIT válido, lista con los nuevos, reconoce por CUIT y por otro nombre", async () => {
+  assert.deepEqual(await ev(() => [cuitOk("30-71111111-1"), cuitOk("20-12345678-6"), cuitOk("30-71111111-2"), cuitOk("123")]), [true, true, false, false]);
+  await conMov([
+    { id: "p1", t: "prov", nombre: "Ópticas Zeta SA", cuit: "30-71111111-1", alias: ["Zeta Distribuciones"], ts: "2026-12-01T10:00:00Z" },
+    { id: "p2", t: "prov", nombre: "Martorani", cuit: "20-12345678-6", alias: [], ts: "2026-12-01T10:00:00Z" },
+    { id: "p3", t: "prov", nombre: "Borrado SRL", anul: { motivo: "x" }, ts: "2026-12-01T10:00:00Z" }]);
+  const r = await ev(() => ({ l: provsL(), cz: cuitDe("Ópticas Zeta SA"), pc: provPorCuit("30711111111", ""), pa: provPorCuit("", "ZETA DISTRIBUCIONES S.A."), pm: provPorCuit("20-12345678-6", "") }));
+  assert.equal(r.l[r.l.length - 1], "Otro"); assert.ok(r.l.includes("Ópticas Zeta SA")); assert.ok(!r.l.includes("Borrado SRL"));
+  assert.equal(r.l.filter(x => x === "Martorani").length, 1, "un proveedor de siempre no se repite");
+  assert.equal(r.cz, "30-71111111-1"); assert.equal(r.pc, "Ópticas Zeta SA"); assert.equal(r.pa, "Ópticas Zeta SA"); assert.equal(r.pm, "Martorani");
+});
+
+test("E2-4: el último proveedor de un producto vuelve a sugerirse (había dos funciones con el mismo nombre)", async () => {
+  await conMov([{ id: "o1", t: "oc", prov: "Dnfarma", lines: [[89, 10]], ts: "2026-12-01T10:00:00Z" }]);
+  assert.equal(await ev(() => provDe(89)), "Dnfarma");
+});
