@@ -37,7 +37,8 @@ function problemas(data, completo, tipo) {
     if (!completo && !(k in data)) continue;
     if (!ok(data[k])) out.push(nombre + (data[k] === undefined ? " (falta)" : " (" + JSON.stringify(data[k]).slice(0, 40) + ")"));
   }
-  // Un pago en dólares (usd > 0) puede tener monto 0 mientras falta la cotización.
+  // Un pago en dólares (usd > 0) lleva la cotización de ese día (E2-1): con ella el monto en pesos queda guardado.
+  if ((t === "egr" || t === "ingr" || t === "mcobro") && (completo || "usd" in data) && +data.usd > 0 && !(+data.tc > 0)) out.push("cotización del dólar (falta)");
   return out;
 }
 const modo = () => (process.env.VALIDACION === "rechazar" ? "rechazar" : "registrar");

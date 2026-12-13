@@ -103,6 +103,8 @@ test("E1-4: reglas de validación (las mismas que se aplican en modo 'rechazar')
   assert.equal(V.problemas({ t: "mcobro", med: "Dr. A", fecha: "15/11/2026", monto: 10 }, true).length, 1);
   assert.deepEqual(V.problemas({ monto: 5 }, false, "pago"), [], "en un cambio solo se revisan los campos que vienen");
   assert.deepEqual(V.problemas({ t: "nota", x: 1 }, true), [], "tipos sin reglas pasan");
+  assert.deepEqual(V.problemas({ t: "egr", fecha: "2026-12-12", monto: 0, usd: 100 }, true), ["cotización del dólar (falta)"], "E2-1: en dólares falta la cotización");
+  assert.deepEqual(V.problemas({ t: "egr", fecha: "2026-12-12", monto: 105000, usd: 100, tc: 1050 }, true), []);
 });
 
 test("op create: crea solo si no existe y no pisa lo que otro celular ya guardó", async () => {
