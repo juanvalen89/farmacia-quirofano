@@ -472,7 +472,7 @@ function rolDe(n){ if(YO&&n===YO.nombre) return YO.rol; return USERS.find(u=>u.n
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
+const NEED={ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"aj",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",liqcerrar:"admin",liqreabrir:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -1017,7 +1017,7 @@ function vIng(){
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
   </div><p class="note">Proveedor y remito quedan cargados para el siguiente producto del mismo remito. Si el precio cambia, se guarda la historia.</p></div>`;
 }
-const TIPOS={sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja"};
+const TIPOS={cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja"};
 /* Listas largas de a 80, con "Ver más" (antes se cortaban en 150 sin aviso). */
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
@@ -1079,6 +1079,22 @@ function perTxt(k){ return k.length===7?mesTxt(k):semTxt(k) }
 function enPer(f,k){ return k.length===7?(f||"").slice(0,7)===k:semDe(f)===k }
 function liqSems(){ const s=new Set([semDe(today())]); for(const m of S.mov) if(m.t==="cx"&&!m.anul&&m.fecha&&semDe(m.fecha)) s.add(semDe(m.fecha)); return [...s].sort().reverse() }
 function mesTxt(k){const [y,mm]=k.split("-");return ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][+mm-1]+" "+y}
+/* ---------- Cierre de semanas y meses (E2-5) ----------
+   Administración cierra la liquidación: queda guardado lo que dio cada médico (t:"cierre", tipo sem|mes, per, tot por médico,
+   c por cirugía). Lo que cambie después en ese período no reescribe lo cerrado: aparece como "ajuste" en la próxima liquidación
+   abierta, y al cerrarla queda absorbido (aj). Reabrir = anular el cierre con motivo. */
+function cierres(tipo){ return S.mov.filter(m=>m.t==="cierre"&&!m.anul&&(!tipo||m.tipo===tipo)) }
+function cierreDe(PK){ return cierres(PK.length===7?"mes":"sem").filter(m=>m.per===PK).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0]||null }
+const r2=v=>Math.round(v*100)/100;
+function liqTot(PK){ const tot={}, c={}; for(const x of liqData(PK)){ const k=pagaDe(x.m); tot[k]=r2((tot[k]||0)+x.tot); c[x.m.id]=r2(x.tot) } return {tot,c} }
+let AJ_REF=null, AJ_C={};
+function ajustesPend(tipo,PK){ if(AJ_REF!==S.mov){AJ_REF=S.mov;AJ_C={}} const ck=tipo+"|"+PK; if(AJ_C[ck])return AJ_C[ck]; return AJ_C[ck]=ajustesCalc(tipo,PK) }
+function ajustesCalc(tipo,PK){ const cs=cierres(tipo), out=[];
+  for(const ci of cs){ if(!(ci.per<PK))continue; const cur=liqTot(ci.per).tot, abs={};
+    for(const x of cs) if(x.aj&&x.aj[ci.per]) for(const [m,v] of Object.entries(x.aj[ci.per])) abs[m]=(abs[m]||0)+v;
+    const meds=new Set([...Object.keys(cur),...Object.keys(ci.tot||{}),...Object.keys(abs)]);
+    for(const m of meds){ const v=r2((cur[m]||0)-((ci.tot||{})[m]||0)-(abs[m]||0)); if(Math.abs(v)>=0.5) out.push({per:ci.per,med:m,v}) } }
+  return out.sort((a,b)=>a.per<b.per?-1:a.per>b.per?1:a.med.localeCompare(b.med)) }
 function vLiq(){
   const L=S.liq=S.liq||{mes:today().slice(0,7),med:null}; if(!L.sem)L.sem=semDe(today()); if(!L.per)L.per="sem"; const PK=L.per==="mes"?L.mes:L.sem, rows=liqData(PK);
   const sel=`<div class="card form"><label class="f">Liquidar por<select id="liq-per" data-liq="per"><option value="sem" ${L.per==="sem"?"selected":""}>Semana (lunes a domingo)</option><option value="mes" ${L.per==="mes"?"selected":""}>Mes</option></select></label><label class="f">${L.per==="mes"?"Mes":"Semana"}<select id="liq-mes" data-liq="${L.per==="mes"?"mes":"sem"}">${(L.per==="mes"?liqMeses():liqSems()).map(k=>`<option value="${k}" ${k===PK?"selected":""}>${perTxt(k)}</option>`).join("")}</select></label></div>`;
@@ -1092,11 +1108,21 @@ function vLiq(){
   const g={}, e={}; let nal=0;
   for(const x of rows){ const k=pagaDe(x.m), o=g[k]=g[k]||{n:0,mod:0,ext:0,ins:0,tot:0,al:0}; o.n++;o.mod+=x.mod;o.ext+=x.ext;o.ins+=x.ins;o.tot+=x.tot; if(x.al.length){o.al++;nal++}
     const q=e[x.m.esp||"Sin dato"]=e[x.m.esp||"Sin dato"]||{n:0,tot:0}; q.n++; q.tot+=x.tot }
+  const CI=cierreDe(PK), AJ=CI?[]:ajustesPend(L.per,PK), ajM={}; for(const a of AJ) ajM[a.med]=r2((ajM[a.med]||0)+a.v);
+  if(CI) for(const k of Object.keys(CI.tot||{})) if(!g[k]) g[k]={n:0,mod:0,ext:0,ins:0,tot:0,al:0};
   const gl=Object.entries(g).sort((a,b)=>b[1].tot-a[1].tot), als=rows.filter(x=>x.al.length);
+  const cambio=CI?gl.map(([k,o])=>({k,v:r2(o.tot-((CI.tot||{})[k]||0))})).filter(x=>Math.abs(x.v)>=0.5):[];
+  const perN=L.per==="mes"?"el mes":"la semana";
+  const cierreHtml=CI?`<div class="sec"><div class="card"><b>${L.per==="mes"?"Mes cerrado":"Semana cerrada"}</b> el ${fdate((CI.ts||"").slice(0,10))} por ${esc(CI.por||"")} · total cerrado ${money(Object.values(CI.tot||{}).reduce((a,v)=>a+v,0))}.
+     <p class="note">Lo que se ve por médico es lo cerrado. Si algo de ${perN} cambia después, no se reescribe: va como ajuste en la próxima liquidación abierta.</p>
+     ${cambio.length?`<div class="list">${cambio.map(x=>`<div class="row"><span class="g"><span class="n">${esc(x.k)}</span><br><span class="s">cambió después del cierre: va como ajuste</span></span><span class="q">${x.v>0?"+":"−"}${money(Math.abs(x.v))}</span></div>`).join("")}</div>`:""}
+     ${can("admin")?`<div class="form" style="padding:8px 0 0"><label class="f full">Motivo para reabrir<input id="liq-remot" placeholder="Solo si el cierre estuvo mal"></label><div class="full"><button class="btn sm" data-a="liqreabrir" data-id="${CI.id}">Reabrir ${perN}</button></div></div>`:""}</div></div>`
+   :`${AJ.length?`<div class="sec"><h3>Ajustes de liquidaciones ya cerradas (${AJ.length})</h3><div class="list">${AJ.map(a=>`<div class="row"><span class="g"><span class="n">${esc(a.med)}</span><br><span class="s">cambió después de cerrar la ${perTxt(a.per)}</span></span><span class="q">${a.v>0?"+":"−"}${money(Math.abs(a.v))}</span></div>`).join("")}</div><p class="note">Se suman a lo de ${perN} y quedan absorbidos al cerrarla.</p></div>`:""}
+     ${can("admin")&&(rows.length||AJ.length)&&PK<=(L.per==="mes"?today().slice(0,7):semDe(today()))?`<div class="sec"><div class="btns"><button class="btn" data-a="liqcerrar">Cerrar ${perN}</button></div><p class="note">Cerrar guarda lo que dio cada médico. Después, los cambios en ${perN} van como ajuste en la siguiente.</p></div>`:""}`;
   return `<div class="sec">${back}<h2>Liquidación a médicos</h2>${sel}
    ${rows.length?`<div class="kpis">${Object.entries(e).map(r=>`<div class="kpi"><b>${money(r[1].tot)}</b><span>${esc(r[0])} · ${r[1].n} cirugías${ESP_BASE[r[0]]?" · "+ESP_BASE[r[0]]:""}</span></div>`).join("")}</div>`:`<div class="empty">No hay cirugías cargadas en ${perTxt(PK)}.</div>`}
-   ${pend?`<p class="note">${pend} cirugía(s) de ${L.per==="mes"?"este mes":"esta semana"} tienen el canasto entregado pero falta cargar lo usado: todavía no entran en la liquidación.</p>`:""}</div>
-   ${rows.length?`<div class="sec"><h3>Por médico</h3><div class="list">${gl.map(r=>`<button class="row" data-a="liqmed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · módulos ${money(r[1].mod)}${r[1].ext?" · tiempo excedido "+money(r[1].ext):""} · insumos ${money(r[1].ins)}</span>${r[1].al?`<br><span class="s"><span class="pill warn">${r[1].al} para revisar</span></span>`:""}</span><span class="q">${money(r[1].tot)}</span></button>`).join("")}</div>
+   ${pend?`<p class="note">${pend} cirugía(s) de ${L.per==="mes"?"este mes":"esta semana"} tienen el canasto entregado pero falta cargar lo usado: todavía no entran en la liquidación.</p>`:""}</div>${cierreHtml}
+   ${rows.length?`<div class="sec"><h3>Por médico</h3><div class="list">${gl.map(r=>`<button class="row" data-a="liqmed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · módulos ${money(r[1].mod)}${r[1].ext?" · tiempo excedido "+money(r[1].ext):""} · insumos ${money(r[1].ins)}${ajM[r[0]]?" · ajuste "+(ajM[r[0]]>0?"+":"−")+money(Math.abs(ajM[r[0]])):""}</span>${r[1].al?`<br><span class="s"><span class="pill warn">${r[1].al} para revisar</span></span>`:""}</span><span class="q">${money(CI?((CI.tot||{})[r[0]]||0):r[1].tot+(ajM[r[0]]||0))}</span></button>`).join("")}</div>
    <div class="btns"><button class="btn" data-a="liqcsv">Descargar para Excel</button></div></div>`:""}${vModPr()}${rows.length?`
    ${als.length?`<div class="sec"><h3>Para revisar antes de cobrar (${nal})</h3><div class="list">${als.map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(x.m.cirujano||"Sin dato")} · ${fdate(x.m.fecha)}${x.m.pac?" · "+esc(x.m.pac):""}</span><br><span class="s">${x.al.map(a=>`<span class="pill warn">${a}</span>`).join(" ")}</span></span><span class="q">›</span></button>`).join("")}</div></div>`:""}
    <div class="sec"><p class="note">Oftalmología: módulo ${money(modById("of").precio)} sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, ${money(T_EXC)} con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local con NLA o sedación, II; peridural o general, III) e insumos fuera del módulo al costo de la hoja de stock más 26 %. Oculoplástica (Devoto): igual que plástica, con IVA. El costo más 26 % en plástica y oculoplástica es provisorio: queda a revisar y definir con los directores. "Revisar valor" marca las cirugías donde se cobró un producto cuyo costo tiene más de 2 meses sin actualizarse. Los totales de cada especialidad no se suman entre sí porque unos llevan IVA y otros no.</p></div>`:""}`;
@@ -1906,6 +1932,14 @@ const A={
     const c=await tomarComp("#cp-comp");
     if(await addDoc("mov",{t:"mcobro",med:S.cta.med,fecha,monto,medio:$("#cp-medio").value,...chqLeer("cp",$("#cp-medio").value),...c})){toast("Pago registrado.");render()} },
   liqmed(b){S.liq.med=b.dataset.n||null;render();window.scrollTo(0,0)},
+  async liqcerrar(){ if(needUser()||!can("admin"))return; const L=S.liq, PK=L.per==="mes"?L.mes:L.sem; if(cierreDe(PK)){toast("Ya está cerrada.");return}
+    const pend=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado==="entregada"&&enPer(m.fecha,PK)).length, nal=liqData(PK).filter(x=>x.al.length).length;
+    if(!dosVeces("cierre:"+PK,"Vas a cerrar la "+perTxt(PK)+(pend?". Ojo: "+pend+" cirugía(s) sin lo usado cargado":"")+(nal?(pend?" y ":". Ojo: ")+nal+" para revisar":"")+". Después, los cambios van como ajuste. Tocá Cerrar de nuevo para confirmar."))return;
+    const {tot,c}=liqTot(PK), aj={}; for(const a of ajustesPend(L.per,PK)){ (aj[a.per]=aj[a.per]||{})[a.med]=a.v }
+    if(await addDoc("mov",{t:"cierre",tipo:L.per,per:PK,tot,c,n:Object.keys(c).length,...(Object.keys(aj).length?{aj}:{}),fecha:today()})){toast((L.per==="mes"?"Mes cerrado":"Semana cerrada")+".");render()} },
+  async liqreabrir(b){ if(needUser()||!can("admin"))return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return; const mot=$("#liq-remot")?.value.trim()||"";
+    if(!mot){bad("#liq-remot","Escribí por qué se reabre.");return}
+    if(await updDoc("mov",m.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:"Reabierta: "+mot}})){toast("Reabierta. Al cerrarla de nuevo se guarda lo que dé ese día.");render()} },
   liqcsv(){ const L=S.liq, PK=L.per==="mes"?L.mes:L.sem, rows=liqData(PK), q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
     const out=[["Fecha","Médico","Especialidad","Paciente","Procedimiento","Módulo","Valor del módulo","Inicio","Fin","Minutos","Tiempo excedido","Insumos fuera del módulo","Total","Para revisar","Se cobra a"]];
     for(const x of rows) out.push([fdate(x.m.fecha),x.m.cirujano,x.m.esp,x.m.pac,x.m.proc,x.mo?x.mo.n:"Sin módulo",Math.round(x.mod),x.m.hIni,x.m.hFin,x.dur,Math.round(x.ext),Math.round(x.ins),Math.round(x.tot),x.al.join(", "),pagaDe(x.m)]);

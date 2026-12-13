@@ -211,3 +211,25 @@ test("E2-1: conciliación de fin de mes: el mes queda conciliado con un arqueo d
   assert.deepEqual(r[0], [meses.mes, true]); assert.equal(r[1][1], false);
   assert.equal(await ev(() => finMes("2028-02")), "2028-02-29");
 });
+
+test("E2-5: cierre de semana: lo que cambia después va como ajuste en la siguiente y se absorbe al cerrarla", async () => {
+  const cx = (id, fecha, fac, extra = {}) => ({ id, t: "cx", estado: "cerrada", esp: "Oftalmología", mod: "of", modP: 598000, fac, cirujano: "Dr. Prueba C", fecha, ts: fecha + "T10:00:00Z", items: [], ...extra });
+  const base = [cx("a", "2026-11-02", 0), cx("b", "2026-11-03", 1000)];
+  await conMov(base);
+  const t1 = await ev(() => liqTot("2026-11-02"));
+  assert.deepEqual(t1.tot, { "Dr. Prueba C": 1197000 });
+  const cierre1 = { id: "k1", t: "cierre", tipo: "sem", per: "2026-11-02", tot: t1.tot, c: t1.c, ts: "2026-11-09T10:00:00Z" };
+  // después del cierre: cambia la cirugía b y aparece una nueva en la semana cerrada
+  await conMov([cx("a", "2026-11-02", 0), cx("b", "2026-11-03", 3000), cx("n", "2026-11-04", 0), cierre1, cx("s2", "2026-11-10", 0)]);
+  const aj = await ev(() => ajustesPend("sem", "2026-11-09"));
+  assert.deepEqual(aj, [{ per: "2026-11-02", med: "Dr. Prueba C", v: 600000 }]);
+  assert.equal((await ev(() => cierreDe("2026-11-02"))).id, "k1");
+  assert.deepEqual(await ev(() => ajustesPend("sem", "2026-11-02")), [], "la semana cerrada no se ajusta a sí misma");
+  // al cerrar la siguiente, el ajuste queda absorbido
+  const cierre2 = { id: "k2", t: "cierre", tipo: "sem", per: "2026-11-09", tot: { "Dr. Prueba C": 598000 }, c: { s2: 598000 }, aj: { "2026-11-02": { "Dr. Prueba C": 600000 } }, ts: "2026-11-16T10:00:00Z" };
+  await conMov([cx("a", "2026-11-02", 0), cx("b", "2026-11-03", 3000), cx("n", "2026-11-04", 0), cierre1, cx("s2", "2026-11-10", 0), cierre2]);
+  assert.deepEqual(await ev(() => ajustesPend("sem", "2026-11-16")), []);
+  // un cierre anulado (reabierto) no cuenta
+  await conMov([...base, { ...cierre1, anul: { motivo: "Reabierta: prueba" } }]);
+  assert.equal(await ev(() => cierreDe("2026-11-02")), null);
+});

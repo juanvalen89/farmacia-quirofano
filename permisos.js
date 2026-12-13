@@ -19,7 +19,7 @@ const can = (rol, ...ps) => ps.some(p => p.startsWith("rol:") ? p.slice(4) === r
 // Grupos de registros con plata. Lo demás (cirugías, stock, compras, kits, configuración) lo leen todos.
 const GRUPOS = {
   caja: { tipos: ["egr", "ingr", "transf", "arqueo", "sueliq"], leer: ["caja", "cajaver"], escribir: ["caja"] },
-  medicos: { tipos: ["mcargo", "mcobro", "mhist", "mficha", "mmail"], leer: ["fact", "caja", "cajaver"], escribir: ["admin", "caja"] },
+  medicos: { tipos: ["mcargo", "mcobro", "mhist", "mficha", "mmail", "cierre"], leer: ["fact", "caja", "cajaver"], escribir: ["admin", "caja"] },
   proveedores: { tipos: ["fac", "pago", "xubio"], leer: ["admin", "caja", "cajaver"], escribir: ["admin", "caja"] },
   // Valores que cambian lo que se cobra: solo Dirección (en la app, solo Juan).
   precios: { tipos: ["modpr", "ivapl", "fuspr", "saltomg"], leer: null, escribir: ["rol:dir"] },

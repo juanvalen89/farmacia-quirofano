@@ -119,3 +119,24 @@ test("E2-1: salida en dólares sin cotización no se guarda; arqueo con diferenc
   await ctx.close();
   assert.deepEqual(errs, []);
 });
+
+test("E2-5: Administración cierra la semana; queda lo de cada médico y no se cierra dos veces", async () => {
+  const med = "Dr. Cierre " + uid("m"), sem = "2026-11-23";
+  await write(C, [{ id: uid("cx"), data: { t: "cx", estado: "cerrada", esp: "Oftalmología", mod: "of", modP: 598000, fac: 0, cirujano: med, fecha: "2026-11-24", items: [], por: "Brenda", ts: new Date().toISOString() } }]);
+  const { ctx, pg, errs } = await abrir("Agustina Piccoli");
+  await esperar(() => pg.evaluate(m => S.mov.some(x => x.cirujano === m), med));
+  await pg.evaluate(s => { S.view = "mas"; S.sub = "liq"; S.liq = { per: "sem", sem: s, mes: s.slice(0, 7), med: null }; render(); }, sem);
+  const cierres = async () => (await docs(C)).filter(d => d.data.t === "cierre" && d.data.per === sem && !d.data.anul).map(d => d.data);
+  await pg.click("[data-a=liqcerrar]");
+  await pg.waitForTimeout(600);
+  assert.equal((await cierres()).length, 0, "cerró sin confirmar");
+  await pg.click("[data-a=liqcerrar]");
+  assert.ok(await esperar(async () => (await cierres()).length === 1), "no se guardó el cierre");
+  const c = (await cierres())[0];
+  assert.equal(c.tot[med], 598000); assert.equal(c.tipo, "sem"); assert.equal(c.por, "Agustina Piccoli");
+  await esperar(() => pg.evaluate(() => !document.querySelector("[data-a=liqcerrar]")));
+  assert.match(await pg.evaluate(() => document.body.textContent), /Semana cerrada/);
+  assert.equal(await pg.$("[data-a=liqcerrar]"), null, "sigue el botón de cerrar");
+  await ctx.close();
+  assert.deepEqual(errs, []);
+});
