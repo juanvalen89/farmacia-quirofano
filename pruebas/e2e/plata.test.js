@@ -140,3 +140,25 @@ test("E2-5: Administración cierra la semana; queda lo de cada médico y no se c
   await ctx.close();
   assert.deepEqual(errs, []);
 });
+
+test("E2-4: Administración agrega un proveedor con CUIT; CUIT inválido o repetido no se guarda; aparece para elegir en Facturas", async () => {
+  const nombre = "Proveedor Padron " + uid("v");
+  const { ctx, pg, errs } = await abrir("Agustina Piccoli");
+  const provs = async () => (await docs(C)).filter(d => d.data.t === "prov" && d.data.nombre === nombre && !d.data.anul).map(d => d.data);
+  await pg.evaluate(() => { S.view = "mas"; S.sub = "prov"; S.provF = null; render(); });
+  await pg.fill("#pv-n", nombre); await pg.fill("#pv-c", "30-71111111-2"); await pg.fill("#pv-a", "Padrón SA, Padron Distribuidora");
+  await pg.click("[data-a=provsave]"); await pg.waitForTimeout(700);
+  assert.equal((await provs()).length, 0, "guardó un CUIT inválido");
+  await pg.fill("#pv-c", "30-71111111-1"); await pg.click("[data-a=provsave]");
+  assert.ok(await esperar(async () => (await provs()).length === 1), "no se guardó el proveedor");
+  const p = (await provs())[0]; assert.equal(p.cuit, "30-71111111-1"); assert.deepEqual(p.alias, ["Padrón SA", "Padron Distribuidora"]); assert.equal(p.por, "Agustina Piccoli");
+  await esperar(() => pg.evaluate(n => provsL().includes(n), nombre));
+  // otro proveedor con el mismo CUIT: no
+  await pg.evaluate(() => { S.provF = null; render(); });
+  await pg.fill("#pv-n", nombre + " bis"); await pg.fill("#pv-c", "30711111111"); await pg.click("[data-a=provsave]"); await pg.waitForTimeout(700);
+  assert.match(await toast(pg), /ya es de/);
+  const opciones = await pg.evaluate(() => { S.view = "mas"; S.sub = "ing"; render(); return provsL(); });
+  assert.ok(opciones.includes(nombre));
+  await ctx.close();
+  assert.deepEqual(errs, []);
+});

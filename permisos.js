@@ -24,6 +24,8 @@ const GRUPOS = {
   // Valores que cambian lo que se cobra: solo Dirección (en la app, solo Juan).
   precios: { tipos: ["modpr", "ivapl", "fuspr", "saltomg"], leer: null, escribir: ["rol:dir"] },
   vencidos: { tipos: ["vencd"], leer: null, escribir: ["admin"] },
+  // Padrón de proveedores (CUIT y otros nombres): lo leen todos (eligen proveedor en las órdenes); lo cargan Administración y Compras.
+  padron: { tipos: ["prov"], leer: null, escribir: ["admin", "compra"] },
 };
 const GRUPO_DE = {};
 for (const [g, x] of Object.entries(GRUPOS)) for (const t of x.tipos) GRUPO_DE[t] = g;
