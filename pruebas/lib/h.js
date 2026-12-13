@@ -50,4 +50,18 @@ function db() {
 }
 async function closeDb() { if (pool) await pool.end(); pool = null; }
 
-module.exports = { BASE, APP_PASSWORD, DIR_PASSWORD, REPO, ip, uid, req, login, dirLogin, write, docs, doc, db, closeDb, cookieFrom };
+// Usuarios propios (etapa 0, PR 43): crear uno con un perfil, darle clave y entrar.
+let _cd = null;
+async function cookieDir() { if (!_cd) { const C = (await login()).cookie; _cd = C + "; " + (await dirLogin(C)).cookie; } return _cd; }
+async function entrar(usuario, clave) {
+  const r = await req("/login", { method: "POST", body: new URLSearchParams({ usuario, clave }), headers: { "Content-Type": "application/x-www-form-urlencoded" }, json: false });
+  return { ...r, cookie: cookieFrom(r.setCookie, "fqu") };
+}
+async function usuario(rol = "circ", nombre) {
+  const CD = await cookieDir(); nombre = nombre || "Prueba " + uid("u").slice(2);
+  await req("/api/dir/usuario", { method: "POST", cookie: CD, body: { accion: "crear", nombre, rol } });
+  const { clave } = (await req("/api/dir/usuario", { method: "POST", cookie: CD, body: { accion: "clave", nombre } })).data;
+  return { nombre, clave, cookie: (await entrar(nombre, clave)).cookie };
+}
+
+module.exports = { usuario, entrar, cookieDir, BASE, APP_PASSWORD, DIR_PASSWORD, REPO, ip, uid, req, login, dirLogin, write, docs, doc, db, closeDb, cookieFrom };

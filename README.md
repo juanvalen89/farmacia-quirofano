@@ -39,6 +39,17 @@ Cada médico entra en `/medico` con un código personal y ve solo su cuenta (cir
 - El servidor le manda al médico únicamente los registros con su nombre (`/m/api/docs`). Lo único que puede escribir son renglones nuevos de su ficha.
 - El nombre del médico tiene que ser igual al que se carga como cirujano en las cirugías.
 
+## Permisos en el servidor
+
+Con usuario propio, el servidor aplica los permisos de cada perfil (`permisos.js`, la misma tabla que `PERM` en `public/app.html`; si se cambia una, cambiar la otra):
+
+- **Qué recibe cada perfil:** las circulantes no reciben caja, sueldos, facturas de proveedores ni cuentas de médicos. La jefa no recibe caja ni sueldos. Administración, Dirección y "solo ver" reciben todo.
+- **Qué puede cargar:** lo de caja solo quien tiene "caja"; pagos y cargos de médicos y facturas, quien tiene "admin" o "caja"; precios de los módulos, solo Dirección.
+- **Anular:** lo de otra persona necesita "anular registros de otros" (la jefa y Dirección); una anulación no se quita ni se cambia.
+- **Reemplazar:** un registro guardado no se reemplaza entero (se corrige con un cambio). El historial (`doc_history`) guarda quién, la IP y cómo estaba antes.
+
+Con la clave común el servidor no sabe quién es y deja todo como antes: estas protecciones valen de verdad cuando la clave común está apagada.
+
 ## Backup en la Mac
 
 `scripts/backup-mac/`: copia diaria completa de la base (`pg_dump`) en la computadora de Juan, con destino configurable. Ver `scripts/backup-mac/LEEME.md`.

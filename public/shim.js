@@ -25,10 +25,11 @@
   let idbOk = false, sinLugar = false;
   let cache = {};                     // { "col/id": data } tal como lo tiene el servidor
   let seq = "0";
+  let pv = "";                        // qué perfil leyó esta copia (el servidor manda a cada perfil solo lo que puede ver)
   const ready = (async () => {
     try {
       const c = await IDB.get(LSP + "cache"), sq = await IDB.get(LSP + "seq");
-      if (c && sq) { cache = c; seq = sq; }
+      if (c && sq) { cache = c; seq = sq; pv = (await IDB.get(LSP + "pv")) || ""; }
       else {
         // Primera vez con IndexedDB: se muestra lo que había en el celular, pero se vuelve a leer todo desde el servidor,
         // porque la copia vieja pudo haber quedado incompleta.
@@ -39,16 +40,16 @@
       try { localStorage.removeItem(LS_CACHE); localStorage.removeItem(LS_SEQ); } catch (e) {}
     } catch (e) {
       // Sin IndexedDB (modo privado viejo): localStorage, y el número solo se guarda si la copia entró.
-      cache = get(LS_CACHE, {}) || {}; seq = Object.keys(cache).length ? get(LS_SEQ, "0") : "0";
+      cache = get(LS_CACHE, {}) || {}; seq = Object.keys(cache).length ? get(LS_SEQ, "0") : "0"; pv = get(LSP + "pv", "");
     }
   })();
   let guardando = Promise.resolve();
   function guardarCopia() {
     guardando = guardando.then(async () => {
       if (idbOk) {
-        try { await IDB.putMany({ [LSP + "cache"]: cache, [LSP + "seq"]: seq }); sinLugar = false; return; }
+        try { await IDB.putMany({ [LSP + "cache"]: cache, [LSP + "seq"]: seq, [LSP + "pv"]: pv }); sinLugar = false; return; }
         catch (e) { console.error("No se pudo guardar la copia local", e); }
-      } else if (put(LS_CACHE, cache)) { put(LS_SEQ, seq); sinLugar = false; return; }
+      } else if (put(LS_CACHE, cache)) { put(LS_SEQ, seq); put(LSP + "pv", pv); sinLugar = false; return; }
       try { localStorage.removeItem(LS_SEQ); } catch (e) {}
       sinLugar = true; // funciona mientras la app siga abierta; al reabrir vuelve a leer todo
     });
@@ -82,12 +83,14 @@
     try {
       let more = true, changed = false;
       while (more) {
-        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : ""));
+        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : "&pv=" + encodeURIComponent(pv)));
         // La base se restauró desde una copia: se descarta lo leído y se vuelve a leer todo (lo pendiente de enviar se conserva).
-        if (r.reset) { cache = {}; seq = "0"; changed = true; more = true; continue; }
+        // También si cambió el perfil que lee (otro usuario en este celular o permisos nuevos): se vuelve a leer lo que le corresponde.
+        if (r.reset) { cache = {}; seq = "0"; if (r.pv != null) pv = r.pv; changed = true; more = true; continue; }
+        if (r.pv != null) pv = r.pv;
         if (MED && r.nk != null && r.nk !== nk) { nk = r.nk; put(LSP + "nk", nk); changed = true; }
         for (const d of r.docs) { cache[d.col + "/" + d.id] = d.data; changed = true; }
-        more = r.docs.length >= 5000; seq = r.seq;
+        more = r.more != null ? !!r.more : r.docs.length >= 5000; seq = r.seq;
       }
       if (changed) await guardarCopia();
       const first = !synced; online = true; synced = true;
@@ -118,7 +121,7 @@
           r = await api(BASE + "/api/write", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ops: batch }) });
         } catch (e) {
           const st = e.status || 0;
-          if (st === 400 || st === 403 || st === 413) { if (batch.length > 1) { solo = true; continue; } apartar(batch[0], st); continue; }
+          if (st === 400 || st === 403 || st === 409 || st === 413) { if (batch.length > 1) { solo = true; continue; } apartar(batch[0], st); continue; }
           if (st >= 500) {
             if (batch.length > 1) { solo = true; continue; }
             fallos[batch[0].k] = (fallos[batch[0].k] || 0) + 1;
