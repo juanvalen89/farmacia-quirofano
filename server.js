@@ -12,6 +12,7 @@ const { Pool } = require("pg");
 const Anthropic = require("@anthropic-ai/sdk");
 const treelanMod = require("./treelan");
 const xubio = require("./xubio");
+const PERMS = require("./permisos");
 
 const PORT = process.env.PORT || 3000;
 const PASSWORD = process.env.APP_PASSWORD || "";
@@ -69,6 +70,9 @@ async function migrate() {
       at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS ajustes (k text PRIMARY KEY, v jsonb NOT NULL);
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS usuario text;
+    -- Historial confiable (E1-3): IP de quien escribe y cómo estaba el registro antes del cambio.
+    ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS ip text;
+    ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS antes jsonb;
     ALTER TABLE blobs ADD COLUMN IF NOT EXISTS dueno text;
   `);
   // Los usuarios que ya existían en la app, sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
@@ -230,6 +234,9 @@ async function jsonBody(req, limit) {
   try { return JSON.parse(txt || "{}"); } catch { throw Object.assign(new Error("JSON inválido"), { code: 400 }); }
 }
 // Postgres no acepta el carácter NUL en jsonb: se rechaza con 400 en vez de un 500 que deja el registro trabado en la cola.
+// Comparar dos registros sin importar el orden de los campos (Postgres los guarda ordenados a su manera).
+const canonJ = v => Array.isArray(v) ? "[" + v.map(canonJ).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canonJ(v[k])).join(",") + "}" : JSON.stringify(v);
+const igual = (a, b) => canonJ(a) === canonJ(b);
 const tieneNul = v => JSON.stringify(v).includes("\\u0000");
 // Envío de mails por SMTP (por ejemplo Gmail con una contraseña de aplicación). Sin SMTP_USER y SMTP_PASS no se manda nada.
 const SMTP = { host: process.env.SMTP_HOST || "smtp.gmail.com", port: +process.env.SMTP_PORT || 465, user: process.env.SMTP_USER || "", pass: process.env.SMTP_PASS || "", name: process.env.MAIL_NAME || "Clínica del Golf" };
@@ -388,9 +395,16 @@ async function handle(req, res) {
   if (p === "/api/docs" && req.method === "GET") {
     const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
     if (await seqAtras(since)) return send(res, 200, { reset: true, seq: "0", docs: [] });
-    const r = await pool.query("SELECT col, id, data, seq FROM docs WHERE seq > $1 ORDER BY seq LIMIT 5000", [since]);
-    const max = r.rows.length ? r.rows[r.rows.length - 1].seq : since;
-    return send(res, 200, { seq: String(max), docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
+    // Cada perfil recibe solo lo que puede ver (E1-2): las circulantes no reciben caja, sueldos ni cuentas de médicos.
+    const oc = PERMS.ocultos(yo), pv = PERMS.vista(yo);
+    if (url.searchParams.has("pv") && url.searchParams.get("pv") !== pv && since > 0) return send(res, 200, { reset: true, seq: "0", docs: [], pv });
+    // Se revisan hasta 5000 registros por vez; los que este perfil no ve se saltean pero cuentan para el número de secuencia.
+    const top = await pool.query("SELECT COALESCE(MAX(seq),0) AS m, COUNT(*)::int AS n FROM (SELECT seq FROM docs WHERE seq > $1 ORDER BY seq LIMIT 5000) x", [since]);
+    const tope = top.rows[0].m, more = top.rows[0].n >= 5000;
+    const r = oc
+      ? await pool.query("SELECT col, id, data FROM docs WHERE seq > $1 AND seq <= $2 AND NOT (col = 'mov' AND COALESCE(data->>'t','') = ANY($3)) ORDER BY seq", [since, tope, oc])
+      : await pool.query("SELECT col, id, data FROM docs WHERE seq > $1 AND seq <= $2 ORDER BY seq", [since, tope]);
+    return send(res, 200, { seq: String(Number(tope) > since ? tope : since), pv, more, docs: r.rows.map(x => ({ col: x.col, id: x.id, data: x.data })) });
   }
 
   // Escritura: varias operaciones en orden. op "set" crea o reemplaza, op "update" mezcla campos.
@@ -407,6 +421,7 @@ async function handle(req, res) {
         if (o.data.t === "malias" && !dirOk(req)) return send(res, 403, { error: "Unir médicos necesita la clave de Dirección." });
       }
     }
+    const ip = clientIp(req);
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -414,6 +429,24 @@ async function handle(req, res) {
         if (!COLS.has(o.col) || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !o.data || typeof o.data !== "object" || Array.isArray(o.data))
           throw Object.assign(new Error("operación inválida"), { code: 400 });
         if (tieneNul(o.data)) throw Object.assign(new Error("El registro tiene un carácter inválido."), { code: 400 });
+        // Cómo estaba antes (para el historial y para controlar permisos y anulaciones).
+        const prev = await client.query("SELECT data FROM docs WHERE col = $1 AND id = $2 FOR UPDATE", [o.col, o.id]);
+        const antes = prev.rows.length ? prev.rows[0].data : null;
+        const tipo = antes ? antes.t : o.data.t;
+        { const err = PERMS.puedeEscribir(yo, o.col, tipo); if (err) throw Object.assign(new Error(err), { code: 403 }); }
+        if (o.data.t !== undefined && antes && o.data.t !== antes.t) throw Object.assign(new Error("Ese registro ya existe con otro tipo."), { code: 409 });
+        if (antes && o.op === "set") {
+          // Un registro guardado no se reemplaza entero (E1-3, TST-02e): si es exactamente igual es un reenvío y no hace nada.
+          if (igual(antes, o.data)) { done.push(o.k); continue; }
+          throw Object.assign(new Error("Ese registro ya existe: se corrige con un cambio, no reemplazándolo."), { code: 409 });
+        }
+        if (antes && o.op === "update" && "anul" in o.data) {
+          // Una anulación no se quita ni se cambia, y anular lo de otra persona necesita permiso.
+          if (antes.anul) { if (igual(antes.anul, o.data.anul) || (yo.nombre && igual(antes.anul, { ...o.data.anul, por: yo.nombre }))) { done.push(o.k); continue; } throw Object.assign(new Error("El registro ya está anulado."), { code: 409 }); }
+          if (!o.data.anul || typeof o.data.anul !== "object") throw Object.assign(new Error("Anulación inválida."), { code: 400 });
+          if (o.col === "mov") { const e2 = PERMS.puedeAnular(yo, antes); if (e2) throw Object.assign(new Error(e2), { code: 403 }); }
+          if (yo.nombre) o.data.anul = { ...o.data.anul, por: yo.nombre };
+        }
         let hecho = true;
         if (o.op === "create") {
           // Crear solo si no existe (faltantes automáticos y otros registros que dos celulares podrían crear a la vez).
@@ -426,7 +459,7 @@ async function handle(req, res) {
           await client.query(`INSERT INTO docs (col, id, data) VALUES ($1,$2,$3)
             ON CONFLICT (col, id) DO UPDATE SET data = docs.data || EXCLUDED.data, seq = nextval('doc_seq'), updated_at = now()`, [o.col, o.id, o.data]);
         } else throw Object.assign(new Error("operación inválida"), { code: 400 });
-        if (hecho) await client.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ($1,$2,$3,$4,$5)", [o.col, o.id, o.op, o.data, quienTxt(yo)]);
+        if (hecho) await client.query("INSERT INTO doc_history (col, id, op, body, usuario, ip, antes) VALUES ($1,$2,$3,$4,$5,$6,$7)", [o.col, o.id, o.op, o.data, quienTxt(yo), ip, o.op === "create" ? null : antes]);
         done.push(o.k);
       }
       await client.query("COMMIT");
@@ -680,15 +713,25 @@ async function handleMed(req, res, url, p) {
     // El médico solo puede adjuntar archivos que subió él mismo (SEG-17).
     const ids = ops.map(o => o && o.data && o.data.blob).filter(x => /^[0-9a-f]{32}$/.test(x || ""));
     const misBlobs = new Set(ids.length ? (await pool.query("SELECT id FROM blobs WHERE id = ANY($1) AND dueno = $2", [ids, "medico:" + med])).rows.map(x => x.id) : []);
+    // Primero se valida todo el lote y después se guarda en una sola transacción: o entra todo o nada (TST-10).
+    const filas = [];
     for (const o of ops) {
-      const d = o.data;
-      if (o.op !== "set" || o.col !== "mov" || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !d || typeof d !== "object" || Array.isArray(d) || d.t !== "mficha" || d.med !== med)
+      const d = o && o.data;
+      if (!o || o.op !== "set" || o.col !== "mov" || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !d || typeof d !== "object" || Array.isArray(d) || d.t !== "mficha" || d.med !== med)
         throw Object.assign(new Error("operación inválida"), { code: 400 });
-      const data = { t: "mficha", med, campo: String(d.campo || "").slice(0, 20), v: String(d.v || "").slice(0, 200), blob: /^[0-9a-f]{32}$/.test(d.blob || "") && misBlobs.has(d.blob) ? d.blob : "", venc: /^\d{4}-\d\d-\d\d$/.test(d.venc || "") ? d.venc : "", por: med, ts: new Date().toISOString() };
-      const r = await pool.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2) ON CONFLICT (col, id) DO NOTHING", [o.id, data]);
-      if (r.rowCount) await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('mov',$1,'set',$2)", [o.id, data]);
-      done.push(o.k);
+      filas.push([o, { t: "mficha", med, campo: String(d.campo || "").slice(0, 20), v: String(d.v || "").slice(0, 200).replace(/\u0000/g, ""), blob: /^[0-9a-f]{32}$/.test(d.blob || "") && misBlobs.has(d.blob) ? d.blob : "", venc: /^\d{4}-\d\d-\d\d$/.test(d.venc || "") ? d.venc : "", por: med, ts: new Date().toISOString() }]);
     }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const [o, data] of filas) {
+        const r = await client.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2) ON CONFLICT (col, id) DO NOTHING", [o.id, data]);
+        if (r.rowCount) await client.query("INSERT INTO doc_history (col, id, op, body, usuario, ip) VALUES ('mov',$1,'set',$2,$3,$4)", [o.id, data, "medico:" + med, clientIp(req)]);
+        done.push(o.k);
+      }
+      await client.query("COMMIT");
+    } catch (e) { await client.query("ROLLBACK").catch(() => {}); throw e; }
+    finally { client.release(); }
     return send(res, 200, { done });
   }
   if (p === "/m/api/blob" && req.method === "POST") {

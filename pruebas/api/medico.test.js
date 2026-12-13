@@ -81,7 +81,7 @@ test("regenerar el código anula la sesión anterior del médico", async () => {
   assert.equal((await medLogin(c1)).status, 401, "el código viejo ya no entra");
 });
 
-test("TST-10: un lote del médico con una operación inválida no debería guardar las válidas", { todo: "HALLAZGO TST-10: /m/api/write no usa transacción" }, async () => {
+test("TST-10: un lote del médico con una operación inválida no debería guardar las válidas", async () => {
   const id = uid("mtx");
   const r = await req("/m/api/write", { method: "POST", cookie: MA, body: { ops: [
     { op: "set", col: "mov", id, data: { t: "mficha", med: nomA, campo: "mail", v: "a@b.com" } },

@@ -3,7 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const { BASE, login, doc, uid } = require("../lib/h");
+const { BASE, login, doc, uid, usuario } = require("../lib/h");
 let br, C;
 before(async () => { br = await chromium.launch(); C = (await login()).cookie; });
 after(async () => { await br?.close(); });
@@ -32,12 +32,19 @@ test("cualquiera puede elegir ser 'Juan' (acceso total) sin clave", async () => 
   await j.ctx.close();
 });
 
-test("TST-02f: desde el perfil 'Otra circulante' no debería poder registrarse un pago de médico", { todo: "HALLAZGO TST-02: el permiso es solo visual" }, async () => {
-  const o = await abrir("Otra circulante");
-  assert.equal(await o.pg.evaluate(() => can("admin")), false, "la interfaz dice que no tiene permiso");
+test("TST-02f: con usuario propio de 'Otra circulante', un pago de médico cargado a mano desde el navegador no se guarda", async () => {
+  const u = await usuario("circ2");
+  const ctx = await br.newContext({ viewport: { width: 420, height: 900 } });
+  const [n, v] = u.cookie.split("="); await ctx.addCookies([{ name: n, value: v, url: BASE }]);
+  const pg = await ctx.newPage(); await pg.goto(BASE + "/"); await pg.waitForFunction(() => typeof S !== "undefined" && S.synced && S.user, null, { timeout: 15000 });
+  assert.equal(await pg.evaluate(() => S.user), u.nombre);
+  assert.equal(await pg.evaluate(() => can("admin")), false, "la interfaz dice que no tiene permiso");
   const id = uid("ui");
-  await o.pg.evaluate(async id => { const db = await window.claude.use("db"); await db.collection("mov").doc(id).set({ t: "mcobro", med: "Dr. Prueba A", monto: 123456, fecha: "2026-12-12", por: "Otra circulante", ts: new Date().toISOString() }); }, id);
-  await o.pg.waitForTimeout(1500);
-  await o.ctx.close();
+  await pg.evaluate(async id => { const db = await window.claude.use("db"); await db.collection("mov").doc(id).set({ t: "mcobro", med: "Dr. Prueba A", monto: 123456, fecha: "2026-12-12", ts: new Date().toISOString() }); }, id);
+  await pg.waitForTimeout(2500);
+  const aviso = await pg.textContent("#syncbar");
+  console.log("# aviso en el celular:", aviso);
+  await ctx.close();
   assert.equal(await doc(C, id), undefined, "el servidor guardó el pago cargado desde un perfil sin permiso");
+  assert.match(aviso, /no se pudieron guardar/);
 });
