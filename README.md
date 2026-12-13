@@ -41,3 +41,11 @@ Cada médico entra en `/medico` con un código personal y ve solo su cuenta (cir
 ## Backup en la Mac
 
 `scripts/backup-mac/`: copia diaria completa de la base (`pg_dump`) en la computadora de Juan, con destino configurable. Ver `scripts/backup-mac/LEEME.md`.
+
+## Pruebas automáticas
+
+`npm test` (o `pruebas/run.sh`) levanta la app con una base Postgres local descartable y corre la batería de `pruebas/` (API, permisos, concurrencia y flujos en el navegador). GitHub las corre solas en cada PR. Las marcadas `todo` son errores conocidos de la auditoría del 2026-12-12 que todavía no se corrigieron. Ver `pruebas/README.md`.
+
+## Restaurar una copia
+
+Después de restaurar la base desde un backup, los celulares se dan cuenta solos (ya habían leído números de secuencia más altos que los de la copia) y vuelven a leer todo. Lo que tenían pendiente de enviar se conserva.

@@ -5,7 +5,8 @@
   "description": "Prototipo de gestión de farmacia de quirófano con datos compartidos",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "cd pruebas && ./run.sh"
   },
   "engines": {
     "node": ">=20"

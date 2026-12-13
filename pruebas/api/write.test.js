@@ -1,0 +1,96 @@
+// API /api/write: validaciones, transaccionalidad del lote e historial.
+"use strict";
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { req, login, write, doc, uid, db, closeDb } = require("../lib/h");
+let C;
+before(async () => { C = (await login()).cookie; });
+after(closeDb);
+
+const post = body => req("/api/write", { method: "POST", cookie: C, body });
+
+test("set crea un registro, lo devuelve /api/docs y queda en doc_history", async () => {
+  const id = uid("w");
+  const r = await write(C, [{ id, data: { t: "ped", prod: 89, cant: 2, nota: "Paciente Prueba 001" }, k: "k1" }]);
+  assert.equal(r.status, 200); assert.deepEqual(r.data, { done: ["k1"] });
+  const d = await doc(C, id); assert.equal(d.data.cant, 2);
+  const h = await db().query("SELECT op, body FROM doc_history WHERE col='mov' AND id=$1", [id]);
+  assert.equal(h.rows.length, 1); assert.equal(h.rows[0].op, "set");
+});
+
+test("update mezcla campos (merge superficial) y crea el registro si no existía", async () => {
+  const id = uid("u");
+  await write(C, [{ op: "update", id, data: { a: 1, obj: { x: 1, y: 1 } } }]);
+  await write(C, [{ op: "update", id, data: { b: 2, obj: { x: 9 } } }]);
+  const d = await doc(C, id);
+  assert.equal(d.data.a, 1); assert.equal(d.data.b, 2);
+  assert.deepEqual(d.data.obj, { x: 9 }, "el merge es de primer nivel: obj.y se pierde (documentado)");
+});
+
+test("validaciones: cada operación inválida responde 400", async () => {
+  const casos = {
+    "colección desconocida": { op: "set", col: "usuarios", id: "a", data: { t: 1 } },
+    "id con espacios": { op: "set", col: "mov", id: "a b", data: { t: 1 } },
+    "id de 101 caracteres": { op: "set", col: "mov", id: "x".repeat(101), data: { t: 1 } },
+    "id numérico": { op: "set", col: "mov", id: 5, data: { t: 1 } },
+    "data es arreglo": { op: "set", col: "mov", id: "a", data: [1] },
+    "data falta": { op: "set", col: "mov", id: "a" },
+    "op desconocida": { op: "delete", col: "mov", id: "a", data: { t: 1 } },
+  };
+  for (const [n, o] of Object.entries(casos)) {
+    const r = await post({ ops: [o] });
+    assert.equal(r.status, 400, n); assert.deepEqual(r.data, { error: "operación inválida" }, n);
+  }
+});
+
+test("lote con una operación inválida en el medio: no se guarda NINGUNA (transacción)", async () => {
+  const a = uid("tx"), c = uid("tx");
+  const r = await post({ ops: [
+    { k: "1", op: "set", col: "mov", id: a, data: { t: "ped", n: 1 } },
+    { k: "2", op: "set", col: "mov", id: "id inválido", data: { t: "ped" } },
+    { k: "3", op: "set", col: "mov", id: c, data: { t: "ped", n: 3 } }] });
+  assert.equal(r.status, 400);
+  assert.equal(await doc(C, a), undefined, "la 1.ª operación no debe quedar");
+  assert.equal(await doc(C, c), undefined);
+  const h = await db().query("SELECT count(*)::int n FROM doc_history WHERE id = ANY($1)", [[a, c]]);
+  assert.equal(h.rows[0].n, 0, "tampoco queda historial");
+});
+
+test("reenviar el mismo lote (reintento de la cola) no duplica: set es idempotente", async () => {
+  const id = uid("idem"), ops = [{ id, data: { t: "ped", cant: 1 }, k: "z" }];
+  await write(C, ops); await write(C, ops);
+  const r = await db().query("SELECT count(*)::int n FROM docs WHERE col='mov' AND id=$1", [id]);
+  assert.equal(r.rows[0].n, 1);
+});
+
+test("cuerpo de más de 2 MB: se rechaza y no se guarda nada", async () => {
+  const id = uid("big");
+  let st = "corte";
+  try { st = (await post({ ops: [{ op: "set", col: "mov", id, data: { x: "a".repeat(2.1e6) } }] })).status; } catch (e) { st = "corte de conexión (" + e.cause?.code + ")"; }
+  console.log("# respuesta a 2,1 MB:", st);
+  assert.notEqual(st, 200);
+  assert.equal(await doc(C, id), undefined);
+});
+
+test("TST-05b: cuerpo demasiado grande debería responder 413 (no cortar la conexión)", { todo: "HALLAZGO TST-05: readBody hace req.destroy() y el cliente ve un corte de red, no un 413" }, async () => {
+  const r = await post({ ops: [{ op: "set", col: "mov", id: uid("big"), data: { x: "a".repeat(2.1e6) } }] });
+  assert.equal(r.status, 413);
+});
+
+test("TST-09: JSON mal formado debería dar 400 (no 500)", { todo: "HALLAZGO TST-09: da 500 'error del servidor'" }, async () => {
+  const r = await req("/api/write", { method: "POST", cookie: C, body: "{esto no es json", headers: { "Content-Type": "application/json" } });
+  assert.equal(r.status, 400);
+});
+
+test("TST-05: un texto con el carácter NUL (\\u0000) debería rechazarse con 400, no con 500", { todo: "HALLAZGO TST-05: Postgres rechaza \\u0000 en jsonb y el server responde 500; la cola del celular lo reintenta para siempre" }, async () => {
+  const r = await write(C, [{ id: uid("nul"), data: { t: "ped", nota: "pegado de un PDF \u0000 fin" } }]);
+  assert.equal(r.status, 400, "status " + r.status);
+});
+
+test("TST-02: el server acepta cualquier contenido de negocio (sin validar tipos ni montos)", { todo: "HALLAZGO TST-02: no hay validación de negocio en el servidor" }, async () => {
+  const id = uid("neg");
+  const r = await write(C, [{ id, data: { t: "mcobro", med: "Dr. Prueba A", monto: -999999999, fecha: "no-es-fecha", por: "Juan" } }]);
+  // Limpieza: se anula enseguida porque una fecha inválida traba la app de Administración (ver TST-12).
+  if (r.status === 200) await write(C, [{ op: "update", id, data: { anul: { por: "prueba", motivo: "limpieza", ts: new Date().toISOString() } } }]);
+  assert.equal(r.status, 400, "un pago de médico negativo, con fecha inválida y firmado como 'Juan' se guardó (status " + r.status + ")");
+});

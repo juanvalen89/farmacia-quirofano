@@ -1,0 +1,47 @@
+# Pruebas automáticas en cada PR y en cada push a main (auditoría 2026-12-12, etapa 0). Postgres descartable: nunca toca producción.
+name: pruebas
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: fq_ci }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fq_ci
+      APP_PASSWORD: prueba
+      DIR_PASSWORD: dir
+      SESSION_SECRET: secreto-ci
+      PORT: "4008"
+      BASE_URL: http://127.0.0.1:4008
+      REPO: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Chequeo de sintaxis (rápido, falla en segundos)
+        run: node --check server.js && node --check public/shim.js && node --check public/sw.js
+      - name: Playwright (solo Chromium)
+        run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Unitarias de cálculo (no necesitan server)
+        run: node --test 'pruebas/unit/*.test.js'
+      - name: Levantar el server
+        run: |
+          nohup node server.js > server.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf $BASE_URL/healthz && grep -q "Base lista" server.log && break; sleep 0.5; done
+      - name: API, permisos y concurrencia
+        run: node --test --test-concurrency=1 'pruebas/api/*.test.js' 'pruebas/permisos/*.test.js' 'pruebas/concurrencia/*.test.js'
+      - name: E2E (flujos críticos)
+        run: node --test --test-concurrency=1 'pruebas/e2e/*.test.js'
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: evidencia, path: "server.log\npruebas/salida/" }

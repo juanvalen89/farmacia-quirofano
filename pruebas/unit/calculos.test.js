@@ -1,0 +1,135 @@
+// Unitarias de cálculo: se evalúan las funciones REALES de public/app.html, aisladas en un Chromium sin servidor
+// (file://, modo local sin base: window.claude no existe). No se copia ni se modifica código de la app.
+// Ver TST-16: para correrlas en Node puro (sin navegador) haría falta extraer estas funciones a un módulo.
+"use strict";
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const { chromium } = require("playwright");
+const { REPO } = require("../lib/h");
+let br, pg;
+before(async () => {
+  br = await chromium.launch(); pg = await (await br.newContext()).newPage();
+  const errs = []; pg.on("pageerror", e => errs.push(e.message));
+  await pg.goto("file://" + path.join(REPO, "public", "app.html"));
+  await pg.waitForFunction(() => typeof compute === "function" && typeof S !== "undefined" && S.mode === "local");
+  assert.deepEqual(errs, [], "la app carga sola sin errores");
+});
+after(async () => { await br?.close(); });
+const ev = (fn, arg) => pg.evaluate(fn, arg);
+// Carga un estado sintético y recalcula (como hace la app al recibir datos).
+const conMov = mov => ev(m => { S.mov = m; compute(); return true; }, mov);
+
+test("pm(): montos en formato argentino", async () => {
+  const casos = { "85.430": 85430, "250.000,50": 250000.5, "$ 1.234": 1234, "1.000.000,00": 1000000, "12,5": 12.5, "1.5": 1.5, "1500": 1500, "-1.000": -1000, " $150.000,50 ": 150000.5 };
+  const r = await ev(c => Object.fromEntries(Object.keys(c).map(k => [k, pm(k)])), casos);
+  assert.deepEqual(r, casos);
+  const nan = await ev(() => ["", "abc", "1.2.3", "12,5,3", null].map(v => Number.isNaN(pm(v))));
+  assert.deepEqual(nan, [true, true, true, true, true]);
+});
+
+test("TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto", { todo: "HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500" }, async () => {
+  const r = await ev(() => ({ us: pm("1,234.56"), cero: pm("0.500") }));
+  console.log("# pm('1,234.56') =", r.us, "| pm('0.500') =", r.cero);
+  assert.ok(Number.isNaN(r.us) || r.us === 1234.56, "'1,234.56' (formato EE.UU., p. ej. copiado de un PDF) dio " + r.us);
+  assert.ok(Number.isNaN(r.cero) || r.cero === 0.5, "'0.500' dio " + r.cero);
+});
+
+test("pf(): cantidades (coma o punto decimal)", async () => {
+  assert.deepEqual(await ev(() => [pf("1,5"), pf("2"), pf("0.25"), Number.isNaN(pf("x"))]), [1.5, 2, 0.25, true]);
+});
+
+test("modPrecio(): oftalmología sin IVA; plástica con la parte de IVA que define Juan", async () => {
+  await conMov([]);
+  assert.equal(await ev(() => modPrecio("Oftalmología", "of")), 598000);
+  assert.equal(await ev(() => modPrecio("Plástica", "p1")), 598000, "ivaPl por defecto = 100 %");
+  await conMov([{ id: "i1", t: "ivapl", pct: 0, ts: "2026-12-01T10:00:00Z" }]);
+  assert.equal(await ev(() => modPrecio("Plástica", "p1")), Math.round(598000 / 1.21));
+  await conMov([{ id: "i1", t: "ivapl", pct: 0, ts: "2026-12-01T10:00:00Z" }, { id: "i2", t: "ivapl", pct: 50, ts: "2026-12-02T10:00:00Z" }]);
+  assert.equal(await ev(() => modPrecio("Plástica", "p1")), Math.round(598000 / 1.21 * (1 + 0.21 * 0.5)), "vale el último cargado");
+  assert.equal(await ev(() => modPrecio("Oftalmología", "of")), 598000, "oftalmología no cambia");
+  await conMov([{ id: "m1", t: "modpr", esp: "Oftalmología", mod: "of", precio: 650000, ts: "2026-12-03T10:00:00Z" }]);
+  assert.equal(await ev(() => modPrecio("Oftalmología", "of")), 650000, "valor nuevo de Juan");
+});
+
+test("calcMod(): oftalmología — incluido en el módulo, excedente al costo y a facturar costo + 26 %", async () => {
+  await conMov([]);
+  const r = await ev(() => calcMod([{ id: 89, q: 3, pr: 400 }, { id: 56, q: 2, pr: 16000 }, { id: 312, q: 1, pr: 1000 }], "of"));
+  // Jeringas: incluidas sin límite. Equipo: 1 incluido, 1 excedente. Naropin: fuera del módulo.
+  assert.equal(r.tot, 3 * 400 + 2 * 16000 + 1000);
+  assert.equal(r.exc, 16000 + 1000);
+  assert.equal(Math.round(r.fac * 100) / 100, Math.round((16000 + 1000) * 1.26 * 100) / 100);
+  assert.equal(r.inc, r.tot - r.exc);
+  assert.deepEqual(r.cob.sort(), [312, 56].sort());
+});
+
+test("calcMod(): el módulo cubre primero lo más barato", async () => {
+  const r = await ev(() => calcMod([{ id: 56, q: 1, pr: 16000 }, { id: 56, q: 1, pr: 9000 }], "of"));
+  assert.equal(r.exc, 16000, "queda afuera el más caro");
+});
+
+test("calcMod(): sin módulo se factura todo; módulo con insumos sin definir no factura nada", async () => {
+  const sin = await ev(() => calcMod([{ id: 89, q: 2, pr: 500 }], ""));
+  assert.equal(sin.fac, 1000); assert.equal(sin.sinMod, true);
+  const pend = await ev(() => calcMod([{ id: 89, q: 2, pr: 500 }], "pm"));
+  assert.equal(pend.pend, true); assert.equal(pend.fac, 0);
+});
+
+test("stock: inicial + ingresos − salidas de cirugía ± ajustes; lo anulado no cuenta", async () => {
+  const s0 = await ev(() => P[89].s0);
+  await conMov([
+    { id: "a", t: "ing", prod: 89, cant: 10, precio: 484, ts: "2026-12-01T09:00:00Z" },
+    { id: "b", t: "cx", estado: "entregada", ent: [[89, 5]], ts: "2026-12-01T10:00:00Z" },               // canasto afuera: sale lo entregado
+    { id: "c", t: "cx", estado: "consumo", ent: [[89, 5]], items: [[89, 3]], ts: "2026-12-01T11:00:00Z" }, // sin cerrar: sigue afuera lo entregado
+    { id: "d", t: "cx", estado: "cerrada", ent: [[89, 5]], items: [[89, 3]], dev: [[89, 2]], ts: "2026-12-01T12:00:00Z" }, // cerrada: entregado − devuelto
+    { id: "e", t: "cx", estado: "cerrada", ent: [[89, 5]], items: [[89, 3]], dev: [[89, 4]], ts: "2026-12-01T13:00:00Z" }, // devolvieron de más: nunca menos que lo usado
+    { id: "f", t: "cx", items: [[89, 1]], ts: "2026-12-01T14:00:00Z" },                                    // sin entrega previa: lo usado
+    { id: "g", t: "aj", prod: 89, delta: -2, ts: "2026-12-01T15:00:00Z" },
+    { id: "h", t: "ing", prod: 89, cant: 100, anul: { motivo: "mal cargado" }, ts: "2026-12-01T16:00:00Z" }]);
+  const st = await ev(() => C.st[89]);
+  assert.equal(st, s0 + 10 - 5 - 5 - 3 - 3 - 1 - 2);
+  assert.equal(Math.round((await ev(() => C.pr[89])) * 100) / 100, 400, "el costo pasa a la última compra sin IVA (484/1,21)");
+});
+
+test("canasto compartido: descuenta lo no asignado a ninguna cirugía; al cerrar, la diferencia queda en control", async () => {
+  const s0 = await ev(() => P[89].s0);
+  await conMov([
+    { id: "cc1", t: "cxc", estado: "cerrada", ent: [[89, 10]], dev: [[89, 3]], ts: "2026-12-01T09:00:00Z" },
+    { id: "x1", t: "cx", cc: "cc1", items: [[89, 4]], ts: "2026-12-01T10:00:00Z" },
+    { id: "x2", t: "cx", cc: "cc1", items: [[89, 2]], ts: "2026-12-01T11:00:00Z" }]);
+  assert.equal(await ev(() => C.st[89]), s0 - 4 - 2 - (10 - 3 - 6));
+  const dif = await ev(() => cxDif(S.mov.find(m => m.id === "cc1")));
+  assert.deepEqual(dif.map(d => [d.id, d.f]), [[89, 1]], "falta 1 jeringa");
+});
+
+test("liqCx(): plástica cobra tiempo excedido por hora o fracción; oftalmología no", async () => {
+  await conMov([]);
+  const r = await ev(() => [["10:00", "11:00"], ["10:00", "11:01"], ["10:00", "12:00"], ["10:00", "12:01"]].map(([a, b]) => liqCx({ esp: "Plástica", mod: "p1", hIni: a, hFin: b, modP: 598000, fac: 0 }).ext));
+  assert.deepEqual(r, [0, 350000, 350000, 700000]);
+  const of = await ev(() => liqCx({ esp: "Oftalmología", mod: "of", hIni: "10:00", hFin: "14:00", modP: 598000, fac: 1000 }));
+  assert.equal(of.ext, 0); assert.equal(of.tot, 599000);
+});
+
+test("liqCx(): salto de módulo en plástica (módulo + tiempo llega al siguiente)", async () => {
+  await conMov([]);
+  const r = await ev(() => liqCx({ esp: "Plástica", mod: "p1", hIni: "10:00", hFin: "12:30", modP: 598000, fac: 0, salto: { mg: 50000, t: { p2: 978000, p3: 1265000, p4: 1438000 } } }));
+  // p1 + 2 h extra = 1.298.000 ≥ p2 − margen → p2 (978.000 + 1 h = 1.328.000) ≥ p3 − margen → p3 (1.265.000, sin extra)
+  assert.equal(r.mo.id, "p3"); assert.equal(r.mod, 1265000); assert.equal(r.ext, 0); assert.equal(r.tot, 1265000);
+  assert.ok(r.al.some(a => /pasó a Módulo III/.test(a)));
+});
+
+test("TST-15: una cirugía que cruza la medianoche debería calcular su duración", { todo: "HALLAZGO TST-15: cxDur da null (\"sin horario\") y no se cobra el tiempo excedido" }, async () => {
+  const r = await ev(() => liqCx({ esp: "Plástica", mod: "p1", hIni: "22:00", hFin: "01:00", modP: 598000, fac: 0 }));
+  console.log("# 22:00 a 01:00 → duración", r.dur, "| extra", r.ext, "| avisos", r.al.join(", "));
+  assert.equal(r.dur, 180);
+});
+
+test("cuenta del médico: cirugía cerrada + cargo − pagos; lo anulado no cuenta", async () => {
+  await conMov([
+    { id: "c1", t: "cx", estado: "cerrada", esp: "Oftalmología", mod: "of", modP: 598000, fac: 12600, cirujano: "Dr. Prueba U", fecha: "2026-12-01", ts: "2026-12-01T10:00:00Z", items: [] },
+    { id: "c2", t: "mcargo", med: "Dr. Prueba U", tipo: "ecg", monto: 50000, fecha: "2026-12-02", ts: "2026-12-02T10:00:00Z" },
+    { id: "c3", t: "mcobro", med: "Dr. Prueba U", monto: 100000, fecha: "2026-12-03", ts: "2026-12-03T10:00:00Z" },
+    { id: "c4", t: "mcobro", med: "Dr. Prueba U", monto: 999999, fecha: "2026-12-04", anul: { motivo: "duplicado" }, ts: "2026-12-04T10:00:00Z" }]);
+  const l = await ev(() => ctaLineas("Dr. Prueba U").map(x => [x.v, x.s]));
+  assert.equal(l[l.length - 1][1], 598000 + 12600 + 50000 - 100000);
+});
