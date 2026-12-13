@@ -91,3 +91,31 @@ test("E2-8: factura en dólares guarda pesos + dólares + cotización; nota de c
   await ctx.close();
   assert.deepEqual(errs, []);
 });
+
+test("E2-1: salida en dólares sin cotización no se guarda; arqueo con diferencia pide el motivo", async () => {
+  const quien = "Prov Dolar " + uid("q");
+  const { ctx, pg, errs } = await abrir("Agustina Piccoli");
+  const egr = async () => (await docs(C)).filter(d => d.data.t === "egr" && d.data.aquien === quien).map(d => d.data);
+  await pg.evaluate(q => { S.view = "caja"; const K = cajaS(); K.tab = "egr"; Object.assign(S.caja.e, { monto: "100", moneda: "USD", tc: "", aquien: q, concepto: "Prueba dólar", medio: "Efectivo" }); render(); return A.cajaegr(); }, quien);
+  await pg.waitForTimeout(800);
+  assert.equal((await egr()).length, 0, "guardó una salida en dólares sin cotización");
+  await pg.evaluate(() => { S.caja.e.tc = "1.050"; return A.cajaegr(); });
+  assert.ok(await esperar(async () => (await egr()).length === 1));
+  const e = (await egr())[0]; assert.equal(e.usd, 100); assert.equal(e.monto, 105000); assert.equal(e.tc, 1050);
+  // arqueo: el primero es saldo inicial; el segundo con diferencia necesita nota
+  const arq = async () => (await docs(C)).filter(d => d.data.t === "arqueo" && d.data.cta === "GAL" && !d.data.anul).length;
+  const n0 = await arq();
+  const hacer = async (v, nota) => { await pg.evaluate(() => { S.view = "caja"; const K = cajaS(); K.tab = "usd"; K.ctaSel = "GAL"; render(); });
+    await pg.fill("#aq-v", v); await pg.fill("#aq-n", nota); await pg.click("[data-a=arqueo]"); await pg.waitForTimeout(800); };
+  if (n0 === 0) { await hacer("1.000", ""); assert.ok(await esperar(async () => (await arq()) === 1)); }
+  const n1 = await arq();
+  await hacer("987.654", "");
+  assert.equal(await arq(), n1, "guardó un arqueo con diferencia sin motivo");
+  assert.match(await toast(pg) + await pg.evaluate(() => document.querySelector(".bad,[aria-invalid=true]")?.closest("label")?.textContent || ""), /motivo/);
+  await hacer("987.654", "comisión del banco");
+  assert.ok(await esperar(async () => (await arq()) === n1 + 1), "con motivo no se guardó");
+  const txt = await pg.evaluate(() => document.body.textContent);
+  assert.match(txt, /Conciliación de fin de mes/);
+  await ctx.close();
+  assert.deepEqual(errs, []);
+});

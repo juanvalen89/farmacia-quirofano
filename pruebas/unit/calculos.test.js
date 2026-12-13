@@ -189,3 +189,25 @@ test("E2-8: la nota de crédito se descuenta de la factura más vieja pendiente 
   const ids = await ev(() => cajaMes("2026-11").map(x => x.m.id));
   assert.deepEqual(ids, ["p1"], "la nota de crédito no es plata que sale de la caja");
 });
+
+test("E2-1: un cheque o e-cheq cuenta en el banco el día de cobro; antes queda por acreditar o por debitar", async () => {
+  const hoy = await ev(() => today());
+  const mas = d => { const x = new Date(hoy + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
+  await conMov([
+    { id: "aq", t: "arqueo", cta: "GAL", fecha: mas(-30), contado: 1000, ini: true, ts: "2026-01-01T00:00:00Z" },
+    { id: "a", t: "ingr", de: "X", monto: 500, medio: "E-cheq", cheq: { cobro: mas(10) }, fecha: mas(-1), ts: "2026-01-02T00:00:00Z" },
+    { id: "b", t: "egr", aquien: "Y", monto: 200, medio: "Cheque", cheq: { cobro: mas(5) }, fecha: mas(-1), ts: "2026-01-02T00:00:00Z" },
+    { id: "c", t: "ingr", de: "Z", monto: 300, medio: "E-cheq", cheq: { cobro: mas(-2) }, fecha: mas(-20), ts: "2026-01-02T00:00:00Z" },
+    { id: "d", t: "ingr", de: "W", monto: 50, medio: "Transferencia", fecha: mas(-3), ts: "2026-01-02T00:00:00Z" }]);
+  const r = await ev(() => { const x = ctaSaldo("GAL"); return { s: x.s, pe: x.pe, ps: x.ps, n: x.pend.length, fc: x.l.find(y => y.m.id === "c").f }; });
+  assert.deepEqual({ s: r.s, pe: r.pe, ps: r.ps, n: r.n }, { s: 1350, pe: 500, ps: 200, n: 2 });
+  assert.equal(r.fc, mas(-2), "el e-cheq ya cobrado cuenta en su fecha de cobro");
+});
+
+test("E2-1: conciliación de fin de mes: el mes queda conciliado con un arqueo del último día", async () => {
+  const meses = await ev(() => { const d = new Date(today() + "T12:00:00"); d.setDate(1); d.setMonth(d.getMonth() - 1); const mes = d.toISOString().slice(0, 7); return { mes, f: finMes(mes) }; });
+  await conMov([{ id: "q", t: "arqueo", cta: "GAL", fecha: meses.f, contado: 10, esperado: 10, dif: 0, ts: "2026-01-01T00:00:00Z" }]);
+  const r = await ev(() => concMeses("GAL", 2).map(x => [x.mes, !!x.a]));
+  assert.deepEqual(r[0], [meses.mes, true]); assert.equal(r[1][1], false);
+  assert.equal(await ev(() => finMes("2028-02")), "2028-02-29");
+});
