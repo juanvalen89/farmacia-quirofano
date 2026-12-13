@@ -82,6 +82,7 @@ async function migrate() {
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS ip text;
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS antes jsonb;
     ALTER TABLE blobs ADD COLUMN IF NOT EXISTS dueno text;
+    CREATE INDEX IF NOT EXISTS blobs_dueno_dia ON blobs (dueno, created_at);
   `);
   // Los usuarios que ya existían en la app, sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
   for (const [n, r] of USUARIOS_INICIALES) await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [n, r]);
@@ -247,6 +248,13 @@ async function jsonBody(req, limit) {
   try { return JSON.parse(txt || "{}"); } catch { throw Object.assign(new Error("JSON inválido"), { code: 400 }); }
 }
 // Postgres no acepta el carácter NUL en jsonb: se rechaza con 400 en vez de un 500 que deja el registro trabado en la cola.
+// Cuota de archivos por persona y por día (E1-9, SEG-08): la base es chica (1 GB) y las fotos ocupan mucho.
+const CUOTA = { equipo: { n: +process.env.CUOTA_ARCHIVOS || 150, mb: +process.env.CUOTA_MB || 300 }, medico: { n: 20, mb: 40 } };
+async function cuota(dueno, bytes, lim) {
+  const r = (await pool.query("SELECT count(*)::int AS n, COALESCE(sum(length(data)),0)::bigint AS b FROM blobs WHERE dueno = $1 AND created_at > now() - interval '24 hours'", [dueno])).rows[0];
+  if (r.n + 1 > lim.n || Number(r.b) + bytes > lim.mb * 1e6) return "Llegaste al límite de archivos de hoy (" + lim.n + " archivos o " + lim.mb + " MB). Probá mañana o avisale a Juan.";
+  return "";
+}
 // Comparar dos registros sin importar el orden de los campos (Postgres los guarda ordenados a su manera).
 const canonJ = v => Array.isArray(v) ? "[" + v.map(canonJ).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canonJ(v[k])).join(",") + "}" : JSON.stringify(v);
 const igual = (a, b) => canonJ(a) === canonJ(b);
@@ -520,7 +528,8 @@ async function handle(req, res) {
   // Mail con la liquidación semanal en PDF. Solo sale cuando alguien del equipo aprieta el botón, y solo al mail cargado en la ficha del médico.
   if (p === "/api/mail/estado" && req.method === "GET") return send(res, 200, { listo: !!(SMTP.user && SMTP.pass), desde: SMTP.user });
   if (p === "/api/mail/liq" && req.method === "POST") {
-    if (!SMTP.user || !SMTP.pass) return send(res, 503, { error: "sin-configurar" });
+    // Mails seguros (E1-8, SEG-03): manda quien ve la facturación a médicos.
+    if (yo.nombre && !PERMS.can(yo.rol, "fact", "admin")) return send(res, 403, { error: "permiso" });
     { const k = "mail:" + clientIp(req), now = Date.now(), t = (tries.get(k) || []).filter(x => now - x < 15 * 60e3); if (t.length >= 60) return send(res, 429, { error: "demasiados" }); t.push(now); tries.set(k, t); }
     const b = (await jsonBody(req, 4e6)), med = String(b.med || "").slice(0, 120);
     const pdf = Buffer.from(String(b.pdf || ""), "base64");
@@ -528,11 +537,17 @@ async function handle(req, res) {
     const r = await pool.query("SELECT data FROM docs WHERE col='mov' AND data->>'t'='mficha' AND data->>'med'=$1 AND data->>'campo'='mail' AND data->'anul' IS NULL ORDER BY data->>'ts' DESC LIMIT 1", [med]);
     const to = r.rows.length ? String(r.rows[0].data.v || "").trim() : "";
     if (!MAIL_RE.test(to)) return send(res, 400, { error: "sin-mail" });
+    // Un mail que cargó el propio médico desde su portal no se usa hasta que Administración lo confirme (lo guarda de nuevo en la ficha):
+    // así nadie puede poner su casilla en la ficha de otro y recibir su liquidación.
+    if (r.rows[0].data.por === med) return send(res, 409, { error: "mail-sin-aprobar", to });
+    if (!SMTP.user || !SMTP.pass) return send(res, 503, { error: "sin-configurar" });
     const per = String(b.periodo || "").replace(/[^\w áéíóúñ/.-]/gi, "").slice(0, 60);
     const texto = String(b.texto || "").replace(/[^\S\n]+/g, " ").slice(0, 1500);
     try {
       await smtpSend({ to, subject: "Clínica del Golf · Liquidación " + per, text: texto || "Adjuntamos la liquidación de la " + per + ".", pdf, filename: "liquidacion-" + (per.replace(/[^\w]+/g, "-") || "semanal") + ".pdf" });
     } catch (e) { console.error("mail", e.message); return send(res, 502, { error: "envio" }); }
+    // Registro de cada envío: a quién, qué período, quién lo mandó y la huella del PDF.
+    await pool.query("INSERT INTO doc_history (col, id, op, body, usuario, ip) VALUES ('mail',$1,'enviado',$2,$3,$4)", [med, { to, periodo: per, bytes: pdf.length, sha256: sha(pdf) }, quienTxt(yo), clientIp(req)]);
     return send(res, 200, { ok: true, to });
   }
 
@@ -581,6 +596,7 @@ async function handle(req, res) {
     const buf = await readBody(req, 8e6);
     const ctype = blobTipo(req);
     if (!ctype) return send(res, 415, { error: "tipo de archivo no permitido" });
+    { const c = await cuota(quienTxt(yo), buf.length, yo.nombre ? CUOTA.equipo : { n: CUOTA.equipo.n * 3, mb: CUOTA.equipo.mb * 3 }); if (c) return send(res, 429, { error: c }); }
     const id = crypto.randomBytes(16).toString("hex");
     await pool.query("INSERT INTO blobs (id, ctype, data, dueno) VALUES ($1,$2,$3,$4)", [id, ctype, buf, quienTxt(yo)]);
     return send(res, 200, { id });
@@ -779,6 +795,7 @@ async function handleMed(req, res, url, p) {
     const buf = await readBody(req, 8e6);
     const ctype = blobTipo(req);
     if (!ctype) return send(res, 415, { error: "tipo de archivo no permitido" });
+    { const c = await cuota("medico:" + med, buf.length, CUOTA.medico); if (c) return send(res, 429, { error: c }); }
     const id = crypto.randomBytes(16).toString("hex");
     await pool.query("INSERT INTO blobs (id, ctype, data, dueno) VALUES ($1,$2,$3,$4)", [id, ctype, buf, "medico:" + med]);
     return send(res, 200, { id });
