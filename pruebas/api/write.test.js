@@ -87,12 +87,22 @@ test("TST-05: un texto con el carácter NUL (\\u0000) debería rechazarse con 40
   assert.equal(r.status, 400, "status " + r.status);
 });
 
-test("TST-02: el server acepta cualquier contenido de negocio (sin validar tipos ni montos)", { todo: "HALLAZGO TST-02: no hay validación de negocio en el servidor" }, async () => {
+test("E1-4 (TST-02): un registro de plata con datos inválidos queda anotado en el historial (modo 'registrar')", async () => {
   const id = uid("neg");
-  const r = await write(C, [{ id, data: { t: "mcobro", med: "Dr. Prueba A", monto: -999999999, fecha: "no-es-fecha", por: "Juan" } }]);
-  // Limpieza: se anula enseguida porque una fecha inválida traba la app de Administración (ver TST-12).
+  const r = await write(C, [{ id, data: { t: "mcobro", med: "Dr. Prueba A", monto: "mucho", fecha: "no-es-fecha" } }]);
   if (r.status === 200) await write(C, [{ op: "update", id, data: { anul: { por: "prueba", motivo: "limpieza", ts: new Date().toISOString() } } }]);
-  assert.equal(r.status, 400, "un pago de médico negativo, con fecha inválida y firmado como 'Juan' se guardó (status " + r.status + ")");
+  const h = (await db().query("SELECT body FROM doc_history WHERE col='validacion' AND id=$1", [id])).rows;
+  if (process.env.VALIDACION === "rechazar") assert.equal(r.status, 400);
+  else { assert.equal(r.status, 200); assert.equal(h.length, 1); assert.match(h[0].body.problemas.join(","), /fecha.*monto/); }
+});
+
+test("E1-4: reglas de validación (las mismas que se aplican en modo 'rechazar')", async () => {
+  const V = require(require("path").join(require("../lib/h").REPO, "validar.js"));
+  assert.deepEqual(V.problemas({ t: "cx", fecha: "2026-12-12", cirujano: "Dr. A" }, true), []);
+  assert.equal(V.problemas({ t: "cx", fecha: "", cirujano: "Dr. A" }, true).length, 1);
+  assert.equal(V.problemas({ t: "mcobro", med: "Dr. A", fecha: "15/11/2026", monto: 10 }, true).length, 1);
+  assert.deepEqual(V.problemas({ monto: 5 }, false, "pago"), [], "en un cambio solo se revisan los campos que vienen");
+  assert.deepEqual(V.problemas({ t: "nota", x: 1 }, true), [], "tipos sin reglas pasan");
 });
 
 test("op create: crea solo si no existe y no pisa lo que otro celular ya guardó", async () => {

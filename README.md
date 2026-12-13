@@ -48,6 +48,12 @@ Con usuario propio, el servidor aplica los permisos de cada perfil (`permisos.js
 - **Anular:** lo de otra persona necesita "anular registros de otros" (la jefa y Dirección); una anulación no se quita ni se cambia.
 - **Reemplazar:** un registro guardado no se reemplaza entero (se corrige con un cambio). El historial (`doc_history`) guarda quién, la IP y cómo estaba antes.
 
+Además, para todos:
+
+- **Validación** (`validar.js`): fechas, montos y cantidades de cada tipo de registro. La variable `VALIDACION` elige el modo: `registrar` (por defecto: guarda y anota el problema en `doc_history` con col `validacion`) o `rechazar` (no guarda). Para ver qué se rechazaría: `SELECT at, id, body FROM doc_history WHERE col='validacion' ORDER BY hid DESC;`
+- **Escrituras que no se pisan:** el celular manda cómo veía cada campo; si otra persona lo cambió, el servidor responde 409 y el celular avisa. Si los dos agregaron a la misma lista, se suman los dos.
+- **Número de orden de compra:** lo pone el servidor (secuencia `oc_seq`), nunca se repite.
+
 Con la clave común el servidor no sabe quién es y deja todo como antes: estas protecciones valen de verdad cuando la clave común está apagada.
 
 ## Backup en la Mac

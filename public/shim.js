@@ -139,7 +139,15 @@
 
   function queue(op, col, id, data) {
     data = JSON.parse(JSON.stringify(data).replace(/\\u0000/g, "")); // fechas a texto, igual que el servidor; sin caracteres nulos (FIN-02)
-    pend.push({ k: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), op, col, id, data });
+    const o = { k: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), op, col, id, data };
+    if (op === "update") {
+      // Cómo se veía cada campo antes del cambio (lo guardado más lo pendiente): si otra persona lo cambió mientras tanto,
+      // el servidor avisa en vez de pisar; si los dos agregaron a una lista, suma los dos (E1-5).
+      let base = cache[col + "/" + id];
+      for (const x of pend) if (x.col === col && x.id === id) base = x.op === "set" ? x.data : x.op === "create" ? (base || x.data) : { ...(base || {}), ...x.data };
+      if (base) { o.prev = {}; for (const k in data) o.prev[k] = base[k] === undefined ? null : JSON.parse(JSON.stringify(base[k])); }
+    }
+    pend.push(o);
     put(LS_PEND, pend);
     notify();
     flush();
@@ -184,7 +192,7 @@
       document.body.appendChild(el);
     }
     let t = "", cls = "";
-    if (rech.length) { cls = "crit"; t = open ? "No se guardó: " + rech.map(r => (TXT[r.data && r.data.t] || "un registro") + (r.data && r.data.fecha ? " del " + r.data.fecha.split("-").reverse().join("/") : "")).join(", ") + ". Cargalo de nuevo y avisale a Juan. Tocá para cerrar este aviso." : rech.length + " registro(s) no se pudieron guardar · tocá para ver"; }
+    if (rech.length) { cls = "crit"; t = open ? "No se guardó: " + rech.map(r => (TXT[r.data && r.data.t] || "un registro") + (r.data && r.data.fecha ? " del " + r.data.fecha.split("-").reverse().join("/") : "") + (r.status === 409 ? " (otra persona lo cambió antes: revisalo)" : r.status === 403 ? " (tu usuario no tiene permiso)" : "")).join(", ") + ". Cargalo de nuevo si hace falta y avisale a Juan. Tocá para cerrar este aviso." : rech.length + " registro(s) no se pudieron guardar · tocá para ver"; }
     else if (pend.length && !online) { cls = "warn"; t = "Sin conexión · " + pend.length + " registro(s) guardados en este celular. Se envían solos al volver el wifi."; }
     else if (!online && synced) { cls = "warn"; t = "Sin conexión · mostrando lo último que se vio"; }
     else if (sinLugar) { cls = "warn"; t = "El celular no tiene lugar para guardar la copia: si cerrás la app, al abrirla necesita wifi para cargar todo."; }

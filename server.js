@@ -13,6 +13,13 @@ const Anthropic = require("@anthropic-ai/sdk");
 const treelanMod = require("./treelan");
 const xubio = require("./xubio");
 const PERMS = require("./permisos");
+const VAL = require("./validar");
+// Las escrituras toman este candado para que los números de secuencia se confirmen en orden y ningún celular se saltee
+// un registro que se guardó un instante después (E1-6, INT-01).
+const LOCK_ESCRITURA = 7311;
+const META = new Set(["ts", "por", "renum", "at"]);   // campos que cualquiera actualiza: no cuentan como conflicto
+// Número de orden de compra (E1-7): lo da el servidor, nunca se repite.
+async function sigOc(client) { const r = await client.query("SELECT nextval('oc_seq') AS n"); return "OC-" + String(r.rows[0].n).padStart(4, "0"); }
 
 const PORT = process.env.PORT || 3000;
 const PASSWORD = process.env.APP_PASSWORD || "";
@@ -45,6 +52,7 @@ let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
   await pool.query(`
     CREATE SEQUENCE IF NOT EXISTS doc_seq;
+    CREATE SEQUENCE IF NOT EXISTS oc_seq;
     CREATE TABLE IF NOT EXISTS docs (
       col text NOT NULL, id text NOT NULL, data jsonb NOT NULL,
       seq bigint NOT NULL DEFAULT nextval('doc_seq'),
@@ -77,6 +85,11 @@ async function migrate() {
   `);
   // Los usuarios que ya existían en la app, sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
   for (const [n, r] of USUARIOS_INICIALES) await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [n, r]);
+  // El contador de órdenes arranca después del número más alto que ya existe.
+  const mx = (await pool.query("SELECT COALESCE(MAX((substring(data->>'nro' from '(\\d+)\\s*$'))::int),0) AS m FROM docs WHERE col='mov' AND data->>'t'='oc'")).rows[0].m;
+  const cur = (await pool.query("SELECT last_value, is_called FROM oc_seq")).rows[0];
+  const usado = cur.is_called ? Number(cur.last_value) : Number(cur.last_value) - 1;
+  if (mx > usado) await pool.query("SELECT setval('oc_seq', $1, true)", [mx]);
 }
 
 const sha = v => crypto.createHash("sha256").update(v).digest("hex");
@@ -425,6 +438,7 @@ async function handle(req, res) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_ESCRITURA]);
       for (const o of ops) {
         if (!COLS.has(o.col) || typeof o.id !== "string" || !/^[\w.:-]{1,100}$/.test(o.id) || !o.data || typeof o.data !== "object" || Array.isArray(o.data))
           throw Object.assign(new Error("operación inválida"), { code: 400 });
@@ -437,7 +451,7 @@ async function handle(req, res) {
         if (o.data.t !== undefined && antes && o.data.t !== antes.t) throw Object.assign(new Error("Ese registro ya existe con otro tipo."), { code: 409 });
         if (antes && o.op === "set") {
           // Un registro guardado no se reemplaza entero (E1-3, TST-02e): si es exactamente igual es un reenvío y no hace nada.
-          if (igual(antes, o.data)) { done.push(o.k); continue; }
+          if (igual(antes, o.data) || (antes.t === "oc" && igual(antes, { ...o.data, nro: antes.nro }))) { done.push(o.k); continue; }
           throw Object.assign(new Error("Ese registro ya existe: se corrige con un cambio, no reemplazándolo."), { code: 409 });
         }
         if (antes && o.op === "update" && "anul" in o.data) {
@@ -446,6 +460,30 @@ async function handle(req, res) {
           if (!o.data.anul || typeof o.data.anul !== "object") throw Object.assign(new Error("Anulación inválida."), { code: 400 });
           if (o.col === "mov") { const e2 = PERMS.puedeAnular(yo, antes); if (e2) throw Object.assign(new Error(e2), { code: 403 }); }
           if (yo.nombre) o.data.anul = { ...o.data.anul, por: yo.nombre };
+        }
+        if (antes && o.op === "update" && o.prev && typeof o.prev === "object") {
+          // Escrituras que no se pisan (E1-5, TST-07): el celular manda cómo veía cada campo. Si otra persona lo cambió mientras
+          // tanto, se avisa en vez de pisar; si los dos agregaron a la misma lista, se suman los dos agregados.
+          for (const k of Object.keys(o.data)) {
+            if (META.has(k) || k === "anul") continue;
+            const cur = antes[k] === undefined ? null : antes[k], vio = o.prev[k] === undefined ? null : o.prev[k], nuevo = o.data[k];
+            if (igual(cur, vio) || igual(cur, nuevo)) continue;
+            const prefijo = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length <= b.length && a.every((x, i) => igual(x, b[i]));
+            if (Array.isArray(vio) && prefijo(vio, cur) && prefijo(vio, nuevo)) { o.data[k] = cur.concat(nuevo.slice(vio.length)); continue; }
+            throw Object.assign(new Error("Otra persona cambió este registro antes (" + k + "). Revisalo y cargalo de nuevo."), { code: 409 });
+          }
+        }
+        // Validación por tipo (E1-4): en modo "registrar" se guarda y se anota; en modo "rechazar" no se guarda.
+        if (o.col === "mov" && !(o.op === "update" && "anul" in o.data && Object.keys(o.data).length <= 2)) {
+          const pr = VAL.problemas(o.data, o.op !== "update", antes ? antes.t : o.data.t);
+          if (pr.length) {
+            if (VAL.modo() === "rechazar") throw Object.assign(new Error("Datos incompletos o inválidos: " + pr.join(", ") + "."), { code: 400 });
+            await client.query("INSERT INTO doc_history (col, id, op, body, usuario, ip) VALUES ('validacion',$1,'aviso',$2,$3,$4)", [o.id, { tipo: antes ? antes.t : o.data.t, problemas: pr }, quienTxt(yo), ip]);
+          }
+        }
+        // Número de orden de compra: lo pone el servidor al crearla (y si un celular la renumera, también).
+        if (o.col === "mov" && ((!antes && o.data.t === "oc") || (antes && antes.t === "oc" && o.op === "update" && "nro" in o.data && o.data.nro !== antes.nro))) {
+          o.data.nro = await sigOc(client);
         }
         let hecho = true;
         if (o.op === "create") {
@@ -532,7 +570,9 @@ async function handle(req, res) {
     catch (e) { console.error("xubio", e.message); return send(res, e instanceof xubio.XubioError ? 422 : 502, { error: e instanceof xubio.XubioError ? e.message : "No se pudo conectar con Xubio. Probá de nuevo en un rato." }); }
     const doc = { t: "xubio", fac: id, prov: f.prov || "", nro: out.numero, tx: out.tx, provNuevo: out.proveedorNuevo, total: f.total, por, ts: new Date().toISOString() };
     const did = "xb" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex");
-    await pool.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2)", [did, doc]);
+    { const c = await pool.connect();
+      try { await c.query("BEGIN"); await c.query("SELECT pg_advisory_xact_lock($1)", [LOCK_ESCRITURA]); await c.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2)", [did, doc]); await c.query("COMMIT"); }
+      catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); } }
     await pool.query("INSERT INTO doc_history (col, id, op, body) VALUES ('mov',$1,'set',$2)", [did, doc]);
     return send(res, 200, { ok: true, ...out });
   }
@@ -724,6 +764,7 @@ async function handleMed(req, res, url, p) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_ESCRITURA]);
       for (const [o, data] of filas) {
         const r = await client.query("INSERT INTO docs (col, id, data) VALUES ('mov',$1,$2) ON CONFLICT (col, id) DO NOTHING", [o.id, data]);
         if (r.rowCount) await client.query("INSERT INTO doc_history (col, id, op, body, usuario, ip) VALUES ('mov',$1,'set',$2,$3,$4)", [o.id, data, "medico:" + med, clientIp(req)]);

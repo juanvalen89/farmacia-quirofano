@@ -60,7 +60,7 @@ test("dos celulares arman una OC a la vez: el número se repite y luego se corri
   await A.ctx.close(); await B.ctx.close();
 });
 
-test("TST-08: un número de OC repetido debería corregirse aunque su autora no abra la app", { todo: "HALLAZGO TST-08: solo renumera la autora de la orden más nueva; si no abre la app, queda repetido" }, async () => {
+test("TST-08: un número de OC repetido debería corregirse aunque su autora no abra la app", async () => {
   const J = await abrir("Johana");
   const nro = await J.pg.evaluate(() => ocSigNro());
   const ia = uid("ocJ"), ib = uid("ocO");
