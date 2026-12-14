@@ -1,0 +1,16 @@
+# circ: inicio,cx,stock,pedidos,mas · pantallas abiertas: 11
+✔ N10a · perfil 'circ': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1137.320686ms)
+# circ2: cx · pantallas abiertas: 1
+✔ N10a · perfil 'circ2': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (298.073775ms)
+# adm: inicio,stock,pedidos,caja,mas · pantallas abiertas: 16
+✔ N10a · perfil 'adm': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1401.37918ms)
+# jefa: inicio,cx,stock,pedidos,mas · pantallas abiertas: 20
+✔ N10a · perfil 'jefa': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1602.891983ms)
+# dir: inicio,cx,stock,pedidos,caja,mas · pantallas abiertas: 20
+✔ N10a · perfil 'dir': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1549.046679ms)
+# dirv: caja · pantallas abiertas: 1
+✔ N10a · perfil 'dirv': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (329.977772ms)
+✔ N10b · con la clave común APAGADA: una circulante con usuario propio hace la cirugía completa y todo queda firmado con su nombre (950.626117ms)
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0

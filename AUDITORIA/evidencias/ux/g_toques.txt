@@ -1,0 +1,15 @@
+Brenda inicio  {"n":28,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":4,"paresMenos12":8,"menos48":1,"menos44":["Brenda:40"]}
+Brenda cx  {"n":18,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":4,"paresMenos12":9,"menos48":1,"menos44":["Brenda:40"]}
+Brenda stock  {"n":92,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":4,"paresMenos12":13,"menos48":7,"menos44":["Brenda:40"]}
+Brenda pedidos  {"n":84,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":9,"paresMenos12":12,"menos48":3,"menos44":["Brenda:40"]}
+Otra circulante cx  {"n":12,"minGap":66,"par":"Dr. Prueba G · quirófa | Cirugía · Dr. Prueba G","paresMenos8":0,"paresMenos12":0,"menos48":1,"menos44":["Otra circulante:40"]}
+Agustina Piccoli inicio  {"n":31,"minGap":0,"par":"Pagar facturas desde C | Inicio","paresMenos8":10,"paresMenos12":14,"menos48":1,"menos44":["Agustina Piccoli:40"]}
+Agustina Piccoli caja cajaS().tab='egr' {"n":16,"minGap":4,"par":"Inicio | Stock","paresMenos8":4,"paresMenos12":18,"menos48":10,"menos44":["Agustina Piccoli:40"]}
+Agustina Piccoli caja cajaS().tab='usd' {"n":40,"minGap":4,"par":"Inicio | Stock","paresMenos8":4,"paresMenos12":21,"menos48":10,"menos44":["Agustina Piccoli:40"]}
+Agustina Piccoli caja cajaS().tab='pfac' {"n":15,"minGap":4,"par":"Inicio | Stock","paresMenos8":4,"paresMenos12":18,"menos48":10,"menos44":["Agustina Piccoli:40"]}
+Agustina Piccoli pedidos S.pedTab='fac' {"n":61,"minGap":4,"par":"Inicio | Stock","paresMenos8":4,"paresMenos12":6,"menos48":3,"menos44":["Agustina Piccoli:40"]}
+Agustina Piccoli mas liq {"n":23,"minGap":4,"par":"Inicio | Stock","paresMenos8":4,"paresMenos12":5,"menos48":1,"menos44":["Agustina Piccoli:40"]}
+Agustina Piccoli mas prov {"n":17,"minGap":2,"par":"Martorani\nsin CUIT · 6 | Inicio","paresMenos8":9,"paresMenos12":9,"menos48":1,"menos44":["Agustina Piccoli:40"]}
+Paula mas control {"n":16,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":4,"paresMenos12":4,"menos48":1,"menos44":["Paula:40"]}
+Paula mas users {"n":7,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":4,"paresMenos12":4,"menos48":1,"menos44":["Paula:40"]}
+Juan mas  {"n":23,"minGap":4,"par":"Inicio | Cirugía","paresMenos8":5,"paresMenos12":11,"menos48":1,"menos44":["Juan:40"]}

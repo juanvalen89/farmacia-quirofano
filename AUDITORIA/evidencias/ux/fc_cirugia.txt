@@ -1,0 +1,7 @@
+fecha por defecto: 2026-12-13
+guardar vacío -> null | aria-invalid: []
+TOQUES entregar canasto: 9 | Canasto entregado. Falta cargar lo usado.
+Otra: texto inicial: Cirugías / Cargar sin entrega previa / Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó. / ABIE
+TOQUES cargar lo usado: 3 | Consumo guardado. Falta que farmacia cierre con la devolución.
+devolución precargada: 0,1,0
+TOQUES cerrar con devolución: 3 | Cirugía cerrada. Todo coincide.

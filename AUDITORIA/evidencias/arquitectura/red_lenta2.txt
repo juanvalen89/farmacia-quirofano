@@ -1,0 +1,8 @@
+== Base sintética de ~3 años; descarga inicial con red limitada (Chromium, CDP). 2ª corrida 2026-12-14
+registros en docs: 29895 · 10 MB
+-- 3 Mbps (4G flojo / wifi malo):
+{"kbps":3000,"sincronizo":true,"msHastaSincronizar":89969,"pedidosApiDocs":46,"pedidosDesdeCero":2,"primeros":["98ms since=5000&pv=p1%3Acom","416ms since=0&pv=","5411ms since=0&pv=","10389ms since=5000&pv=p1%3Acom","10410ms since=5000&pv=p1%3Acom","15410ms since=5000&pv=p1%3Acom","20413ms since=5000&pv=p1%3Acom","20524ms since=10000&pv=p1%3Aco","20863ms since=10000&pv=p1%3Aco","25410ms since=10000&pv=p1%3Aco","25456ms since=5000&pv=p1%3Acom","29550ms since=10000&pv=p1%3Aco"]}
+-- 20 Mbps:
+{"kbps":20000,"sincronizo":true,"msHastaSincronizar":5549,"pedidosApiDocs":7,"pedidosDesdeCero":1,"primeros":["64ms since=5000&pv=p1%3Acom","348ms since=0&pv=","1517ms since=5000&pv=p1%3Acom","2126ms since=10000&pv=p1%3Aco","2707ms since=15000&pv=p1%3Aco","3228ms since=20000&pv=p1%3Aco","3867ms since=25000&pv=p1%3Aco"]}
+-- 1ª corrida (2026-12-14 00:42, misma base, espera máxima 97 s):
+{"kbps":3000,"sincronizo":false,"msHastaSincronizar":97358,"pedidosApiDocs":45,"pedidosDesdeCero":2,"primeros":["31ms since=5001&pv=p1%3Acom","411ms since=0&pv=","5404ms since=0&pv=","5533ms since=5001&pv=p1%3Acom","10408ms since=5001&pv=p1%3Acom","11068ms since=10001&pv=p1%3Aco","14987ms since=5001&pv=p1%3Acom","15405ms since=5001&pv=p1%3Acom","19052ms since=10001&pv=p1%3Aco","20406ms since=10001&pv=p1%3Aco","25404ms since=10001&pv=p1%3Aco","26750ms since=10001&pv=p1%3Aco"]}

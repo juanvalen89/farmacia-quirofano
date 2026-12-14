@@ -1,3 +1,24 @@
-1) normal:            healthz 200 en 0.001056s | docs 200 en 0.002452s | write 200 en 0.006159s
-2) puerto cerrado:    healthz 503 en 0.004689s | docs 500 en 0.002996s | write 500 en 0.001560s | página 500 en 0.001615s | servidor vivo
-3) vuelve:            healthz 200 en 0.004307s | docs 200 en 0.002009s | write 200 en 0.003956s
+1) normal:            healthz 200 en 0.000745s | docs 200 en 0.001560s | write 200 en 0.004014s
+2) puerto cerrado:    healthz 503 en 0.001554s | docs 500 en 0.001334s | write 500 en 0.000844s | página 500 en 0.000979s | servidor vivo
+3) vuelve:            healthz 200 en 0.004083s | docs 200 en 0.001629s | write 200 en 0.003144s
+4) corte de conexiones abiertas: servidor vivo | docs 200 en 0.004406s | write 200 en 0.003508s
+5) base que acepta y no contesta (conexiones nuevas): healthz 200 en 0.004949s | docs 200 en 0.001064s
+   7 pedidos más lanzados y vencidos; healthz 200 en 0.000623s
+6) vuelve tras no contestar: healthz 200 en 0.001145s | docs 200 en 0.000990s | servidor vivo
+   12 s después:    healthz 200 en 0.001675s | docs 200 en 0.001379s
+7) pg_terminate_backend sobre MI base:
+5
+   servidor vivo | docs 200 en 0.004520s | write 200 en 0.003287s | healthz 200 en 0.000759s
+--- log del servidor:
+      6 base: conexión inactiva perdida: Connection terminated unexpectedly
+      5 base: conexión inactiva perdida: terminating connection due to administrator command
+      3 }
+      3 Error: connect ECONNREFUSED 127.0.0.1:5611
+      3   syscall: 'connect',
+      3   port: 5611
+      3   errno: -111,
+      3   code: 'ECONNREFUSED',
+      3   address: '127.0.0.1',
+      3     at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      3     at async quien (/home/user/farmacia-quirofano/server.js:168:24)
+      3     at async handle (/home/user/farmacia-quirofano/server.js:406:14) {

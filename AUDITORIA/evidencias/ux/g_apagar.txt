@@ -1,0 +1,7 @@
+usuarios sin clave a la vista: 2
+DOBLE TOQUE en Apagar la clave del equipo -> toast: null | botón ahora: (no está)
+texto del bloque: null
+Juan (que entró con la clave del equipo) 8 s después: url http://127.0.0.1:4107/login | modo: undefined | barra: null
+al recargar: url http://127.0.0.1:4107/login | Farmacia de Quirófano | Ingresá tu usuario y tu clave. Queda recordada en este celular. | Entrar
+entrar con la clave del equipo ahora -> 401 null
+mensaje: Escribí tu usuario y tu clave.

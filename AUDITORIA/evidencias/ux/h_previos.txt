@@ -1,0 +1,19 @@
+UX-01 Brenda (clave común) Inicio: {"neto":0,"pagoMed":0,"salida":0,"interrog":0}
+UX-01 Brenda (clave común) Movimientos: {"neto":0,"pagoMed":0,"salida":0,"interrog":0} | opciones Tipo: 25: Planilla de sueldos del estudio, Arqueos, Salidas de caja, Otras entradas de caja | ¿hay buscador de texto? 0
+UX-01 Brenda (usuario propio) Inicio: {"neto":0,"pagoMed":0,"salida":0,"interrog":0} | tipos que recibió del servidor: ped,ing,cx,oc
+sin red, a los 3 s de recargar: {"modo":"Conectando…","barra":null}
+sin red, a los 15 s de recargar: {"modo":"Conectando…","barra":null}
+sin red, a los 40 s de recargar: {"modo":"Conectando…","barra":null}
+sin red, a los 75 s de recargar: {"modo":"Conectando…","barra":null}
+UX-12 Enter en la clave de Dirección entra: false
+foco visible (PC, Tab): outline BUTTON solid 2px rgb(38, 72, 155)
+UX-12 buscador de Stock con etiqueta: null
+UX-03 casillas: 47
+UX-03 tras marcar 1: botón pagar {
+  txt: 'Pagar facturas (47)',
+  yEnPantalla: 179,
+  visibleSinScroll: true,
+  position: 'static'
+} alto página 5854
+UX-04 pestañas de Caja: 9 | selectores de mes en Sueldos: 586:2026-11 , 2177:2026-12 | alto 2649
+UX-13 textos cortados en selects/inputs (390 px): 

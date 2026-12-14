@@ -12,7 +12,7 @@ echo refuse > $M; sleep 1
 echo "2) puerto cerrado:    healthz $(q /healthz) | docs $(q '/api/docs?since=999999') | write $(w) | página $(q /) | $(alive)"
 echo ok > $M; sleep 1
 echo "3) vuelve:            healthz $(q /healthz) | docs $(q '/api/docs?since=999999') | write $(w)"
-for i in 1 2 3 4 5 6; do q '/api/docs?since=999999' >/dev/null & done; wait
+( for i in 1 2 3 4 5 6; do q '/api/docs?since=999999' >/dev/null & done; wait )   # en subshell: un 'wait' suelto esperaba también al proxy
 echo cut > $M; sleep 2
 echo "4) corte de conexiones abiertas: $(alive) | docs $(q '/api/docs?since=999999') | write $(w)"
 echo blackhole > $M; for s in $(ss -tnp 2>/dev/null | grep -c 5611); do :; done

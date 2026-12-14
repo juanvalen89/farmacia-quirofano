@@ -1,0 +1,228 @@
+# Pruebas NUEVAS propuestas (AUDITORIA/scripts/testing/nuevas, 43 pruebas) contra servidor local :4108, base vacía a2_tst_new. Modo de validación: rechazar. 2026-12-14.
+✔ N01a: ESCRITURA — cada perfil solo puede cargar los tipos con plata que le corresponden (20 tipos × 6 perfiles) (620.807114ms)
+✔ N01b: LECTURA — cada perfil recibe solo los tipos con plata que puede ver (14 tipos × 6 perfiles) (54.533911ms)
+✖ N01c: STOCK — ajuste de stock e ingreso de mercadería solo para quien tiene ese permiso en la app (no 'Otra circulante' ni Administración) (54.346879ms)
+✖ N01d: CONFIGURACIÓN — mínimos, IVA de un producto, libro de psicotrópicos y kits no los cambia 'Otra circulante' (13.544996ms)
+✖ N02a: con 'create' la firma no se puede falsificar (queda el usuario real) (244.242275ms)
+✖ N02b: con 'update' sobre un id nuevo (que crea el registro) la firma tampoco se puede falsificar (6.848984ms)
+# cambiar 'por': 200 → por = (pasó a la circulante) | anular después: 200 | anulada: true
+✖ N02c: nadie puede cambiar la firma 'por' de un registro de otra persona para después anularlo (19.991587ms)
+# respuesta 200 | modP quedó en 1 | fac quedó en 0
+✖ N02d: el valor que se le cobra al médico en una cirugía cerrada (modP, fac) no lo cambia 'Otra circulante' (9.407526ms)
+# respuesta 200 | ¿quedó guardada? true | avisos de validación: 0
+✖ N03a: una cirugía SIN FECHA creada con 'update' se rechaza (modo rechazar) o queda anotada (modo registrar) (39.239753ms)
+✖ N03b: un pago a médico sin monto ni fecha creado con 'update' se rechaza o queda anotado (13.735453ms)
+✔ N03c: reglas por tipo que la batería oficial no ejercita (ing, aj, fac, ingr, mhist, arqueo, transf, pago) (0.673659ms)
+✖ N03e: una fecha imposible (30 de febrero, 31 de abril) no pasa como fecha válida (0.415726ms)
+✖ N03d: una transferencia entre cuentas o un arqueo sin importe válido se rechaza o queda anotado (14.623178ms)
+# tandas: 2 | recibidos: 4900 de 4900 visibles | de caja recibidos: 0
+✔ N04: 5.600 registros (1 de cada 8 es de caja): la circulante recibe en tandas exactamente los 4.900 que puede ver (1649.281187ms)
+✔ N05a: una sesión personal VENCIDA deja de servir (y una vigente sigue) (169.848583ms)
+✔ N05b: reenviar el mismo registro (reintento de la cola) no agrega historial ni mueve la secuencia (9.341692ms)
+✔ N05c: el mismo registro enviado DOS VECES A LA VEZ (doble toque con mala señal) queda una sola vez (5.664789ms)
+✔ N05d: /api/rechazo deja en el historial el registro completo que el celular no pudo guardar (para poder recuperarlo) (3.543972ms)
+✔ N05e: 20 órdenes de compra creadas a la vez: 20 números distintos y seguidos (31.061819ms)
+✔ N06a: factura inexistente, anulada o id inválido: no se envía (404/400) (188.31395ms)
+✔ N06b: una factura que ya se mandó a Xubio no se manda de nuevo (409) (9.484177ms)
+# circulante: 422 {"error":"Falta configurar Xubio en Render (XUBIO_CLIENT_ID y XUBIO_CLIENT_SECRE | solo ver: 422
+✖ N06c: 'Otra circulante' y el perfil 'solo ver' no pueden mandar facturas a la contabilidad (403) (8.055187ms)
+✔ N07a: el médico A no recibe NINGÚN tipo de registro del médico B (cirugía, cargo, pago, ficha, historial) ni nada del equipo (61.156004ms)
+✔ N07b: el médico sube un archivo propio, lo adjunta a su ficha y lo vuelve a leer; el otro médico no lo puede leer (16.491401ms)
+✔ N07c: /m/salir borra la cookie del médico y quitarle el acceso lo deja afuera (16.92986ms)
+✔ N08a: una transferencia entre cuentas sale de una y entra en la otra (la plata total no cambia) (149.405849ms)
+✔ N08b: compra de dólares (transferencia con otro importe de llegada): salen pesos, entran dólares (2.382663ms)
+✔ N08c: un cobro en dólares suma DÓLARES a la caja en dólares (no los pesos equivalentes) y nada a la de pesos (14.029814ms)
+✔ N08d: los medios 'Cuenta corriente' y 'Otro' no mueven ninguna caja; transferencia, tarjeta y cheque van al banco (2.974619ms)
+# saldo de caja en pesos después de arqueo $ 1.000 y salida posterior de $ 300 del mismo día: 1000
+✖ N08e: lo que se carga con la MISMA FECHA del arqueo, después de hacerlo, tiene que contar en el saldo (2.727834ms)
+# ajustes con un cierre: [{"per":"2026-11-02","med":"Dr. Prueba C","v":1000}] | con dos cierres iguales: [{"per":"2026-11-02","med":"Dr. Prueba C","v":1000},{"per":"2026-11-02","med":"Dr. Prueba C","v":1000}]
+✖ N08f: dos cierres de la misma semana (dos celulares a la vez) no duplican el ajuste de la semana siguiente (8.377403ms)
+✔ N08g: cuenta del médico — una cirugía solo entregada no se cobra; anulada tampoco; cargo y pago anulados no cuentan (2.904323ms)
+✔ N09a: 200 historias al azar — el stock es inicial + ingresos ± ajustes − salidas, sin importar el orden en que llegan los registros (651.663586ms)
+✔ N09b: anular cualquier movimiento deja el stock como si nunca hubiera existido (3.293838ms)
+✔ N09c: vencimientos — un lote vencido marca crítico, uno a menos de 60 días avisa, y solo cuentan productos con stock (3.431368ms)
+✔ N09d: el costo de un producto no cambia por un ingreso anulado ni por uno sin precio (2.224036ms)
+# circ: inicio,cx,stock,pedidos,mas · pantallas abiertas: 11
+✔ N10a · perfil 'circ': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1283.64159ms)
+# circ2: cx · pantallas abiertas: 1
+✔ N10a · perfil 'circ2': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (334.735023ms)
+#   error de pantalla: pantalla TypeError: m.items is not iterable     at anomalos (app.html:1445:41)     at vControl (app.html:1483:135)
+#   error de pantalla: pantalla TypeError: Cannot read properties of undefined (reading 'reduce')     at vFarm (app.html:1382:22)     at vMas (app.html:961:225)
+#   error de pantalla: pantalla TypeError: m.items is not iterable     at vRep (app.html:1399:51)     at vMas (app.html:961:82)
+# adm: inicio,stock,pedidos,caja,mas · pantallas abiertas: 16 · ROTAS: Más › control, Más › farm, Más › rep
+✖ N10a · perfil 'adm': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1542.735703ms)
+#   error de pantalla: pantalla TypeError: m.items is not iterable     at anomalos (app.html:1445:41)     at vControl (app.html:1483:135)
+#   error de pantalla: pantalla TypeError: Cannot read properties of undefined (reading 'reduce')     at vFarm (app.html:1382:22)     at vMas (app.html:961:225)
+#   error de pantalla: pantalla TypeError: m.items is not iterable     at vRep (app.html:1399:51)     at vMas (app.html:961:82)
+# jefa: inicio,cx,stock,pedidos,mas · pantallas abiertas: 20 · ROTAS: Más › control, Más › farm, Más › rep
+✖ N10a · perfil 'jefa': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1654.587682ms)
+#   error de pantalla: pantalla TypeError: m.items is not iterable     at anomalos (app.html:1445:41)     at vControl (app.html:1483:135)
+#   error de pantalla: pantalla TypeError: Cannot read properties of undefined (reading 'reduce')     at vFarm (app.html:1382:22)     at vMas (app.html:961:225)
+#   error de pantalla: pantalla TypeError: m.items is not iterable     at vRep (app.html:1399:51)     at vMas (app.html:961:82)
+# dir: inicio,cx,stock,pedidos,caja,mas · pantallas abiertas: 20 · ROTAS: Más › control, Más › farm, Más › rep
+✖ N10a · perfil 'dir': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (2174.409828ms)
+# dirv: caja · pantallas abiertas: 1
+✔ N10a · perfil 'dirv': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (382.67581ms)
+✔ N10b · con la clave común APAGADA: una circulante con usuario propio hace la cirugía completa y todo queda firmado con su nombre (974.126283ms)
+ℹ tests 43
+ℹ suites 0
+ℹ pass 27
+ℹ fail 16
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13404.793532
+
+## Detalle de las fallas (recortado)
+✖ failing tests:
+
+test at nuevas/n01-permisos-matriz.test.js:50:1
+✖ N01c: STOCK — ajuste de stock e ingreso de mercadería solo para quien tiene ese permiso en la app (no 'Otra circulante' ni Administración) (54.346879ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'circ2 escribe aj: esperado 403, dio 200',
+  +   'adm escribe aj: esperado 403, dio 200',
+  +   'circ2 escribe ing: esperado 403, dio 200',
+  +   'adm escribe ing: esperado 403, dio 200'
+  + ]
+  - []
+  
+
+test at nuevas/n01-permisos-matriz.test.js:62:1
+✖ N01d: CONFIGURACIÓN — mínimos, IVA de un producto, libro de psicotrópicos y kits no los cambia 'Otra circulante' (13.544996ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'circ2 escribe min: esperado 403, dio 200',
+  +   'circ2 escribe iva: esperado 403, dio 200',
+  +   'circ2 escribe libro: esperado 403, dio 200',
+  +   'circ2 escribe ctrl: esperado 403, dio 200',
+  +   'circ2 escribe en la colección kits: esperado 403, dio 200'
+  + ]
+  - []
+  
+
+test at nuevas/n02-firma-anulacion.test.js:12:1
+✖ N02a: con 'create' la firma no se puede falsificar (queda el usuario real) (244.242275ms)
+  AssertionError [ERR_ASSERTION]: el registro quedó firmado con otro nombre
+  + actual - expected
+  
+  + 'Juan'
+  - 'Prueba mxmnuiu8-3c401d'
+  
+
+test at nuevas/n02-firma-anulacion.test.js:18:1
+✖ N02b: con 'update' sobre un id nuevo (que crea el registro) la firma tampoco se puede falsificar (6.848984ms)
+  AssertionError [ERR_ASSERTION]: el registro quedó firmado con otro nombre
+  + actual - expected
+  
+  + 'Juan'
+  - 'Prueba mxmnuiu8-3c401d'
+  
+
+test at nuevas/n02-firma-anulacion.test.js:24:1
+✖ N02c: nadie puede cambiar la firma 'por' de un registro de otra persona para después anularlo (19.991587ms)
+  AssertionError [ERR_ASSERTION]: la circulante se adueñó de la cirugía de la jefa
+  + actual - expected
+  
+  + 'Prueba mxmnuiuc-9fdd00'
+  - 'Prueba mxmnuiu9-a042e7'
+                   ^
+  
+
+test at nuevas/n02-firma-anulacion.test.js:37:1
+✖ N02d: el valor que se le cobra al médico en una cirugía cerrada (modP, fac) no lo cambia 'Otra circulante' (9.407526ms)
+  AssertionError [ERR_ASSERTION]: el valor del módulo de una cirugía cerrada cambió de $ 598.000 a $ 1
+  
+  1 !== 598000
+  
+
+test at nuevas/n03-validacion.test.js:14:1
+✖ N03a: una cirugía SIN FECHA creada con 'update' se rechaza (modo rechazar) o queda anotada (modo registrar) (39.239753ms)
+  AssertionError [ERR_ASSERTION]: la cirugía sin fecha entró sin rechazo ni aviso (la misma que trababa pantallas: TST-12)
+
+test at nuevas/n03-validacion.test.js:23:1
+✖ N03b: un pago a médico sin monto ni fecha creado con 'update' se rechaza o queda anotado (13.735453ms)
+  AssertionError [ERR_ASSERTION]: el pago sin monto ni fecha entró sin rechazo ni aviso (respuesta 200)
+
+test at nuevas/n03-validacion.test.js:47:1
+✖ N03e: una fecha imposible (30 de febrero, 31 de abril) no pasa como fecha válida (0.415726ms)
+  AssertionError [ERR_ASSERTION]: 30 de febrero pasó como fecha válida
+  
+  0 !== 1
+  
+
+test at nuevas/n03-validacion.test.js:54:1
+✖ N03d: una transferencia entre cuentas o un arqueo sin importe válido se rechaza o queda anotado (14.623178ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'transf con importe de texto: entró sin rechazo ni aviso',
+  +   'arqueo con importe de texto: entró sin rechazo ni aviso'
+  + ]
+  - []
+  
+
+test at nuevas/n06-xubio.test.js:28:1
+✖ N06c: 'Otra circulante' y el perfil 'solo ver' no pueden mandar facturas a la contabilidad (403) (8.055187ms)
+  AssertionError [ERR_ASSERTION]: a una circulante el servidor la dejó seguir hasta el paso de conectarse a Xubio
+  
+  422 !== 403
+  
+
+test at nuevas/n08-caja-cierres.test.js:41:1
+✖ N08e: lo que se carga con la MISMA FECHA del arqueo, después de hacerlo, tiene que contar en el saldo (2.727834ms)
+  AssertionError [ERR_ASSERTION]: la salida de $ 300 no se descontó: la caja muestra $ 1000
+  
+  1000 !== 700
+  
+
+test at nuevas/n08-caja-cierres.test.js:50:1
+✖ N08f: dos cierres de la misma semana (dos celulares a la vez) no duplican el ajuste de la semana siguiente (8.377403ms)
+  AssertionError [ERR_ASSERTION]: al médico se le ajustaría $ 2000 en vez de $ 1.000
+  
+  2000 !== 1000
+  
+
+test at nuevas/n10-perfiles-pantallas.test.js:45:3
+✖ N10a · perfil 'adm': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1542.735703ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'Más › control',
+  +   'Más › farm',
+  +   'Más › rep'
+  + ]
+  - []
+  
+
+test at nuevas/n10-perfiles-pantallas.test.js:45:3
+✖ N10a · perfil 'jefa': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (1654.587682ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'Más › control',
+  +   'Más › farm',
+  +   'Más › rep'
+  + ]
+  - []
+  
+
+test at nuevas/n10-perfiles-pantallas.test.js:45:3
+✖ N10a · perfil 'dir': abre todas sus pestañas y todas las entradas de 'Más' sin que ninguna pantalla se rompa (2174.409828ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'Más › control',
+  +   'Más › farm',
+  +   'Más › rep'
+  + ]
+  - []
+  

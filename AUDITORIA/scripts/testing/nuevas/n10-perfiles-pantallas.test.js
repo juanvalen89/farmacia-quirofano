@@ -12,7 +12,7 @@ const sfx = Date.now().toString(36).slice(-5), F = new Date().toISOString().slic
 before(async () => {
   br = await chromium.launch(); DIR = await usuario("dir");
   const M = "Dr. Prueba N10 " + sfx, ops = [
-    { t: "cx", cirujano: M, pac: "Paciente Prueba A", fecha: F, estado: "entregada", qx: 1, esp: "Oftalmología", mod: "of", ent: [[89, 5], [56, 1]] },
+    { t: "cx", cirujano: M, pac: "Paciente Prueba A", fecha: F, estado: "entregada", qx: 1, esp: "Oftalmología", mod: "of", ent: [[89, 5], [56, 1]], items: [] },
     { t: "cx", cirujano: M, pac: "Paciente Prueba B", fecha: F, estado: "consumo", qx: 2, esp: "Oftalmología", mod: "of", ent: [[89, 5]], items: [[89, 3, 400]] },
     { t: "cx", cirujano: M, pac: "Paciente Prueba C", fecha: F, estado: "cerrada", qx: 2, esp: "Plástica", mod: "p1", modP: 598000, fac: 12600, hIni: "10:00", hFin: "12:30", ent: [[89, 5]], items: [[89, 3, 400]], dev: [[89, 2]] },
     { t: "ing", prod: 183, cant: 24, precio: 12345.5, lote: "L-" + sfx, venc: "2027-01-31", prov: "Proveedor Prueba", fecha: F },
@@ -33,6 +33,7 @@ after(async () => { await br?.close(); await closeDb(); });
 async function entrar(u) {
   const ctx = await br.newContext({ viewport: { width: 420, height: 900 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage(), errores = [];
   pg.on("pageerror", e => errores.push(e.message));
+  pg.on("console", m => { if (m.type() === "error" && /^pantalla|^compute/.test(m.text())) console.log("#   error de pantalla: " + m.text().split("\n").slice(0, 3).join(" ").slice(0, 260)); });
   await pg.goto(BASE + "/login");
   await pg.fill("input[name=usuario]", u.nombre); await pg.fill("input[name=clave]", u.clave); await pg.click("form button");
   await pg.waitForURL(BASE + "/"); await pg.waitForFunction(() => typeof S !== "undefined" && S.synced, null, { timeout: 15000 });

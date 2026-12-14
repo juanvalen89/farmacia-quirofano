@@ -1,0 +1,9 @@
+Brenda inicio  placeholder null
+Brenda cx  placeholder null
+Brenda stock  placeholder 4.61
+Agustina Piccoli caja cajaS().tab='usd' placeholder 4.61
+Agustina Piccoli pedidos S.pedTab='fac' placeholder 4.61
+Agustina Piccoli mas liq placeholder null
+Paula mas control placeholder null
+Juan mas  placeholder null
+LOGIN placeholder 4.61 {}

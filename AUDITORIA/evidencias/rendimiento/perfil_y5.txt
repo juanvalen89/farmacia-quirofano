@@ -1,0 +1,4 @@
+Inicio (3769 ms sin frenar): (anónima) @602 48% | (anónima) @766 26% | (anónima) @810 9% | (program) @0 3% | vVencidos @607 3% | ctaLineas @1156 1% | vencidos @583 1% | computeRaw @377 1%
+Caja (4019 ms sin frenar): (anónima) @602 44% | (anónima) @766 25% | (anónima) @2098 10% | (anónima) @810 9% | cajaPagadoEn @2098 4% | (program) @0 3% | compute @376 1% | computeRaw @377 1%
+Control de stock (4780 ms sin frenar): anomalos @1442 85% | (anónima) @1445 6% | (program) @0 3% | cxMap @355 1% | computeRaw @377 1% | (garbage collector) @0 1% | (anónima) @381 1% | cxSale @363 0%
+Liquidación (282 ms sin frenar): (program) @0 39% | computeRaw @377 13% | cxMap @355 8% | money @285 7% | vLiq @1110 6% | render @520 5% | cxSale @363 5% | (anónima) @381 4%

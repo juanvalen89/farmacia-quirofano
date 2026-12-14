@@ -1,0 +1,30 @@
+HOJA ORDEN:
+OC-0010 · Atramat | ✕ | Armada por Juan el 14/12/26 · $ 62.013 · Enviada | REGISTRAR LO QUE LLEGÓ | N° de remito | Tubo Endotraqueal con Balon Nº 7.5 | Pedido 3 · recibido 0 · $ 1.549 c/u con IVA | Faltan 3 | Llegó | Lote | Vence | Precio de la factura, sin IVA (si no lo sabés, dejalo vacío) | Nylon 3-0 Recta (Covidien) Ag SC-2 | Pedido 16 · recibido 0 · $ 3.585 c/u con IVA | Faltan 16 | Llegó | Lote | Vence | Precio de la factura, sin IVA (si no lo sabés, dejalo vacío) | Llegó todo lo pedido | Registrar recepción | Escribí cuánto llegó de cada producto (o tocá "Llegó todo lo pedido" y corregí lo que no). Un casillero vacío es "no llegó". Lo recibido entra al stock con su lote y vencimiento.
+BUTTON[close] "✕" v= h=48 w=48 lab=aria
+INPUT[rc-rem] "" v= h=48 w=328 lab=sí
+INPUT[rc-q-0] "pedido 3" v= h=48 w=92 lab=sí
+INPUT[rc-l-0] "" v= h=48 w=92 lab=sí
+INPUT[rc-v-0] "" v= h=49 w=120 lab=sí
+INPUT[rc-p-0] "orden: $ 1.280" v= h=48 w=328 lab=sí
+INPUT[rc-q-1] "pedido 16" v= h=48 w=92 lab=sí
+INPUT[rc-l-1] "" v= h=48 w=92 lab=sí
+INPUT[rc-v-1] "" v= h=49 w=120 lab=sí
+INPUT[rc-p-1] "orden: $ 2.963" v= h=48 w=328 lab=sí
+BUTTON[rctodo] "Llegó todo lo pedido" v= h=48 w=191 lab=NO
+BUTTON[ocrec] "Registrar recepción" v= h=48 w=181 lab=NO
+tras "Llegó todo": cantidades 3,16
+lectura en vivo del precio: Precio de la factura, sin IVA (si no lo sabés, dejalo vacío)
+1er Registrar -> 2 producto(s) ingresados al stock.
+TOQUES recibir una orden completa (con 1 precio): 5
+LIQ texto arriba: ‹ Volver | Liquidación a médicos | Liquidar por | Semana (lunes a domingo) | Mes | Semana | semana del 14/12/26 al 20/12/26 | semana del 07/12/26 al 13/12/26 | semana del 30/11/26 al 06/12/26 | semana del 23/11/26 al 29/11/26 | semana del 16/11/26 al 22/11/26 | semana del 09/11/26 al 15/11/26 | semana del 02/11/26 al 08/11/26 | semana del 26/10/26 al 01/11/26 | semana del 19/10/26 al 25/10/26 | semana del 12/10/26 al 18/10/26 | semana del 05/10/26 al 11/10/26 | semana del 28/09/26 al 04/10/26 | $ 3.055.444 | Plástica · 3 cirugías · módulos y tiempo con IVA, insumos al costo + 26 % | $ 7.546.363 | Oftalmología · 11 cirugías · módulo sin IVA, insumos al costo + 26 % | Cerrar la semana | Cerrar guarda lo que dio cada médico. Después, los 
+semana elegida por defecto: semana del 07/12/26 al 13/12/26
+semana anterior: semana del 07/12/26 al 13/12/26
+botón cerrar: clase btn y 463
+CIERRE 1er toque: Vas a cerrar la semana del 07/12/26 al 13/12/26. Ojo: 6 para revisar. Después, los cambios van como ajuste. Tocá Cerrar de nuevo para confirmar. | largo 144
+  botón tras 1er toque: Cerrar la semana | ¿mensaje fijo en pantalla? false
+CIERRE 2° toque: Semana cerrada. | TOQUES cerrar la semana: 6
+LIQ cerrada, texto: ‹ Volver | Liquidación a médicos | Liquidar por | Semana (lunes a domingo) | Mes | Semana | semana del 14/12/26 al 20/12/26 | semana del 07/12/26 al 13/12/26 | semana del 30/11/26 al 06/12/26 | semana del 23/11/26 al 29/11/26 | semana del 16/11/26 al 22/11/26 | semana del 09/11/26 al 15/11/26 | semana del 02/11/26 al 08/11/26 | semana del 26/10/26 al 01/11/26 | semana del 19/10/26 al 25/10/26 | semana del 12/10/26 al 18/10/26 | semana del 05/10/26 al 11/10/26 | semana del 28/09/26 al 04/10/26 | $ 3.055.444 | Plástica · 3 cirugías · módulos y tiempo con IVA, insumos al costo + 26 % | $ 7.546.363 | Oftalmología · 11 cirugías · módulo sin IVA, insumos al costo + 26 % | Semana cerrada el 14/12/26 por Agustina Piccoli · total cerrado $ 10.601.807. | Lo que se ve por médico es lo cerrado. Si algo de la semana cambia después, no se reescribe: va como ajuste en la próxima liquidación abierta. | Motivo para reabrir | Reabrir la semana | POR MÉDI
+controles: SELECT[liq-mes] "semana del 14/12/26 al 20/12/26 sema" v=2026-12-07 h=48 w=158 lab=sí
+INPUT[liq-remot] "Solo si el cierre estuvo mal" v= h=48 w=328 lab=sí
+BUTTON[liqreabrir] "Reabrir la semana" v= h=48 w=166 lab=NO
+BUTTON[liqcsv] "Descargar para Excel" v= h=48 w=193 lab=NO

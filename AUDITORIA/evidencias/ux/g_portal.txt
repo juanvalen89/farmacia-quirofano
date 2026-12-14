@@ -1,0 +1,9 @@
+portal login: {
+  txt: 'Clínica del Golf · Mi cuenta | Ingresá tu código personal. Queda recordado en este celular. | Entrar',
+  campos: [ { name: 'codigo', ph: 'Código', type: 'text', label: null } ]
+}
+código malo: Código incorrecto.
+claves de la respuesta: [ 'codigo' ]
+portal cuenta: alto 6427 ancho 390 chicos 1 [ 'Salir:40' ] sin etiqueta 0
+portal texto: Clínica del Golf | ● En línea · todo guardado | Salir | Dr. Prueba G | Tu cuenta con la clínica, liquidada por semana de lunes a domingo: cirugías, medicación fuera del módulo, electrocardiogramas, cafetería y pagos. Tocá "Medicación" para ver el detalle. | $ 6.916.055 | saldo que debe | Después del último pago (04/12/26, $ 520.000) el saldo quedó en $ 4.274.167. Desde entonces se cargaron $ 2.641.888. | PDF de lo que se debe | Lo más nuevo está arriba. Hacia abajo se va al pasado. | Buscar en la cuenta | Liquidación de la semana del 07/12/26 al 13/12/26 | cargos $ 1.999.410 | $ 6.916.055 | saldo al cierre | 13/12/26 | Paciente Prueba 201 | Módulo oftalmología | Facoemulsificación | $ 598.000 | saldo $ 6.916.055 | 12/12/26 | Pa
+¿dice vencido? false | ¿cómo pagar / CBU / alias? false

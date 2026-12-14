@@ -1,0 +1,20 @@
+clave en minúsculas -> 303 /
+pide Dirección: Para crear usuarios y generar claves, entrá primero a Más › Dirección del quirófano con tu clave de dirección y volvé acá.
+Ya entré, reintentar
+al volver sigue pidiendo Dirección: 1
+toques hasta ver la lista de usuarios: 9
+botones: Clave nueva:48px gap | Desactivar:48px gap | Clave nueva:48px gap | Cerrar sesiones:48px gap | Desactivar:48px gap | Clave nueva:48px gap
+separación px entre botones de usuario: [ '8x0' ]
+crear -> Listo.
+botón: Generar clave
+hoja: Clave de Circulante Prueba Uno
+✕
+Anotala y pasásela a Circulante Prueba Uno en persona. No se vuelve a mostrar: si se pierde, se genera otra.
+XXXXX-XXXXX
+Entra en http://127.0.0.1:4107 con el usuario Circulante Prueba Uno y esta clave.
+hoja: botones [ '✕' ]
+1er toque: ¿Seguro? Tocá de nuevo | toast: ¿Generar una clave nueva para Brenda? La anterior deja de servir y se cierra su sesión en todos los celulares.
+a los 3,6 s toast: null | botón sigue armado: ¿Seguro? Tocá de nuevo
+a los 9,6 s botón: ¿Seguro? Tocá de nuevo 1
+apagar 1er toque: ¿Seguro? Tocá de nuevo | toast: ¿Apagar la clave del equipo? Desde ese momento solo se entra con usuario y clave propios, y quien siga con la clave del equipo queda afuera.
+toast tapa algo? pos toast [ 72, 243, 171 ]
