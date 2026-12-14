@@ -1,0 +1,8 @@
+403 · franja: [crit] 1 registro(s) no se pudieron guardar · tocá para ver || encabezado: ● En línea · todo guardado | en base: 0 | ¿sigue en la memoria de la pantalla como si estuviera guardado? true
+  1er toque: [crit] No se guardó: una factura del 12/12/2026 (tu usuario no tiene permiso). Cargalo de nuevo si hace falta y avisale a Juan. Tocá para cerrar este aviso. || encabezado: ● En línea · todo guardado
+  2do toque: (franja oculta) || encabezado: ● En línea · todo guardado | ¿sigue en memoria? true
+  tras recargar: ¿sigue en memoria? false | franja: (franja oculta) || encabezado: ● En línea · todo guardado
+409 · Otra guarda 1 sin haber recibido el 3 de Paula -> aviso: Consumo guardado. Falta que farmacia cierre con la devolución. | franja: [crit] 1 registro(s) no se pudieron guardar · tocá para ver || encabezado: ● En línea · todo guardado
+  base: [[68, 3, 800, 0, 1]]|Paula | lo que muestra el celular de Otra para esa cirugía: [[68,3,800,0,1]]
+  detalle: [crit] No se guardó: un registro del 13/12/2026 (otra persona lo cambió antes: revisalo). Cargalo de nuevo si hace falta y avisale a Juan. Tocá para cerrar este aviso. || encabezado: ● En línea · todo guardado
+  6 s después, el celular de Otra muestra: [[68,3,800,0,1]]

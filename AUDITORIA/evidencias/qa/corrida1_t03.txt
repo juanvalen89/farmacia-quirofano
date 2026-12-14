@@ -1,0 +1,20 @@
+Lista cx Brenda: Cirugías | Entregar un canasto | Entregar canasto compartido | Cargar sin entrega previa | Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó. 
+hoja recierre (¿precarga dev vieja?): 0 0
+recierre -> Cirugía cerrada. Todo coincide.
+base: cerrada|[]|[[68, 4, 800, 0, 0], [349, 2, 997.8, 0, 0]] stock68 80
+corr sin motivo -> Escribí el motivo de la corrección.
+corr sin cambio -> No cambiaste ninguna cantidad.
+CORRECCIÓN (volvió 1 xilo con usado 2 de 2) -> Corregido. Quedan 1 diferencia(s).
+base: [[349, 1]]|[{"ts": "2026-12-14T00:31:56.352Z", "por": "Paula", "antes": [], "motivo": "Prueba QA: se contó mal", "despues": [[349, 1]]}] stock 68/349 80 33
+CONTROL: ‹ Volver | Control de stock | COSTOS PARA REVISAR | 3 producto(s) que se usan tienen costo $ 0: fuera del módulo se cobrarían $ 0. El costo se actualiza al cargar un ingreso con el precio de la factura. | Ver los de costo $ 0 | 0 | productos con diferencia de conteo | $ 0 | faltante sin explicar | 0 de 322 | productos contados en 30 días | 0 | consumos fuera de lo habitual | DIFERENCIAS AL CERRAR CIRUGÍAS (1) | Xilocaina Al 1 % x 5 ml amp. s/epi | 13/12/26 · Dr. Prueba A · entregado 2 · usado 2 · volvió 1 | Entregó Brenda · cargó Juan · cerró Brenda | +1 | Sobra · $ 998 | "Falta" es lo que sal
+anular sin motivo -> El motivo es obligatorio.
+anular -> Registro anulado.
+stock 68 tras anular: 81 | anul: Paula
+Johana ve botón anular en cx de Brenda: 0
+aviso en pantalla (cirSim): (ninguno)
+PARECIDO 1er toque -> “Dr Prueba A” no tiene cuenta y se parece a Dr. Prueba A. Si es otro médico, tocá Guardar de nuevo. | cx: 2
+PARECIDO 2do toque -> Cirugía guardada. El stock ya se descontó. | cx: 3
+   guardó con cirujano: Dr Prueba A||0
+controlado: 291 Fentanilo (Sublimaze 5 cc) stock 43
+locator.click: Timeout 5000ms exceeded.
+Call log:

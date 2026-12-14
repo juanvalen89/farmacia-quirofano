@@ -1,0 +1,8 @@
+PAGAR FACTURAS:  | PAGAR FACTURAS DE PROVEEDORES | Proveedor | Todos (4 facturas) | GF Sur · $ 121.000 | Martorani · $ 350.001 | Proveedor Prueba SA · $ 121.000 | Martorani · 00007-00000001 | 10/12/26 | $ 100.000 | Martorani · 00007-00000002 | 10/12/26 | $ 250.001 | Proveedor Prueba SA · 00003-00000077 | 13/12/26 | $ 121.000 | GF Sur · 00003-00000078 | 13/12/26 | $ 121.000 | Marcá las facturas que se pagan. | Se paga el saldo completo de cada factura marcada. Para pagar una parte, abrí la factura en Compras › Facturas. El pago queda en la factura y en los movimientos de Caja. | Mes | Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar. | $ 1.091.001 | entró en pesos | U$S 1.200 | entró en dólares | $ 456.665 | salió en pesos | $ 634.335 | diferencia en
+facturas pendientes listadas: 4 | botón pagar antes de marcar: 0
+botón: Pagar 2 factura(s) por $ 350.001
+campos al elegir Cheque: select[caja=pf.prov,cajarr=1] type=select-one  ; input[caja=pf.fecha] type=date val=2026-12-13  ; select[caja=pf.medio,chq=cjp] type=select-one val=Cheque  ; input[caja=pf.chB] type=text ph=Banco del cheque  ; input[caja=pf.chN] type=text  ; input[caja=pf.chF] type=date 
+pagar 2 facturas con CHEQUE SIN DATOS (doble toque) -> Pago registrado en 2 factura(s). | pagos nuevos: 2 | Martorani|250000.5|Cheque|sin datos de cheque|2026-12-13 ; Martorani|100000|Cheque|sin datos de cheque|2026-12-13
+¿cómo cuenta en el banco un cheque sin fecha de cobro? (no aparece en "cheques que todavía no se cobran")
+DIRV pestañas de Caja: Sueldos y aguinaldos | Movimientos del mes | Saldos y arqueo | Por categoría | Gastos fijos | botones que graban: ninguno
+DIRV abre una salida: ¿puede anular? 0 | ¿puede subir comprobante? 0

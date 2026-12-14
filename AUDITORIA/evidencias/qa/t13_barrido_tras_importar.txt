@@ -1,0 +1,29 @@
+== Juan | pantallas: 22 | hojas de movimiento abiertas: 74 | errores de página: 2
+    (caja: 9 pestañas)
+    texto "undefined" en mas/mov: … 0 · Prueba QA | $ 598 | Cirugía anterior a la app · Dr. Historial Prueba | undefined/undefined//11/2026 · Juan · Pa…
+    texto "undefined" en cuenta de Dr. Historial Prueba: ….500 | $ 1.197.500 | Sin fecha | cargos $ 598.000 | $ 598.000 | saldo al cierre | undefined/undefined//11/2026 | Paciente Hi…
+    (dirección: 10 pestañas)
+    ERROR console: pantalla RangeError: Invalid time value
+    HOJA mhist h-qa-2 texto raro:    undefined/undefined//11/2026 · registró Juan el 1
+== Agustina Piccoli | pantallas: 22 | hojas de movimiento abiertas: 74 | errores de página: 3
+    (caja: 9 pestañas)
+    texto "undefined" en mas/mov: … 0 · Prueba QA | $ 598 | Cirugía anterior a la app · Dr. Historial Prueba | undefined/undefined//11/2026 · Juan · Pa…
+    texto "undefined" en cuenta de Dr. Historial Prueba: ….500 | $ 1.197.500 | Sin fecha | cargos $ 598.000 | $ 598.000 | saldo al cierre | undefined/undefined//11/2026 | Paciente Hi…
+    (dirección: 0 pestañas)
+    ERROR console: pantalla RangeError: Invalid time value
+    HOJA mhist h-qa-2 texto raro:    undefined/undefined//11/2026 · registró Juan el 1
+== Paula | pantallas: 22 | hojas de movimiento abiertas: 69 | errores de página: 0
+    (caja: 0 pestañas)
+    texto "undefined" en cuenta de Dr. Historial Prueba: ….500 | $ 1.197.500 | Sin fecha | cargos $ 598.000 | $ 598.000 | saldo al cierre | undefined/undefined//11/2026 | Paciente Hi…
+    (dirección: 0 pestañas)
+    HOJA mhist h-qa-2 texto raro:    undefined/undefined//11/2026 · registró Juan el 1
+== Johana | pantallas: 22 | hojas de movimiento abiertas: 45 | errores de página: 0
+    (caja: 0 pestañas)
+    (dirección: 0 pestañas)
+== Otra circulante | pantallas: 22 | hojas de movimiento abiertas: 45 | errores de página: 0
+    (caja: 0 pestañas)
+    (dirección: 0 pestañas)
+== Directores (solo ver) | pantallas: 22 | hojas de movimiento abiertas: 74 | errores de página: 0
+    (caja: 5 pestañas)
+    (dirección: 0 pestañas)
+    HOJA mhist h-qa-2 texto raro:    undefined/undefined//11/2026 · registró Juan el 1

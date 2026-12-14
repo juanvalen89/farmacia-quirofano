@@ -1,0 +1,25 @@
+USERS sin clave de dirección: ‹ Volver | Usuarios y permisos | Cada registro queda con el usuario que lo hizo. Con la clave del equipo se elige el usuario de la lista; con usuario y clave propios queda fijo. | USUARIOS Y CLAVES | Para crear usuarios y generar claves, entrá primero a Más › Dirección del quirófano con tu clave de dirección y volvé acá. | Ya entré, reintentar | Paula | Jefa de quirófano | Johana | Circulante de farmacia | Brenda | C
+dir clave mala -> Clave de dirección
+dir clave buena -> pantalla: ‹ Volver | Dirección · quirófano | Semáforo | Break-even | Aportes | Costo por hora | Simulador | Tiempos | Insumos | Precio de módulos | Datos | Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), c
+USERS: ‹ Volver | Usuarios y permisos | Cada registro queda con el usuario que lo hizo. Con la clave del equipo se elige el usuario de la lista; con usuario y clave propios queda fijo. | USUARIOS Y CLAVES | Cada persona entra con su nombre y su propia clave. La clave se muestra una sola vez al generarla: pasala en persona. Faltan claves para 2 usuario(s). | Agustina Piccoli | Administración · con clave | Clave nueva | Desactivar | Brenda | Circulante de farmacia · sin clave | Generar clave | Desactivar | Circulante Prueba 9 | Circulante: solo carga el consumo de la cirugía · sin clave | Generar clave | Desactivar | Directores (solo ver) | Directores: ven la caja, no cargan · con clave | Clave nueva | Desactivar | Johana | Circulante de farmacia · con clave | Clave nueva | Desactivar | Juan | Acceso total · con clave | Clave nueva | Otra circulante | Circulante: solo carga el consumo de la cirugía · con clave | Clave nueva | Desactivar | Paula | Jefa de quirófano · con clave · 1 celular(es) con sesión | Clave nueva | Cerrar sesiones | Desactivar | paula · desactivado | Circulante de farmacia · sin clave | Activar | Nombre | Perfil | Jefa de quirófano | Circulante de farmacia | Circulante: solo carga el consumo de la cirugía | Administración | Acceso total | Directores: ven la caja, no cargan | Agregar usuario | La clave del equipo todavía sirve para entrar (eligiendo el usuario de la lista). Apagala cuando todos tengan su clave. | Apagar la clave del equi
+== ENTRA Paula -> / {"user":"Paula","yo":{"nombre":"Paula","rol":"jefa"},"pick":0,"tabs":"inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | mas:Más","cambiar":1} 
+   Más: mas/ing mas/kits mas/libro mas/control mas/min mas/venc mas/mov mas/cta mas/liq mas/farm mas/revm mas/prov mas/rep mas/bal mas/users
+== ENTRA Johana -> / {"user":"Johana","yo":{"nombre":"Johana","rol":"circ"},"pick":0,"tabs":"inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | mas:Más","cambiar":1} 
+   Más: mas/ing mas/kits mas/libro mas/min mas/venc mas/mov
+== ENTRA Otra circulante -> / {"user":"Otra circulante","yo":{"nombre":"Otra circulante","rol":"circ2"},"pick":0,"tabs":"cx:Cirugía","cambiar":1} 
+   Más: 
+== ENTRA Agustina Piccoli -> / {"user":"Agustina Piccoli","yo":{"nombre":"Agustina Piccoli","rol":"adm"},"pick":0,"tabs":"inicio:Inicio | stock:Stock | pedidos:Compras | caja:Caja | mas:Más","cambiar":1} 
+   Más: mas/control mas/min mas/venc mas/mov mas/cta mas/liq mas/farm mas/revm mas/prov mas/rep mas/bal
+== ENTRA Directores (solo ver) -> / {"user":"Directores (solo ver)","yo":{"nombre":"Directores (solo ver)","rol":"dirv"},"pick":0,"tabs":"caja:Caja","cambiar":1} 
+   Más: 
+== ENTRA Juan -> / {"user":"Juan","yo":{"nombre":"Juan","rol":"dir"},"pick":0,"tabs":"inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | caja:Caja | mas:Más","cambiar":1} 
+   Más: mas/ing mas/kits mas/libro mas/control mas/min mas/venc mas/mov mas/cta mas/liq mas/farm mas/revm mas/prov mas/rep mas/bal mas/users mas/dir
+LOGIN clave mala -> /login | Usuario o clave incorrectos.
+LOGIN usuario en minúsculas y clave en minúsculas con espacio -> / | 
+LOGIN clave de otra persona -> /login | Usuario o clave incorrectos.
+apagar clave común 1er toque -> ¿Apagar la clave del equipo? Desde ese momento solo se entra con usuario y clave propios, y quien siga con la clave del equipo queda afuera. | ajuste: 
+apagar 2do toque ->  | ajuste: false
+Juan (que entró con la clave común) después de apagar: /login | Farmacia de Quirófano | Ingresá tu usuario y tu clave. Queda recordada en este celular. | Entrar
+  6 s después: /login Farmacia de Quirófano | Ingresá tu usuario y tu clave. Queda recordada en este celular. | Entrar
+Brenda (clave común, sesión vieja) url: /login
+page.waitForNavigation: Timeout 30000ms exceeded.

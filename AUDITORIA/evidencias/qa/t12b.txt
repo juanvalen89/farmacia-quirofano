@@ -1,0 +1,24 @@
+CX {"fecha":"2026-12-02","cir":"Dr. Prueba C","pac":"Paciente Prueba 21","prods":[[68,1]]} -> “Dr. Prueba C” no tiene cuenta y se parece a Dr Prueva A o Dr. Prueba A. Si es otro médico, tocá Guardar de nuevo. | nuevos 0
+  (no está la semana 2026-11-30)
+cerrar 2026-11-30 -> Vas a cerrar la semana del 07/12/26 al 13/12/26. Después, los cambios van como ajuste. Tocá Cerrar de nuevo para confirmar. || Semana cerrada.
+   2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|vivo|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|-
+CX {"fecha":"2026-12-03","cir":"Dr. Prueba C","pac":"Paciente Prueba 22","prods":[[68,1]]} -> Cirugía guardada. El stock ya se descontó. | nuevos 1
+W1 cerrada, con cambio:  sin IVA, insumos al costo + 26 % | Cerrar la semana | Cerrar guarda lo que dio cada médico. Después, los cambios en la semana van como ajuste en la siguiente. | POR MÉDICO | Dr. Prueba C | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000
+W2 abierta, ¿muestra el ajuste?: 5.257 | Oftalmología · 3 cirugías · módulo sin IVA, insumos al costo + 26 % | Semana cerrada el 14/12/26 por Agustina Piccoli · total cerrado $ 1.795.257. | Lo que se ve por médico es lo cerrado. Si algo de la semana cambia después, no se reescribe: va como ajuste en la próxima liquidación abierta. | Motivo para reabrir | Reabrir la semana | POR MÉDICO | Dr. Prueba A | 2 cirugías · módulos $ 1.196.000 · insumos $ 1.257 | $ 1.197.257 | Dra. Ejemplo B | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000
+ajustes pendientes por semana: {"2026-11-30":[],"2026-12-07":[],"2026-12-14":[]} | saldo C en su cuenta: 598000
+resumen semanal del médico (W1) antes y después del cambio — ¿quedó congelado?: {"ant":0,"cargos":0,"pagos":0,"cierre":0} => {"ant":0,"cargos":598000,"pagos":0,"cierre":598000}
+  (sin botón cerrar en 2026-12-07)
+   2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|vivo|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|-
+ajustes tras cerrar W2: {"2026-11-30":[],"2026-12-07":[],"2026-12-14":[]}
+HOJA COBRA: ¿A quién se le cobra? | ✕ | 11/12/26 · paciente Paciente Prueba 16 · operó Dr. Prueba A · hoy se le cobra a Dr. Prueba A | Pasar el cobro a | Motivo | Guardar | Todo lo de esta cirugía (módulo, tiempo excedido y medicación de la cirugía) pasa a la cuenta elegida. Si pasa a Fusavi, el módulo toma el valor de Fusavi, que todavía no está cargado: por ahora queda el mismo valor; si sale de Fusavi, vue
+cobra vacío -> Elegí a quién se le cobra.
+cobra al mismo -> Escribí el motivo del cambio.
+cobra sin motivo -> Escribí el motivo del cambio.
+cobra (doble toque, nombre en minúsculas) -> Listo: ahora se le cobra a Dra. Ejemplo B.
+  cx en base: Dr. Prueba A|Dra. Ejemplo B|1 | saldo C: 598000 | saldo B: 1196000
+ajustes tras cambiar a quién se cobra (W1 y W2 cerradas): {"2026-11-30":[],"2026-12-07":[],"2026-12-14":[{"per":"2026-12-07","med":"Dr. Prueba A","v":-598000},{"per":"2026-12-07","med":"Dra. Ejemplo B","v":598000}]}
+W3 (próxima abierta): 6.000 | Oftalmología · 2 cirugías · módulo sin IVA, insumos al costo + 26 % | AJUSTES DE LIQUIDACIONES YA CERRADAS (2) | Dr. Prueba A | cambió después de cerrar la semana del 07/12/26 al 13/12/26 | −$ 598.000 | Dra. Ejemplo B | cambió después de cerrar la semana del 07/12/26 al 13/12/26 | +$ 598.000 | Se suman a lo de la semana y quedan absorbidos al cerrarla. | POR MÉDICO | Dr. Prueba A | 1 cirugías · módulos $ 598.000 · insumos $ 0 · ajuste −$ 598.000 | $ 0 | Dr Prueva A | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000
+cobra a nombre PARECIDO nuevo ("Dra Ejenplo B") -> Listo: ahora se le cobra a Dra Ejenplo B.
+  cx en base: Dra Ejenplo B | cuentas: Dr Prueva A / Dr. Prueba A / Dra Ejenplo B / Dra. Ejemplo B
+page.fill: Timeout 30000ms exceeded.
+Call log:

@@ -1,0 +1,21 @@
+controlado: 291 Fentanilo (Sublimaze 5 cc) stock 43
+controlado sin paciente -> Hay medicación controlada: falta el paciente (iniciales o HC).
+controlado con paciente -> Cirugía guardada. El stock ya se descontó.
+LIBRO: ‹ Volver | Libro de psicotrópicos | Se arma solo con lo registrado en cirugías, ingresos y bajas. Sirve para pasar al libro oficial, que sigue firmando el director médico. Hoy van al libro fentanilo, remifentanilo, morfina y ketamina. Lo ya registrado de otras drogas no se borra: sigue en Movimientos. | Fentanilo (Sublimaze 5 cc) | ketamina | Morfina amp | Remifentanilo (Ultiva 5 cc) | FENTANILO (SUBLIMAZE 5 CC) · ESTUPEFACIENTE | 42 | saldo actual | 1 | líneas sin pasar al libro | Saldo inicial
+LIBRO prod: ‹ Volver | Libro de psicotrópicos | Se arma solo con lo registrado en cirugías, ingresos y bajas. Sirve para pasar al libro oficial, que sigue firmando el director médico. Hoy van al libro fentanilo, remifentanilo, morfina y ketamina. Lo ya registrado de otras drogas no se borra: sigue en Movimientos. | Fentanilo (Sublimaze 5 cc) | ketamina | Morfina amp | Remifentanilo (Ultiva 5 cc) | FENTANILO (SUBLIMAZE 5 CC) · ESTUPEFACIENTE | 42 | saldo actual | 1 | líneas sin pasar al libro | Saldo inicial | 26/11/26 · Excel de farmacia | 43 | Paciente PP2 | 13/12/26 · Dr. Dr. Prueba A · quirófano 1 · re
+libromark -> Marcado como pasado al libro. mmxmjgnskugtir|{"t": "libro", "ts": "2026-12-14T00:32:53.108Z", "por": "Johana", "prod": 291, "hasta": "2026-12-14T00:32:52.042Z"}
+CC entrega -> Canasto compartido entregado. Ahora se cargan las cirugías.
+stock 68 antes/después: 80 74
+CC cirugía pac="" -> Falta el paciente.
+CC cirugía pac="Paciente Prueba 3" -> “Dr. Prueba B” no tiene cuenta y se parece a Dr Prueba A o Dr. Prueba A. Si es otro médico, tocá Guardar de nuevo.
+CC cirugía pac="Paciente Prueba 4" -> Cirugía guardada en el canasto.
+hijas: 1 stock 68: 74
+HOJA CC: Canasto compartido | ✕ | 13/12/26 · Oftalmología · entregó Brenda · Abierto | Agregar cirugía | Repartir un insumo compartido | Cerrar canasto | CIRUGÍAS (1) | Dr. Prueba B · Paciente Prueba 4 | Quirófano 1 · cargó Brenda | 1 insumos | INSUMOS | Guantes Sempermed nº 7 | Entregado 6 · en cirugías 2 | quedan 4 | Ver registro o anular | Cada cirugía se cobra con lo que tiene cargado, según su módulo. Lo que falte al cerrar y nadie cargó no se cobra a nadie: queda en Control de stock.
+HOJA CIERRE CC: Cerrar canasto compartido | ✕ | 13/12/26 · 1 cirugías cargadas. Contá lo que volvió y corregí donde no coincida. Si falta cargar alguna cirugía, hacelo antes de cerrar. | Guantes Sempermed nº 7 | Entregado 6 · en cirugías 2 | Volvió | Cerrar canasto | Cada casillero ya trae lo que debería haber vuel | placeholder dev: 4
+CC cierre (volvió 1, esperado 2) -> Canasto cerrado con 1 diferencia(s). Quedan en Control de stock.
+base cxc: cerrada|[[68, 1]] stock 68: 75 (esperado: s0 − 6 + 1 = 75)
+botón ccnew tras cierre: 0
+kit sin nombre -> Poné un nombre.
+kit -> Kit guardado.
+kits en base: 1|Kit Prueba QA
+KITS: ‹ Volver | Kits | Para crear o cambiar un kit: armá la lista en Cirugía y tocá "Guardar como kit". Si usás un nombre que ya existe, lo reemplaza. | Oftalmología | Oftalmología · 1 × Equipo oftalmo | Inicial | Oculoplástica (equipo Devoto) | Oculoplástica · 1 × Equipo Devoto | Inicial | Plástica · li

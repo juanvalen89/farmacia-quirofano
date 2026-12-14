@@ -1,0 +1,14 @@
+== Paula tabs: cx:Cirugías | mas/mov:0 cirugías registradas ho | mas/venc:0 lotes que vencen en 60  | inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | mas:Más
+   Más: mas/ing mas/kits mas/libro mas/control mas/min mas/venc mas/mov mas/cta mas/liq mas/farm mas/revm mas/prov mas/rep mas/bal mas/users
+== Johana tabs: cx:Cirugías | mas/mov:0 cirugías registradas ho | mas/venc:0 lotes que vencen en 60  | inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | mas:Más
+   Más: mas/ing mas/kits mas/libro mas/min mas/venc mas/mov
+== Brenda tabs: cx:Cirugías | mas/mov:0 cirugías registradas ho | mas/venc:0 lotes que vencen en 60  | inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | mas:Más
+   Más: mas/ing mas/kits mas/libro mas/min mas/venc mas/mov
+== Otra circulante tabs: cx:Cirugía
+   Más: 
+== Agustina Piccoli tabs: mas/mov:0 cirugías registradas ho | mas/venc:0 lotes que vencen en 60  | inicio:Inicio | stock:Stock | pedidos:Compras | caja:Caja | mas:Más
+   Más: mas/control mas/min mas/venc mas/mov mas/cta mas/liq mas/farm mas/revm mas/prov mas/rep mas/bal
+== Juan tabs: cx:Cirugías | mas/mov:0 cirugías registradas ho | mas/venc:0 lotes que vencen en 60  | inicio:Inicio | cx:Cirugía | stock:Stock | pedidos:Compras | caja:Caja | mas:Más
+   Más: mas/ing mas/kits mas/libro mas/control mas/min mas/venc mas/mov mas/cta mas/liq mas/farm mas/revm mas/prov mas/rep mas/bal mas/users mas/dir
+== Directores (solo ver) tabs: caja:Caja
+   Más: 

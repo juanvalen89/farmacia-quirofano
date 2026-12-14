@@ -1,0 +1,57 @@
+stock inicial 68 (guantes) y 349: 85 35 Guantes Sempermed nº 7 / Xilocaina Al 1 % x 5 ml amp. s/epi
+button[a=cxback] "‹ Volver a la lista"
+input#cx-fecha[cx=fecha] type=date val=2026-12-13 
+button[a=cxqx,v=1] "1"
+button[a=cxqx,v=2] "2"
+button[a=cxqx,v=3] "3"
+button[a=cxqx,v=4] "4"
+button[a=cxqx,v=5] "5"
+select#cx-esp[cx=esp,rr=1] type=select-one val=Oftalmología 
+select#cx-mod[cx=mod,rr=2] type=select-one val=of 
+input#cx-cir[cx=cirujano] type=text ph=Nombre y apellido 
+input#cx-proc[cx=proc] type=text ph=Ej.: blefaroplastia 
+input#cx-pac[cx=pac] type=text ph=Opcional 
+input#cx-cirMat[cx=cirMat] type=text ph=Nº 
+input#cx-circ[cx=circ] type=text ph=Nombre 
+input#cx-ayud[cx=ayud] type=text ph=Apellido 
+input#cx-ayudMat[cx=ayudMat] type=text ph=Nº 
+input#cx-anest[cx=anest] type=text ph=Apellido 
+input#cx-anestMat[cx=anestMat] type=text ph=Nº 
+input#cx-instr[cx=instr] type=text ph=Apellido 
+input#cx-instrMat[cx=instrMat] type=text ph=Nº 
+input#cx-hIni[cx=hIni] type=time 
+input#cx-hFin[cx=hFin] type=time 
+input#cx-anestTipo[cx=anestTipo,rr=4] type=text ph=Elegí o escribí 
+button[a=kit,id=k-oft] "Oftalmología"
+input#pk-cx[picker=cx] type=search ph=Nombre o código de barras 
+button[a=cxsave] "Registrar entrega"
+button[a=cxsave,rep=1] "Entregar y repetir igual"
+button[a=kitsave] "Guardar como kit"
+button[a=cxclear] "Vaciar"
+vacío -> Entraste como Brenda.
+sin cirujano -> Falta el cirujano.
+FUN-01 fecha vacía -> Falta la fecha de la cirugía. | cx en base: 0
+FUN-17 fecha 2031 -> Canasto entregado. Falta cargar lo usado. | cx en base: 1
+   guardada: mmxmjd51u820io|{"t": "cx", "qx": "1", "ts": "2026-12-14T00:30:08.850Z", "ent": [[68, 1]], "esp": "Oftalmología", "mod": "of", "pac": "", "por": "Brenda", "ayud": "", "circ": "", "hFin": "", "hIni": ""
+FUN-10/07 cant "0" -> item.q= 1 campo: 0 toast: Canasto entregado. Falta cargar lo usado.
+FUN-10/07 cant "-3" -> item.q= 1 campo: -3 toast: Canasto entregado. Falta cargar lo usado.
+FUN-10/07 cant "abc" -> item.q= 1 campo: abc toast: Canasto entregado. Falta cargar lo usado.
+FUN-10/07 cant "1.000" -> item.q= 1000 campo: 1000 toast: Canasto entregado. Falta cargar lo usado.
+FUN-10/07 cant "2,5" -> item.q= 2.5 campo: 2.5 toast: Canasto entregado. Falta cargar lo usado.
+FUN-10/07 cant "10abc" -> item.q= 2.5 campo: 10abc toast: Canasto entregado. Falta cargar lo usado.
+FUN-10/07 cant "4" -> item.q= 4 campo: 4 toast: Canasto entregado. Falta cargar lo usado.
+ENTREGA -> Canasto entregado. Falta cargar lo usado. mmxmjd8s0sqwtl | base: entregada|[[68, 4], [349, 2]]|Brenda|2026-12-13
+stock tras entrega 68/349: 80 33
+Otra ve $: false
+CONSUMO Otra -> Consumo guardado. Falta que farmacia cierre con la devolución.
+base: consumo|[[68, 3, 800, 0, 1], [349, 2, 997.8, 0, 0]]|Otra circulante|2514|2400|1996
+HOJA CIERRE: Devolución del canasto · Dr. Prueba A · quirófano 1 | ✕ | Paso 3 de 3. 13/12/26 · paciente Paciente Prueba 1 · entregó Brenda · cargó lo usado Otra circulante. Contá lo que volvió en el canasto y corregí donde no coincida. | Guantes Sempermed nº 7 | Entregado 4 · usado 3 | Volvió | Xilocaina Al 1 % x 5 ml amp. s/epi | Entregado 2 · usado 2 | Volvió | Cerrar cirugía | Cada casillero ya trae lo que debería haber vuelto: contá y corregí solo donde no coincida. Lo que no volvió ni figura como usado 
+devuelto -1 -> Revisá las cantidades devueltas.
+devuelto abc -> Revisá las cantidades devueltas.
+FUN-15 devuelto 10 (entregado 4) -> Cerrada con 1 diferencia(s). Quedan en Control de stock. | estado cerrada
+base: cerrada|[[68, 10]]|Brenda | historial: 3
+stock tras cierre 68/349: 81 33
+FUN-02 Juan guarda borrador viejo -> Consumo guardado. Falta que farmacia cierre con la devolución.
+base tras Juan: consumo|[[68, 10]]|[[68, 4, 800, 0, 0], [349, 2, 997.8, 0, 0]]
+locator.click: Timeout 5000ms exceeded.
+Call log:

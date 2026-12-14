@@ -1,0 +1,45 @@
+CX {"fecha":"2026-12-02","cir":"Dr. Prueba D","pac":"Paciente Prueba 21","prods":[[68,1]],"toques":2} -> “Dr. Prueba D” no tiene cuenta y se parece a Dr Prueva A o Dr. Prueba A. Si es otro médico, tocá Guardar de nuevo. || 2do: Cirugía guardada. El stock ya se descontó. | nuevos 1
+estado inicial de cierres: 2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|vivo|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|-
+reabrir 2026-12-07 con motivo -> Reabierta. Al cerrarla de nuevo se guarda lo que dé ese día.
+cerrar 2026-11-30 -> Vas a cerrar la semana del 30/11/26 al 06/12/26. Después, los cambios van como ajuste. Tocá Cerrar de nuevo para confirmar. || Semana cerrada.
+   2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-11-30|vivo|{"Dr. Prueba D": 598000, "Dra Ejenplo B": 598000}|-
+CX {"fecha":"2026-12-03","cir":"Dr. Prueba D","pac":"Paciente Prueba 22","prods":[[68,1]]} -> Cirugía guardada. El stock ya se descontó. | nuevos 1
+W1 cerrada, con cambio posterior: lo sin IVA, insumos al costo + 26 % | Semana cerrada el 14/12/26 por Agustina Piccoli · total cerrado $ 1.196.000. | Lo que se ve por médico es lo cerrado. Si algo de la semana cambia después, no se reescribe: va como ajuste en la próxima liquidación abierta. | Dr. Prueba D | cambió después del cierre: va como ajuste | +$ 598.000 | Motivo para reabrir | Reabrir la semana | POR MÉDICO | Dr. Prueba D | 2 cirugías · módulos $ 1.196.000 · insumos $ 0 | $ 598.000 | Dra Ejenplo B | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000
+W2 abierta, ¿muestra el ajuste?: 5.257 | Oftalmología · 3 cirugías · módulo sin IVA, insumos al costo + 26 % | AJUSTES DE LIQUIDACIONES YA CERRADAS (1) | Dr. Prueba D | cambió después de cerrar la semana del 30/11/26 al 06/12/26 | +$ 598.000 | Se suman a lo de la semana y quedan absorbidos al cerrarla. | Cerrar la semana | Cerrar guarda lo que dio cada médico. Después, los cambios en la semana van como ajuste en la siguiente. | POR MÉDICO | Dra. Ejemplo B | 2 cirugías · módulos $ 1.196.000 · insumos $ 0 | $ 1.196.000 | Dr. Prueba A | 1 cirugías · módulos $ 598.000 · insumos $ 1.257 | $ 599.257
+ajustes pendientes por semana: {"2026-11-30":[],"2026-12-07":[{"per":"2026-11-30","med":"Dr. Prueba D","v":598000}],"2026-12-14":[{"per":"2026-11-30","med":"Dr. Prueba D","v":598000}]} | saldo D en su cuenta: 1196000
+resumen semanal que recibe el médico (W1) antes y después del cambio — ¿quedó congelado al cerrar?: {"ant":0,"cargos":598000,"pagos":0,"cierre":598000} => {"ant":0,"cargos":1196000,"pagos":0,"cierre":1196000}
+cerrar 2026-12-07 -> Vas a cerrar la semana del 07/12/26 al 13/12/26. Después, los cambios van como ajuste. Tocá Cerrar de nuevo para confirmar. || Semana cerrada.
+   2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-11-30|vivo|{"Dr. Prueba D": 598000, "Dra Ejenplo B": 598000}|- ; 2026-12-07|vivo|{"Dr. Prueba A": 599257, "Dra. Ejemplo B": 1196000}|{"2026-11-30": {"Dr. Prueba D": 598000}}
+ajustes tras cerrar W2 (debe quedar absorbido): {"2026-11-30":[],"2026-12-07":[],"2026-12-14":[]}
+reabrir 2026-11-30 con motivo -> Reabierta. Al cerrarla de nuevo se guarda lo que dé ese día.
+ajustes con W1 reabierta: {"2026-11-30":[],"2026-12-07":[],"2026-12-14":[]}
+cerrar 2026-11-30 -> Vas a cerrar la semana del 30/11/26 al 06/12/26. Después, los cambios van como ajuste. Tocá Cerrar de nuevo para confirmar. || Semana cerrada.
+   2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|reabierto|{"Dr. Prueba A": 1197257, "Dra. Ejemplo B": 598000}|- ; 2026-12-07|vivo|{"Dr. Prueba A": 599257, "Dra. Ejemplo B": 1196000}|{"2026-11-30": {"Dr. Prueba D": 598000}} ; 2026-11-30|reabierto|{"Dr. Prueba D": 598000, "Dra Ejenplo B": 598000}|- ; 2026-11-30|vivo|{"Dr. Prueba D": 1196000, "Dra Ejenplo B": 598000}|-
+ajustes tras re-cerrar W1: {"2026-11-30":[],"2026-12-07":[{"per":"2026-11-30","med":"Dr. Prueba D","v":-598000}],"2026-12-14":[{"per":"2026-11-30","med":"Dr. Prueba D","v":-598000}]}
+Dr. Prueba D: cuenta 1196000 | suma de cierres vivos (tot + aj absorbidos): 1196000 + 598000
+W3: 6.000 | Oftalmología · 2 cirugías · módulo sin IVA, insumos al costo + 26 % | AJUSTES DE LIQUIDACIONES YA CERRADAS (1) | Dr. Prueba D | cambió después de cerrar la semana del 30/11/26 al 06/12/26 | −$ 598.000 | Se suman a lo de la semana y quedan absorbidos al cerrarla. | POR MÉDICO | Dr. Prueba A | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000 | Dr Prueva A | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000
+cobra a nombre PARECIDO nuevo ("Dr Prueva D") -> Listo: ahora se le cobra a Dr Prueva D.
+  cuentas: Dr Prueva A / Dr Prueva D / Dr. Prueba A / Dr. Prueba D / Dra Ejenplo B / Dra. Ejemplo B
+CUENTA Dr. Prueba A: ‹ Volver a las cuentas | Dr. Prueba A | Registrar un pago | Agregar un cargo | $ 1.197.257 | saldo que debe | Todavía no hay pagos registrados: el saldo es todo lo cargado. | PDF de lo que se debe y mail | Lo más nuevo está arriba. Hacia abajo se va al pasado. | Fecha | Paciente | Concepto | Detalle | Monto | Saldo | Liquidación de la semana del 14/12/26 al 20/12/26 | cargos $ 598.000 | $ 1.197.257 | saldo al cierre | 14/12/26 | Paciente Prueba 14 | Módulo oftalmología | Catarata | $ 598.000 | $ 1.197.257 | Liquidación de la semana del 07/12/26 al 13/12/26 | cargos $ 599.257 | $ 599.257 | saldo al cierre | 09/12/26 | Paciente Prueba 11 | Módulo oftalmología | Catarata | $ 598.000 | $ 598.000 | 09/12/26 | Paciente Prueba 11 | Medicación | fuera del módulo · tocá para ver el detalle | $ 1.257 | $ 599.257 | CARGAR ELECTRO, CAFETERÍA O SALDO ANTERIOR | Qué es | Electrocardiograma ($ 50.000) 
+CARGO {"tipo":"ecg","pac":""} -> Falta el paciente. | nuevos 0 
+CARGO {"tipo":"ecg","pac":"Paciente Prueba 11"} -> Cargo guardado. | nuevos 1 ecg|50000|2026-12-13|Paciente Prueba 11
+CARGO {"tipo":"caf","pac":"Paciente Prueba 11","monto":""} -> Falta el monto. | nuevos 0 
+CARGO {"tipo":"caf","pac":"Paciente Prueba 11","monto":"3.500"} -> Cargo guardado. || Falta el paciente. | nuevos 1 caf|3500|2026-12-13|Paciente Prueba 11
+CARGO {"tipo":"otro","pac":"","monto":"20.000","nota":""} -> Escribí el concepto en la nota. | nuevos 0 
+CARGO {"tipo":"saldo","pac":"","monto":"-100.000","nota":"Saldo a favor anterior"} -> Cargo guardado. || Falta el paciente. | nuevos 1 saldo|-100000|2026-12-13|
+CARGO {"tipo":"otro","pac":"","monto":"20.000","nota":"Moto","fecha":""} -> Falta la fecha. | nuevos 0 
+CARGO {"tipo":"otro","pac":"","monto":"20.000","nota":"Moto","fecha":"2031-01-01"} -> Cargo guardado. || Falta el paciente. | nuevos 1 otro|20000|2031-01-01|
+PAGO {"monto":""}  -> Falta el monto. | nuevos 0  | saldo 1170757
+PAGO {"monto":"abc"}  -> No se entiende el monto. | nuevos 0  | saldo 1170757
+PAGO {"monto":"-5"}  -> No se entiende el monto. | nuevos 0  | saldo 1170757
+PAGO {"monto":"0"}  -> No se entiende el monto. | nuevos 0  | saldo 1170757
+PAGO {"monto":"500.000","fecha":""}  -> Falta la fecha. | nuevos 0  | saldo 1170757
+ERROR:  invalid input syntax for type json
+LINE 1: ...fecha',data->>'medio',coalesce(data->'cheq'::text,'') from d...
+DETAIL:  The input string ended unexpectedly.
+CONTEXT:  JSON data, line 1: 
+Error: Command failed: psql -h 127.0.0.1 -p 5433 -U postgres -d a2_qa -At -F '|' -c "select data->>'monto',data->>'fecha',data->>'medio',coalesce(data->'cheq'::text,'') from docs where data->>'t'='mcobro' order by seq desc limit 1"
+ERROR:  invalid input syntax for type json
+LINE 1: ...fecha',data->>'medio',coalesce(data->'cheq'::text,'') from d...
+DETAIL:  The input string ended unexpectedly.
+CONTEXT:  JSON data, line 1: 

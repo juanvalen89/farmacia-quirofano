@@ -1,0 +1,40 @@
+1) VALORES INVÁLIDOS (en memoria) → lo que muestra el Semáforo de dic-26
+   cobr = "abc" → Sin color: faltan datos para calcularlo | dic-26 · 62 cirugías proyectadas | ≈ Pierde $ 0 | Número aproximado: se calculó con datos que faltan cargar. | El margen de las cirugías cubre el NaN % de los gastos fijos ($ 7.190.000). | F = 7190000
+   cobr = 0 → Sin color: faltan datos para calcularlo | dic-26 · 62 cirugías proyectadas | ≈ Pierde $ 18.044.136 | Número aproximado: se calculó con datos que faltan cargar. | El margen de las cirugías cubre el -151 % de los gastos fijos ($ 7.190.000). | F = 7190000
+   cobr = 900 → Sin color: faltan datos para calcularlo | dic-26 · 62 cirugías proyectadas | ≈ Gana $ 428.823.684 | Número aproximado: se calculó con datos que faltan cargar. | El margen de las cirugías cubre el 6.064,2 % de los gastos fijos ($ 7.190.000). | F = 7190000
+   g:of:precio = -5 → Sin color: faltan datos para calcularlo | dic-26 · 62 cirugías proyectadas | ≈ Gana $ 8.246.354 | Número aproximado: se calculó con datos que faltan cargar. | El margen de las cirugías cubre el 214,7 % de los gastos fijos ($ 7.190.000). | F = 7190000
+   fijo:circ = {"n":"Circulantes","cant":-2,"monto":1950000} → Sin color: faltan datos para calcularlo | dic-26 · 62 cirugías proyectadas | — | Oftalmología | promedio de 12 meses × estacionalidad (0,86) · margen $ 583.509 por cirugía | F = -610000
+
+2) IMPUESTO PAREJO (clave imp). margen por cirugía sin imp: [583509,669270,662720]
+   precio mínimo sin imp: Plástica · Módulo I (hasta 60 min) | Variable $ 108.841 + fijos $ 34.651 · hoy $ 598.000 con IVA | $ 173.625 | margen para bajar 71 %
+   con imp 3 %: margen [583509,669270,662720] | precio mínimo: Plástica · Módulo I (hasta 60 min) | Variable $ 108.841 + fijos $ 34.651 · hoy $ 598.000 con IVA | $ 147.929 | margen para bajar 75,3 %
+
+3) BREAK-EVEN, texto de tendencia: Por defecto, la tendencia de los últimos 12 meses (-2,8 cirugías más por mes, recta de mínimos cuadrados). | Cuándo se llega | Ya está en equilibrio
+
+4) INSUMOS sep-26, bases del %: {"costo":278250,"ins":97776,"mod":5831000} → (costo−ins)/mod = 3.10 %
+
+5) APORTES con datos faltantes: nov-26 faltan 5 dato(s) → aporte de cada socio: [["Socio Prueba A",457198],["Socio Prueba B",274319]] | ¿la pantalla de Aportes lleva '≈'? false
+   Break-even con datos faltantes ¿lleva '≈'? false | Costo por hora: false | Simulador: false | Precio de módulos: false | Semáforo: true
+
+6) MES PASADO SIN CIRUGÍAS CARGADAS (oct-26): Aportes dice → ganancia de oct-26 · cirugías contadas del mes (120) con los gastos y márgenes cargados | Ese mes no da pérdida: no hay nada para cubrir. | Pérdida de oct-26 a cubrir, si querés fijarla a mano | cirugías reales en la app ese mes: 8
+   ago-26 (sin ninguna cirugía en la app): {"resultado":50429058,"de":"cirugías contadas del mes (91) con los gastos y márgenes cargados"}
+
+7) INFLACIÓN: apariciones en app.html de 'inflaci' = 0 | 'IPC' = 0 | 'centro de costo' = 0 | 'moneda constante|pesos constantes' = 0
+
+8) APORTES REALES DE CAJA vs APORTES CALCULADOS: entradas de caja con categoría de aportes por mes: [["2026-09",2000000],["2026-10",2500000],["2026-11",3000000]] | ¿alguna función de Dirección lee 'ingr' o 'mcobro' o 'egr'? false
+
+9) /api/dir/write SIN VALIDAR (claves zz:* que el tablero no usa)
+   valor "texto libre" → {"s":200,"t":"{\"ok\":true}"}
+   valor {"a":{"b":[1,2,3]}} → {"s":200,"t":"{\"ok\":true}"}
+   valor -1000000000000000 → {"s":200,"t":"{\"ok\":true}"}
+   valor null → {"s":200,"t":"{\"ok\":true}"}
+
+10) USUARIOS PERSONALES Y EL TABLERO (la clave común sigue encendida; solo se prueba qué rol puede leer y escribir dir_log si conoce la clave de Dirección)
+   Director Prueba Dos / dir | login app: 303 con sesión | /api/dir sin clave de Dirección: {"on":true,"ok":false} | login Dirección: 200 | lee dir_log: true renglones: 24 | escribe dir_log: 200 {"ok":true}
+   Socio Prueba Ver / dirv | login app: 303 con sesión | /api/dir sin clave de Dirección: {"on":true,"ok":false} | login Dirección: 200 | lee dir_log: true renglones: 25 | escribe dir_log: 200 {"ok":true}
+   Admin Prueba / adm | login app: 303 con sesión | /api/dir sin clave de Dirección: {"on":true,"ok":false} | login Dirección: 200 | lee dir_log: true renglones: 26 | escribe dir_log: 200 {"ok":true}
+   Circulante Prueba / circ | login app: 303 con sesión | /api/dir sin clave de Dirección: {"on":true,"ok":false} | login Dirección: 200 | lee dir_log: true renglones: 27 | escribe dir_log: 200 {"ok":true}
+
+11) STOCK PARA EL BALANCE contra COSTO (producto 56). Antes: costo C.pr[56] = 15500 | balance usa 15500
+   ingreso con precio ESTIMADO (est:true) de $ 99.999 → costo C.pr[56] = 15500 | costoAl hoy = 15500 | balance usa 99999
+   ingreso SIN orden a $ 12.100 con IVA 10,5 % guardado en el ingreso → costo C.pr[56] = 10950.226244343892 | balance usa 10000 (IVA del catálogo: 21 %)

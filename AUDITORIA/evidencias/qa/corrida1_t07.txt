@@ -1,0 +1,15 @@
+FAC {"nro":"1-1","total":"1000"} -> Elegí el proveedor. | nuevas 0 
+FAC {"prov":"Atramat","nro":"1-1","total":""} -> Falta el total. | nuevas 0 
+FAC {"prov":"Atramat","nro":"1-1","total":"abc"} -> No se entiende el total. | nuevas 0 
+FAC {"prov":"Atramat","nro":"1-1","total":"-5000"} -> No se entiende el total. | nuevas 0 
+FAC {"prov":"Atramat","nro":"1-1","total":"$ 250.000,50"} -> Factura guardada. | nuevas 1 250000.5|2026-12-13|00001-00000001|||
+FAC {"prov":"Atramat","nro":"A 0001-00000001","total":"250.000,50"} -> Ya hay una factura 00001-00000001 de Atramat ($ 250.001, 13/12/26). Si es otra factura, tocá Guardar de nuevo. | nuevas 0 
+FAC {"prov":"Atramat","nro":"0001-00000001","total":"250.000,50","again":1} -> Factura guardada. || otra vez: Elegí el proveedor. | nuevas 1 250000.5|2026-12-13|00001-00000001|||
+FAC {"prov":"Atramat","nro":"","total":"10.000"} -> Factura guardada. | nuevas 1 10000|2026-12-13||||
+FAC {"prov":"Atramat","nro":"","total":"10.000"} -> Factura guardada. | nuevas 1 10000|2026-12-13||||
+FAC {"prov":"GF Sur","nro":"2-9","total":"85.43","again":1} -> Es un monto chico: $ 85. Si está bien, tocá Guardar de nuevo. || otra vez: Factura guardada. | nuevas 1 85.43|2026-12-13|00002-00000009|||
+FAC {"prov":"GF Sur","nro":"2-11","total":"19.364","fecha":"2099-01-01"} -> Factura guardada. | nuevas 1 19364|2099-01-01|00002-00000011|||
+FAC {"prov":"GF Sur","nro":"2-12","total":"19.364","fecha":""} -> Factura guardada. | nuevas 1 19364||00002-00000012|||
+page.selectOption: Timeout 30000ms exceeded.
+Call log:
+    at fac (/home/user/farmacia-quirofano/AUDITORIA/scripts/qa/t07_fac.js:10:89)

@@ -1,0 +1,15 @@
+service worker activo: false | copia local (IndexedDB): fq_datos
+SIN CONEXIÓN · cirugía 1 -> Cirugía guardada. El stock ya se descontó. | franja: [warn] Sin conexión · 1 registro(s) guardados en este celular. Se envían solos al volver el wifi. || encabezado: Sin conexión · 1 sin enviar | en base: 0 | stock en pantalla: null -> null
+SIN CONEXIÓN · cirugía 2 (doble toque) -> Cirugía guardada. El stock ya se descontó. | franja: [warn] Sin conexión · 2 registro(s) guardados en este celular. Se envían solos al volver el wifi. || encabezado: Sin conexión · 2 sin enviar
+DIALOG beforeunload 
+recarga sin conexión falló: page.reload: net::ERR_INTERNET_DISCONNECTED
+[2m  - waiting for navigation until "domconte
+RECARGA SIN CONEXIÓN -> app: null | registros antes: 31 | franja: (franja oculta) || encabezado: 
+VUELVE EL WIFI (app reabierta) -> franja: (franja oculta) || encabezado: ● En línea · todo guardado | cirugías nuevas en base: 2 | Paciente Offline 1|Johana|2026-12-12|[[68, 2, 800, 0, 0]] ; Paciente Offline 2|Johana|2026-12-12|[[68, 1, 800, 0, 0]]
+  historial de esas cirugías (¿una sola escritura cada una?): mmxmn1ct7rjejp|1 ; mmxmn1k973anu1|1
+Johana anula SIN CONEXIÓN su cirugía -> Registro anulado. | franja: [warn] Sin conexión · 1 registro(s) guardados en este celular. Se envían solos al volver el wifi. || encabezado: Sin con
+Paula la anula CON conexión -> Registro anulado.
+vuelve el wifi de Johana -> franja: [crit] 1 registro(s) no se pudieron guardar · tocá para ver || encabezado: ● En línea · todo guardado | en base, anulada por: Paula|Prueba QA: anulada por Paula con conexión | stock 68 Johana/Paula: null null
+SIN CONEXIÓN · cirugía 3 -> Cirugía guardada. El stock ya se descontó.
+vuelve el wifi con la sesión cerrada por Dirección -> url: /login | en base Offline 3: 0
+  vuelve a entrar -> franja: [crit] 1 registro(s) no se pudieron guardar · tocá para ver || encabezado: ● En línea · todo guardado | en base Offline 3: 1

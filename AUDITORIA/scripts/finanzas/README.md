@@ -16,5 +16,6 @@ Todos usan datos sintéticos y solo el server local de pruebas (`/tmp/audit2/srv
 | `t08_anteriores.js` | Reprueba de FIN-01, 02, 07, 09, 10, 13, 17, 18, 20, 21 y Excel de ida y vuelta | server (base `a2_fin_v`) | `t08_anteriores.txt` |
 | `t09_permisos_plata.js` | Con usuarios personales: quién puede cambiar datos de plata por la API | server (base `a2_fin_v`, después de t08) | `t09_permisos_plata.txt` |
 | `t10_varios.js` | IVA incoherente, CUIT, centavos, fecha futura, gasto fijo | app sola | `t10_varios.txt` |
+| `t11_conciliacion.js` | Conciliación de fin de mes, Excel de facturas (Libro IVA Compras), cierre mensual contra cuenta corriente | app sola | `t11_conciliacion.txt` |
 
 Cómo correr: `/tmp/audit2/srv.sh 4104 a2_fin && node t06_caja.js` (cada script con server necesita su base nueva y vacía).

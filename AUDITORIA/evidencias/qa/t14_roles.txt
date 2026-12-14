@@ -1,0 +1,36 @@
+ENTREGA -> Canasto entregado. Falta cargar lo usado. mmxmmxq5n9a195
+Paula carga lo usado (3) -> Consumo guardado. Falta que farmacia cierre con la devolución.
+Johana cierra -> Cirugía cerrada. Todo coincide.
+base: cerrada|[[68, 3, 800, 0, 1]]|Paula | stock 68: null
+FUN-02 Otra guarda su borrador viejo (1), esperó 0 ms, sobre la cirugía cerrada -> Consumo guardado. Falta que farmacia cierre con la devolución.
+  franja de estado: ● En línea · todo guardado | pantalla: Cirugías | Cargar sin entrega previa | Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no
+  base: cerrada|[[68, 3, 800, 0, 1]]|Paula | historial: set:Johana > update:Paula > update:Johana > rechazado:Otra circulante | rechazos: 2
+ENTREGA -> Canasto entregado. Falta cargar lo usado. mmxmmy66gn9a2c
+Paula carga lo usado (3) -> Consumo guardado. Falta que farmacia cierre con la devolución.
+Johana cierra -> Cirugía cerrada. Todo coincide.
+base: cerrada|[[68, 3, 800, 0, 1]]|Paula | stock 68: null
+FUN-02 Otra guarda su borrador viejo (1), esperó 7000 ms, sobre la cirugía cerrada -> Consumo guardado. Falta que farmacia cierre con la devolución.
+  franja de estado: ● En línea · todo guardado | pantalla: Cirugías | Cargar sin entrega previa | Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no
+  base: consumo|[[68, 1, 800, 0, 3]]|Otra circulante | historial: set:Johana > update:Paula > update:Johana > update:Otra circulante | rechazos: 2
+Otra circulante (circ2):
+  Otra fuerza salida de caja: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Otra fuerza pago de médico: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Otra fuerza factura: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Otra fuerza precio de módulo: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Otra fuerza cierre de semana: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+Johana (circ):
+  Johana fuerza salida de caja: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Johana fuerza pago de médico: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Johana fuerza factura: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+Directores (dirv):
+  Directores fuerza salida de caja: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Directores fuerza pago de médico: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  Directores fuerza cirugía: addDoc devolvió true | aviso: (sin aviso) | franja: ● En línea · todo guardado | guardó en base: 0
+  ¿qué ve Directores después? franja: ● En línea · todo guardado
+Otra toca la franja roja: Farmacia de Quirófano | ● En línea · todo guardado | Otra circulante | Cirugías | Cargar sin entrega previa | Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó. | ABIERTAS (1) | Dr. Prueba A · quirófano 1 · Paciente Prueba 31 | 13/12/26 · Oft
+rechazos registrados en el servidor: rechazado|Directores (solo ver)|{"id": "mmxmmzaibmooza", "op": "set", "col": "mov", "data": {"t": "cx", "ts": "2026-12-14T02:11:21.203Z", "esp ; rechazado|Directores (solo ver)|{"id": "mmxmmz8j5fkpmz", "op": "set", "col": "mov", "data": {"t": "mcobro", "ts": "2026-12-14T02:11:18.641Z",  ; rechazado|Directores (solo ver)|{"id": "mmxmmz6jlt5awo", "op": "set", "col": "mov", "data": {"t": "egr", "ts": "2026-12-14T02:11:16.065Z", "ca ; rechazado|Johana|{"id": "mmxmmz4dqe0fog", "op": "set", "col": "mov", "data": {"t": "fac", "ts": "2026-12-14T02:11:13.262Z", "nr
+tipos que recibe Otra circulante: cierre cx ped
+tipos que recibe Johana: cx fac ped
+tipos que recibe Directores (solo ver): cierre cx mcargo mcobro ped
+Otra circulante abre una cirugía de Johana: ¿botón anular? 0 | ¿ve precios? false
+  Otra fuerza la anulación -> true | franja: ● En línea · todo guardado | anulada en base: 

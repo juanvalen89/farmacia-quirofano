@@ -1,0 +1,23 @@
+fac mmxmjnuf25c6ct saldo 200000 NC aplicada 50000.5
+fac mmxmjnwd94oc23 saldo 250000.5 NC aplicada 0
+HOJA FAC con NC: Factura 00001-00000001 · Atramat | ✕ | $ 250.001 | total · 13/12/26 | $ 200.000 | pendiente de pago · incluye $ 50.001 de nota de crédito | Sin orden para comparar | Sin orden asociada: no hay contra qué comparar. | Cargó Agustina Piccoli el 14/12/26. | XUBIO | Para mandarla a Xubio falta: CUIT del proveedor, letra, detalle de netos e IVA. Se completa al cargar la factura. | PAGOS | Sin pagos registrados. | Monto | Fecha | Medio de pago | Transferencia | Cheque | E-cheq | Efectivo | Registrar pago | Motivo para anular la factura | Anular factura
+button[a=close] "✕"
+input#pg-monto[m=] type=text ph=200000 
+input#pg-fecha[] type=date val=2026-12-13 
+select#pg-medio[chq=pg] type=select-one val=Transferencia 
+button[a=pagosave,id=mmxmjnuf25c6ct] "Registrar pago"
+input#an-mot[] type=text ph=Obligatorio 
+button[a=anular,id=mmxmjnuf25c6ct] "Anular factura"
+pago por el saldo (dblclick) -> Pago registrado.
+  nuevos 1 mmxmjpxmm4kscl|{"t": "pago", "ts": "2026-12-14T00:40:05.758Z", "fac": "mmxmjnuf25c6ct", "por": "Agustina Piccoli", "prov": "Atramat", "fecha": "2026-12-13", "medio": "Transferencia", "monto": 200000} | saldo 0
+FUN-03 anular factura con pago -> Esta factura tiene 1 pago(s) por $ 200.000. Primero anulá esos pagos (o registralos en la factura correcta) y después anulá la factura.
+  anul? f
+FUN-08 pago 300.000 sobre 250.000,50 -> El pago ($ 300.000) es mayor que lo que falta pagar de esta factura ($ 250.001). Si está bien, tocá de nuevo. | nuevos 0
+  pago 100.000 -> Pago registrado.
+  nuevos 1 saldo 150000.5
+medios: ["Transferencia","Cheque","E-cheq","Efectivo"]
+input#pg-monto[m=] type=text ph=150001  ; input#pg-fecha[] type=date val=2026-12-13  ; select#pg-medio[chq=pg] type=select-one val=Cheque  ; input#pg-chB[] type=text ph=Banco del cheque  ; input#pg-chN[] type=text  ; input#pg-chF[] type=date 
+cheque sin datos -> Pago registrado. | nuevos 2
+page.fill: Timeout 30000ms exceeded.
+Call log:
+    at /home/user/farmacia-quirofano/AUDITORIA/scripts/qa/t08_pagos.js:24:53 {

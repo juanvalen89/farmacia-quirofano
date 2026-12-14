@@ -1,0 +1,11 @@
+== 09_xss_seed.js (base a2_sec_xss, clave común)
+registros con payload: 43 -> 200 43 guardados
+dir_log con payload -> 200
+== 09_xss_crawl.js (recorrido automático con clics, 2 niveles, 3 perfiles)
+Juan | pestañas 6 | clics 617 | payloads ejecutados: (ninguno)
+Agustina Piccoli | pestañas 5 | clics 760 | payloads ejecutados: (ninguno)
+Paula | pestañas 5 | clics 710 | payloads ejecutados: (ninguno)
+== 09_xss_control.js
+a) pestañas vistas: cx,mas,inicio,stock,pedidos,caja | payloads que aparecen en pantalla como texto (escapados): 5 -> cx.cirujano, cxc.esp, cxc.nota, ped.prov, prov.nombre
+   nodos <img src=x>, <svg onload> o [onerror] creados en la página: 0 | ejecutados: (ninguno)
+b) control positivo (mismo payload insertado SIN escapar a propósito): detector -> control

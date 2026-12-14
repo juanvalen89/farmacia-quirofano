@@ -2,10 +2,11 @@
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const PORT = process.env.QA_PORT || '4101', DB = process.env.QA_DB || 'a2_qa';
-const BASE = 'http://127.0.0.1:' + PORT;
+const BASE = process.env.QA_BASE || 'http://127.0.0.1:' + PORT;   // QA_BASE=http://localhost:4101 para probar el service worker (solo se registra en https o localhost)
 const EV = '/home/user/farmacia-quirofano/AUDITORIA/evidencias/qa/';
 function log(...a) { console.log(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); }
-function sql(q, db = DB) { return execSync(`psql -h 127.0.0.1 -p 5433 -U postgres -d ${db} -At -F '|' -c ${JSON.stringify(q)}`).toString().trim(); }
+function sql(q, db = DB) { try { return sqlRaw(q, db) } catch (e) { return 'SQLERR ' + String(e.stderr || e.message).split('\n')[0] } }
+function sqlRaw(q, db = DB) { return execSync(`psql -h 127.0.0.1 -p 5433 -U postgres -d ${db} -At -F '|' -c ${JSON.stringify(q)}`, { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); }
 let browser;
 // user: nombre de la lista (clave común) o {usuario, clave} (usuario personal)
 async function open(user, opts = {}) {
