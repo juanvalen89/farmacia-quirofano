@@ -1,0 +1,78 @@
+[ [ '7 toast', 'Cirugía guardada. El stock ya se descontó.' ] ]
+┌─────────┬────────────────────────────────────────────────────────────────────────────────────────────────────┬──────┬──────────┬──────────┬──────────┬──────────┬──────┐
+│ (index) │ paso                                                                                               │ prod │ stockEsp │ stockApp │ costoEsp │ costoApp │ ok   │
+├─────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┼──────┼──────────┼──────────┼──────────┼──────────┼──────┤
+│ 0       │ '0 inicial (Excel 26/11)'                                                                          │ 321  │ 137      │ 137      │ 2479.33  │ 2479.33  │ 'OK' │
+│ 1       │ '0 inicial (Excel 26/11)'                                                                          │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 2       │ '0 inicial (Excel 26/11)'                                                                          │ 257  │ 154      │ 154      │ 696.8    │ 696.8    │ 'OK' │
+│ 3       │ '0 inicial (Excel 26/11)'                                                                          │ 12   │ 411      │ 411      │ 22       │ 22       │ 'OK' │
+│ 4       │ '1 ingreso manual 20 propofol a $ 3.025 c/IVA (lote L1)'                                           │ 321  │ 157      │ 157      │ 2500     │ 2500     │ 'OK' │
+│ 5       │ '1 ingreso manual 20 propofol a $ 3.025 c/IVA (lote L1)'                                           │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 6       │ '1 ingreso manual 20 propofol a $ 3.025 c/IVA (lote L1)'                                           │ 257  │ 154      │ 154      │ 696.8    │ 696.8    │ 'OK' │
+│ 7       │ '1 ingreso manual 20 propofol a $ 3.025 c/IVA (lote L1)'                                           │ 12   │ 411      │ 411      │ 22       │ 22       │ 'OK' │
+│ 8       │ '2 ingreso SIN precio (estimado) 5 propofol'                                                       │ 321  │ 162      │ 162      │ 2500     │ 2500     │ 'OK' │
+│ 9       │ '2 ingreso SIN precio (estimado) 5 propofol'                                                       │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 10      │ '2 ingreso SIN precio (estimado) 5 propofol'                                                       │ 257  │ 154      │ 154      │ 696.8    │ 696.8    │ 'OK' │
+│ 11      │ '2 ingreso SIN precio (estimado) 5 propofol'                                                       │ 12   │ 411      │ 411      │ 22       │ 22       │ 'OK' │
+│ 12      │ '3 ingreso de "1.000" agujas a $ 26,62 c/IVA'                                                      │ 321  │ 162      │ 162      │ 2500     │ 2500     │ 'OK' │
+│ 13      │ '3 ingreso de "1.000" agujas a $ 26,62 c/IVA'                                                      │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 14      │ '3 ingreso de "1.000" agujas a $ 26,62 c/IVA'                                                      │ 257  │ 154      │ 154      │ 696.8    │ 696.8    │ 'OK' │
+│ 15      │ '3 ingreso de "1.000" agujas a $ 26,62 c/IVA'                                                      │ 12   │ 1411     │ 1411     │ 22       │ 22       │ 'OK' │
+│ 16      │ '4 orden armada y pedida (no mueve stock)'                                                         │ 321  │ 162      │ 162      │ 2500     │ 2500     │ 'OK' │
+│ 17      │ '4 orden armada y pedida (no mueve stock)'                                                         │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 18      │ '4 orden armada y pedida (no mueve stock)'                                                         │ 257  │ 154      │ 154      │ 696.8    │ 696.8    │ 'OK' │
+│ 19      │ '4 orden armada y pedida (no mueve stock)'                                                         │ 12   │ 1411     │ 1411     │ 22       │ 22       │ 'OK' │
+│ 20      │ '5 recepción parcial: 4 propofol (factura $ 3.000 s/IVA), adrenalina vacía, 100 agujas sin precio' │ 321  │ 166      │ 166      │ 3000     │ 3000     │ 'OK' │
+│ 21      │ '5 recepción parcial: 4 propofol (factura $ 3.000 s/IVA), adrenalina vacía, 100 agujas sin precio' │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 22      │ '5 recepción parcial: 4 propofol (factura $ 3.000 s/IVA), adrenalina vacía, 100 agujas sin precio' │ 257  │ 154      │ 154      │ 696.8    │ 696.8    │ 'OK' │
+│ 23      │ '5 recepción parcial: 4 propofol (factura $ 3.000 s/IVA), adrenalina vacía, 100 agujas sin precio' │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 24      │ '6 "llegó todo": 6 propofol + 25 adrenalinas (pedidas 20), sin precio'                             │ 321  │ 172      │ 172      │ 3000     │ 3000     │ 'OK' │
+│ 25      │ '6 "llegó todo": 6 propofol + 25 adrenalinas (pedidas 20), sin precio'                             │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 26      │ '6 "llegó todo": 6 propofol + 25 adrenalinas (pedidas 20), sin precio'                             │ 257  │ 179      │ 179      │ 696.8    │ 696.8    │ 'OK' │
+│ 27      │ '6 "llegó todo": 6 propofol + 25 adrenalinas (pedidas 20), sin precio'                             │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 28      │ '7 cirugía directa: usa 3 propofol'                                                                │ 321  │ 169      │ 169      │ 3000     │ 3000     │ 'OK' │
+│ 29      │ '7 cirugía directa: usa 3 propofol'                                                                │ 291  │ 43       │ 43       │ 644      │ 644      │ 'OK' │
+│ 30      │ '7 cirugía directa: usa 3 propofol'                                                                │ 257  │ 179      │ 179      │ 696.8    │ 696.8    │ 'OK' │
+│ 31      │ '7 cirugía directa: usa 3 propofol'                                                                │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 32      │ '8 canasto entregado: 5 propofol + 4 fentanilo'                                                    │ 321  │ 164      │ 164      │ 3000     │ 3000     │ 'OK' │
+│ 33      │ '8 canasto entregado: 5 propofol + 4 fentanilo'                                                    │ 291  │ 39       │ 39       │ 644      │ 644      │ 'OK' │
+│ 34      │ '8 canasto entregado: 5 propofol + 4 fentanilo'                                                    │ 257  │ 179      │ 179      │ 696.8    │ 696.8    │ 'OK' │
+│ 35      │ '8 canasto entregado: 5 propofol + 4 fentanilo'                                                    │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 36      │ '9 consumo: 2 propofol, 1 fenta, 1 adrenalina no entregada'                                        │ 321  │ 164      │ 164      │ 3000     │ 3000     │ 'OK' │
+│ 37      │ '9 consumo: 2 propofol, 1 fenta, 1 adrenalina no entregada'                                        │ 291  │ 39       │ 39       │ 644      │ 644      │ 'OK' │
+│ 38      │ '9 consumo: 2 propofol, 1 fenta, 1 adrenalina no entregada'                                        │ 257  │ 178      │ 178      │ 696.8    │ 696.8    │ 'OK' │
+│ 39      │ '9 consumo: 2 propofol, 1 fenta, 1 adrenalina no entregada'                                        │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 40      │ '10 cierre: vuelven 3 propofol y 2 fenta (falta 1 fenta)'                                          │ 321  │ 167      │ 167      │ 3000     │ 3000     │ 'OK' │
+│ 41      │ '10 cierre: vuelven 3 propofol y 2 fenta (falta 1 fenta)'                                          │ 291  │ 41       │ 41       │ 644      │ 644      │ 'OK' │
+│ 42      │ '10 cierre: vuelven 3 propofol y 2 fenta (falta 1 fenta)'                                          │ 257  │ 178      │ 178      │ 696.8    │ 696.8    │ 'OK' │
+│ 43      │ '10 cierre: vuelven 3 propofol y 2 fenta (falta 1 fenta)'                                          │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 44      │ '11 corrección: volvieron 3 fenta (no 2)'                                                          │ 321  │ 167      │ 167      │ 3000     │ 3000     │ 'OK' │
+│ 45      │ '11 corrección: volvieron 3 fenta (no 2)'                                                          │ 291  │ 42       │ 42       │ 644      │ 644      │ 'OK' │
+│ 46      │ '11 corrección: volvieron 3 fenta (no 2)'                                                          │ 257  │ 178      │ 178      │ 696.8    │ 696.8    │ 'OK' │
+│ 47      │ '11 corrección: volvieron 3 fenta (no 2)'                                                          │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 48      │ '12 rotura 1 propofol'                                                                             │ 321  │ 166      │ 166      │ 3000     │ 3000     │ 'OK' │
+│ 49      │ '12 rotura 1 propofol'                                                                             │ 291  │ 42       │ 42       │ 644      │ 644      │ 'OK' │
+│ 50      │ '12 rotura 1 propofol'                                                                             │ 257  │ 178      │ 178      │ 696.8    │ 696.8    │ 'OK' │
+│ 51      │ '12 rotura 1 propofol'                                                                             │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 52      │ '13 conteo: se contaron 150 propofol'                                                              │ 321  │ 150      │ 150      │ 3000     │ 3000     │ 'OK' │
+│ 53      │ '13 conteo: se contaron 150 propofol'                                                              │ 291  │ 42       │ 42       │ 644      │ 644      │ 'OK' │
+│ 54      │ '13 conteo: se contaron 150 propofol'                                                              │ 257  │ 178      │ 178      │ 696.8    │ 696.8    │ 'OK' │
+│ 55      │ '13 conteo: se contaron 150 propofol'                                                              │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+│ 56      │ '14 se anula la cirugía directa del paso 7 (vuelven 3)'                                            │ 321  │ 153      │ 153      │ 3000     │ 3000     │ 'OK' │
+│ 57      │ '14 se anula la cirugía directa del paso 7 (vuelven 3)'                                            │ 291  │ 42       │ 42       │ 644      │ 644      │ 'OK' │
+│ 58      │ '14 se anula la cirugía directa del paso 7 (vuelven 3)'                                            │ 257  │ 178      │ 178      │ 696.8    │ 696.8    │ 'OK' │
+│ 59      │ '14 se anula la cirugía directa del paso 7 (vuelven 3)'                                            │ 12   │ 1511     │ 1511     │ 22       │ 22       │ 'OK' │
+└─────────┴────────────────────────────────────────────────────────────────────────────────────────────────────┴──────┴──────────┴──────────┴──────────┴──────────┴──────┘
+NOTA 1 toast => Ingreso guardado.
+NOTA 2 est => {"precio":3025,"est":1,"iva":21,"prF":"2026-12-14","prH":[["2026-12-14",2500]]}
+NOTA 3 toast => Ingreso guardado.
+NOTA 4 OC => {"id":"mmxmjdhpv9xiue","nro":"OC-0001","lines":[[12,100,22],[257,20,696.8],[321,10,2500]],"paso":"armada","est":["warn","Para pedir"]}
+NOTA 5 toast => 2 producto(s) ingresados al stock.
+NOTA 5 estado OC => [["warn","Recibida parcial"],{"12":100,"321":4}]
+NOTA 6 llegó todo rellena => [["rc-q-1","20"],["rc-q-2","6"]]
+NOTA 6 toast (25 de 20 pedidas) => 2 producto(s) ingresados al stock.
+NOTA 6 estado OC => [["ok","Recibida completa"],{"12":100,"257":25,"321":10}]
+NOTA 7 toast => Cirugía guardada. El stock ya se descontó.
+NOTA 10 cxDif => [{"id":291,"e":4,"u":1,"d":2,"f":1},{"id":257,"e":0,"u":1,"d":0,"f":-1}]
+VALORIZACION {"vStock":42906737.12,"balance":42830237.12,"propC":[153,3000,"2026-12-14"],"propBal":[153,2500,"2026-12-14"],"agC":[1511,22,"2026-12-14"],"agBal":[1511,22,"2026-12-14"],"esperada":42906737.12}
+RESUMEN 60 de 60 comparaciones OK

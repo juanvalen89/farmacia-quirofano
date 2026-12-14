@@ -1,0 +1,34 @@
+1) Tipos al subir (/api/blob, usuario adm):
+   image/svg+xml                  415 {"error":"tipo de archivo no permitido"} 
+   IMAGE/SVG+XML                  415 {"error":"tipo de archivo no permitido"} 
+   image/svg+xml; charset=utf-8   415 {"error":"tipo de archivo no permitido"} 
+   text/html                      415 {"error":"tipo de archivo no permitido"} 
+   application/xhtml+xml          415 {"error":"tipo de archivo no permitido"} 
+   text/xml                       415 {"error":"tipo de archivo no permitido"} 
+   application/octet-stream       415 {"error":"tipo de archivo no permitido"} 
+   image/png                      200 (contenido HTML/SVG aceptado sin mirar los primeros bytes)  -> se sirve como image/png | CSP: sandbox; default-src 'none'; img-src 'self' data: | nosniff: nosniff | disposition: null | cache: private, max-age=86400
+   application/pdf                200 (contenido HTML/SVG aceptado sin mirar los primeros bytes)  -> se sirve como application/pdf | CSP: null | nosniff: nosniff | disposition: null | cache: private, max-age=86400
+   image/gif                      200 (contenido HTML/SVG aceptado sin mirar los primeros bytes)  -> se sirve como image/gif | CSP: sandbox; default-src 'none'; img-src 'self' data: | nosniff: nosniff | disposition: null | cache: private, max-age=86400
+2) SVG viejo ya guardado -> 200 application/octet-stream | attachment | sandbox
+3) /_blob sin sesión -> 401 ; con usuario circ2 (cualquier rol lee cualquier archivo si conoce el id) -> 200
+   cuota configurada: equipo 150 archivos / 300 MB por persona y día; médico 20 / 40 MB; disco de la base en render.yaml: 1 GB
+
+4) Portal: cookie del médico: fqm=<...>; Path=/; HttpOnly; SameSite=Lax; Max-Age=15552000 | formato del código: XXXXX-XXXXX | en base: {"l":64}
+5) M1 lee /m/api/docs -> m1-cx,m1-cob | nk: Dr. Prueba M1
+   con '&nk=Dr. Prueba M2' -> m1-cx,m1-cob
+   con '&nk=Dr. Prueba M1|Dr. Prueba M2' -> m1-cx,m1-cob
+   con '&med=Dr. Prueba M2' -> m1-cx,m1-cob
+   con '&since=-5' -> m1-cx,m1-cob
+   M1 en /api/docs -> 401 ; /api/backup -> 401 ; /api/write -> 401 ; /_blob -> 401
+6) M1 escribe ficha de M2 -> 400 {"error":"operación inválida"}
+   M1 intenta pisar un id existente de M2 -> 200 {"done":["1"]} {"v":"m2@example.test","med":"Dr. Prueba M2"}
+   M1 se carga un pago a sí mismo -> 400 {"error":"operación inválida"}
+   M1 cambia su cobro -> 400 {"error":"operación inválida"}
+7) archivo de M2: lo lee M2 -> 200 ; lo lee M1 -> 404
+   M1 apunta su ficha al archivo de M2 -> 200 blob guardado: "" ; M1 lo lee -> 404
+   M1 sube SVG -> 415
+8) adm une M2 a M1 sin clave de Dirección -> 403 {"error":"Unir médicos necesita la clave de Dirección."}
+   pero adm puede poner 'cobra: M1' en una cirugía de M2 (uso previsto) y M1 la ve: m1-cx,m1-cob,mfmxmjh0l316368b,m2-cx
+9) /m/salir -> la cookie copiada del médico después -> 200 (no se revoca en el servidor; dura 180 días)
+   código nuevo: la cookie vieja -> 401
+10) historial de 'nuevo-codigo': {"col":"medico","id":"Dr. Prueba M2","op":"nuevo-codigo","usuario":null,"ip":null} | dir_log columnas: id,k,v,at

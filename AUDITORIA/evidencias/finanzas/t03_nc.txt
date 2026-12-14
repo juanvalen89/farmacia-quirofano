@@ -1,0 +1,15 @@
+{"caso":"1 NC simple","pagarFacturas":[["F1",70000],["F2",50000]],"totalPagarFacturas":120000,"saldoConCadaProveedor":{"A":120000},"deudaRealAparte":{"A":120000},"esperado":"F1 70.000 + F2 50.000 = 120.000"}
+{"caso":"2 NC mayor que la deuda","pagarFacturas":[],"totalPagarFacturas":0,"saldoConCadaProveedor":{"A":0},"deudaRealAparte":{"A":-50000},"esperado":"deuda 0 y saldo A FAVOR 50.000"}
+{"caso":"2b ... y después llega otra factura","pagarFacturas":[["F3",30000]],"totalPagarFacturas":30000,"saldoConCadaProveedor":{"A":30000},"deudaRealAparte":{"A":30000},"esperado":"F3 30.000"}
+{"caso":"3 NC anulada","pagarFacturas":[["F1",100000]],"totalPagarFacturas":100000,"saldoConCadaProveedor":{"A":100000},"deudaRealAparte":{"A":100000},"esperado":"F1 100.000"}
+{"caso":"4 factura anulada con NC aplicada","pagarFacturas":[["F2",20000]],"totalPagarFacturas":20000,"saldoConCadaProveedor":{"A":20000},"deudaRealAparte":{"A":20000},"esperado":"la NC pasa a F2: 20.000 (¿correcto? la NC era de F1)"}
+{"caso":"5 pago total posterior de F1 (con NC ya aplicada)","pagarFacturas":[["F2",20000]],"totalPagarFacturas":20000,"saldoConCadaProveedor":{"A":20000},"deudaRealAparte":{"A":20000},"esperado":"deuda real 20.000 (F2 20.000)"}
+{"caso":"6 dos NC","pagarFacturas":[["F1",30000]],"totalPagarFacturas":30000,"saldoConCadaProveedor":{"A":30000},"deudaRealAparte":{"A":30000},"esperado":"F1 30.000"}
+{"caso":"7a misma fecha, orden F1,F2","pagarFacturas":[["F1",70000],["F2",50000]],"totalPagarFacturas":120000,"saldoConCadaProveedor":{"A":120000},"deudaRealAparte":{"A":120000},"esperado":"total 120.000; ¿a cuál se aplica?"}
+{"caso":"7b misma fecha, orden F2,F1","pagarFacturas":[["F2",20000],["F1",100000]],"totalPagarFacturas":120000,"saldoConCadaProveedor":{"A":120000},"deudaRealAparte":{"A":120000},"esperado":"igual que 7a"}
+{"caso":"8 otra empresa","pagarFacturas":[["F1",100000]],"totalPagarFacturas":100000,"saldoConCadaProveedor":{"A":100000},"deudaRealAparte":{"A":100000,"B":-30000},"esperado":"A 100.000; B a favor 30.000"}
+{"caso":"9 factura pagada de más + otra pendiente","pagarFacturas":[["F2",80000]],"totalPagarFacturas":80000,"saldoConCadaProveedor":{"A":30000},"deudaRealAparte":{"A":30000},"esperado":"deuda real 30.000 (F2 80.000 − 50.000 pagados de más)"}
+{"caso":"10 dólares: factura U$S 100 a 1.000 y NC U$S 10 a 1.500","pagarFacturas":[["F1",85000]],"totalPagarFacturas":85000,"saldoConCadaProveedor":{"A":85000},"deudaRealAparte":{"A":85000},"esperado":"en dólares quedan U$S 90; en pesos la app resta 15.000"}
+{"caso":"11 NC anterior a la factura y factura vieja ya pagada","pagarFacturas":[["F1",80000]],"totalPagarFacturas":80000,"saldoConCadaProveedor":{"A":80000},"deudaRealAparte":{"A":80000},"esperado":"F1 80.000"}
+{"caso":"12 pago con forma \"Otro\"","pagarFacturas":[],"totalPagarFacturas":0,"saldoConCadaProveedor":{"A":0},"deudaRealAparte":{"A":0},"esperado":"factura pagada; ¿de qué cuenta salió?"}
+{"caso":"12 cuentas","movimientosEnCuentas":0,"cajaMesSalidas":[["Pago a proveedor de farmacia",100000]]}

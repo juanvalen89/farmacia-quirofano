@@ -1,0 +1,49 @@
+Indicador                                                                          App  Cálculo propio
+--- 2026-09 ---
+Liquidación: total liquidado (bruto)                                       $ 5.928.776     $ 5.928.776   COINCIDE
+Caja: entró (pesos + dólares a su cotización)                              $ 4.313.056     $ 4.313.056   COINCIDE
+Caja: 'entró en pesos' (lo que muestra el indicador)                       $ 4.313.056     $ 4.313.056   COINCIDE
+Caja: salió en pesos                                                       $ 7.176.940     $ 7.176.940   COINCIDE
+Caja 'diferencia en pesos' vs flujo operativo sin aportes                 $ -2.863.884    $ -4.863.884   NO COINCIDE (41 %)
+Farmacia: salió de farmacia vs consumo al costo de su fecha                  $ 284.050       $ 278.250   NO COINCIDE (2 %)
+Dirección › Insumos: salió de farmacia (solo cerradas)                       $ 278.250       $ 278.250   COINCIDE
+Dirección › Insumos: cobrado aparte (solo cerradas)                           $ 97.776        $ 97.776   COINCIDE
+Dirección: resultado del mes (dResMes) vs resultado operativo             $ -2.277.745      $ -392.540   NO COINCIDE (-480 %)
+Dirección: resultado del mes vs flujo de caja operativo                   $ -2.277.745    $ -4.863.884   NO COINCIDE (53 %)
+Dirección: cirugías del mes que usa                                                $ 8             $ 8   COINCIDE
+Dirección: gastos fijos que usa vs gastos operativos del mes               $ 7.190.000     $ 5.550.000   NO COINCIDE (30 %)
+--- 2026-10 ---
+Liquidación: total liquidado (bruto)                                       $ 5.339.392     $ 5.339.392   COINCIDE
+Caja: entró (pesos + dólares a su cotización)                              $ 7.836.620     $ 7.836.620   COINCIDE
+Caja: 'entró en pesos' (lo que muestra el indicador)                       $ 7.836.620     $ 7.836.620   COINCIDE
+Caja: salió en pesos                                                       $ 7.928.810     $ 7.928.810   COINCIDE
+Caja 'diferencia en pesos' vs flujo operativo sin aportes                    $ -92.190    $ -2.592.190   NO COINCIDE (96 %)
+Farmacia: salió de farmacia vs consumo al costo de su fecha                  $ 307.350       $ 307.350   COINCIDE
+Dirección › Insumos: salió de farmacia (solo cerradas)                       $ 307.350       $ 307.350   COINCIDE
+Dirección › Insumos: cobrado aparte (solo cerradas)                          $ 175.392       $ 175.392   COINCIDE
+Dirección: resultado del mes (dResMes) vs resultado operativo             $ 68.499.072    $ -2.195.264   NO COINCIDE (3220 %)
+Dirección: resultado del mes vs flujo de caja operativo                   $ 68.499.072    $ -2.592.190   NO COINCIDE (2743 %)
+Dirección: cirugías del mes que usa                                              $ 120             $ 8   NO COINCIDE (1400 %)
+Dirección: gastos fijos que usa vs gastos operativos del mes               $ 7.190.000     $ 6.850.000   NO COINCIDE (5 %)
+--- 2026-11 ---
+Liquidación: total liquidado (bruto)                                       $ 7.183.159     $ 7.183.159   COINCIDE
+Caja: entró (pesos + dólares a su cotización)                             $ 10.179.694    $ 10.179.694   COINCIDE
+Caja: 'entró en pesos' (lo que muestra el indicador)                       $ 9.454.694    $ 10.179.694   NO COINCIDE (-7 %)
+Caja: salió en pesos                                                       $ 8.567.600     $ 8.567.600   COINCIDE
+Caja 'diferencia en pesos' vs flujo operativo sin aportes                    $ 887.094    $ -1.387.906   NO COINCIDE (164 %)
+Farmacia: salió de farmacia vs consumo al costo de su fecha                  $ 445.450       $ 445.450   COINCIDE
+Dirección › Insumos: salió de farmacia (solo cerradas)                       $ 419.050       $ 419.050   COINCIDE
+Dirección › Insumos: cobrado aparte (solo cerradas)                          $ 194.985       $ 194.985   COINCIDE
+Dirección: resultado del mes (dResMes) vs resultado operativo             $ -1.031.516    $ -1.145.117   NO COINCIDE (10 %)
+Dirección: resultado del mes vs flujo de caja operativo                   $ -1.031.516    $ -1.387.906   NO COINCIDE (26 %)
+Dirección: cirugías del mes que usa                                               $ 10            $ 10   COINCIDE
+Dirección: gastos fijos que usa vs gastos operativos del mes               $ 7.190.000     $ 7.190.000   COINCIDE
+--- todo el período ---
+Reportes: 'N cirugías · $' vs consumo al costo de su fecha                 $ 1.036.850     $ 1.031.050   NO COINCIDE (1 %)
+Reportes: 'Total a facturar por médico' vs liquidado                      $ 18.051.807    $ 18.451.327   NO COINCIDE (-2 %)
+Cuentas: falta cobrar a los médicos                                        $ 3.621.957     $ 3.621.957   COINCIDE
+Proveedores: saldo sin pagar                                               $ 1.211.290     $ 1.211.290   COINCIDE
+Dirección › Semáforo dic-26 vs resultado operativo promedio real          $ 31.607.844    $ -1.244.307   NO COINCIDE (2640 %)
+Dirección › Break-even 'resultado por mes' vs promedio real               $ 45.064.662    $ -1.244.307   NO COINCIDE (3722 %)
+
+24 coinciden, 18 no coinciden.

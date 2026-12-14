@@ -1,0 +1,7 @@
+== 1. Dos toques casi simultáneos en 'Enviar a Xubio' (dos personas o doble toque con red lenta)
+respuestas: 200 y 200 | comprobantes que recibió Xubio (falso): 2 [ 'fq-xmxmjjj4m', 'fq-xmxmjjj4m' ] | registros t:xubio vivos: 2
+tercer envío, ya registrado: 409
+== 2. Quién lo mandó: lo dice el navegador, y el historial no guarda usuario
+envío hecho por un usuario de perfil circ2 (solo cirugías) declarando por=Juan: 200 {"ok":true,"tx":1003,"numero":"A-00001-00000124","proveedorNuevo":false} → registro: por=Juan | historial: usuario=(vacío) ip=(vacío)
+== 3. Factura anulada DESPUÉS de mandarla a Xubio (¿avisa a Xubio? ¿lo impide?)
+anular: 200 | pedidos a Xubio tras anular: 0 (0 = no se avisa) (en Xubio queda cargada)

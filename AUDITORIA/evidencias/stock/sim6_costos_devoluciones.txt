@@ -1,0 +1,13 @@
+C1 recepción sin precio: costo, fecha del costo, ¿"costo viejo" al 01/03/2027? => {"pr":22,"prF":"(Excel 26/11)","viejoHoy":false,"viejoMarzo":true}
+C2 se carga la factura de esa orden por $ 3.630 (= $ 30 sin IVA c/u): costo => {"pr":22,"control":["crit","Factura $ 968 de más"]}
+C3 ¿la app avisa en algún lado que quedó una recepción con precio estimado? => {"mas:control":false,"mas:revm":false,"pedidos:null":false,"inicio:null":false,"control (Paula)":false}
+C4 toast => 1 producto(s) ingresados al stock.
+C4 recepción con precio de factura $ 30: costo => {"pr":30,"prF":"2026-12-14"}
+C5 si en el renglón se escribe el precio CON IVA ($ 36,30) por costumbre del ingreso manual: toast => 1 producto(s) ingresados al stock.
+C5 costo resultante (el real sin IVA es 30) => {"pr":36.3,"etiquetaOrden":"Precio de la factura, sin IVA","etiquetaIngresoManual":"Precio unitario con IVA"}
+C6 misma fecha, dos pantallas: Stock contra "Stock para el balance" => {"stock":378,"costoStock":36.3,"costoBalance":22,"valStock":42757151.53,"valBalance":42751746.13,"dif":5405.4}
+D1 cierre con "volvieron 50" (entregados 5, usados 2) => Cerrada con 1 diferencia(s). Quedan en Control de stock.
+D2 stock propofol (esperado 135) y diferencia => {"st":135,"dif":[{"id":321,"e":5,"u":2,"d":50,"f":-47}]}
+E1 ajuste "Devolución a stock" de 3 propofol ya devueltos en el cierre => Registrado.
+E2 stock propofol (físico real 135) => 138
+N1 cirugía con 50 fentanilos (hay 43) => Cirugía guardada. El stock ya se descontó.

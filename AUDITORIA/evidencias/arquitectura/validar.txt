@@ -1,0 +1,1 @@
+validar cx items:5 -> [] | oc lines:7 -> [] | cierre tot:"x" -> [] | tipos con reglas: 13 cx,ing,aj,ped,fac,pago,egr,ingr,mcobro,mcargo,mhist,arqueo,transf

@@ -1,0 +1,45 @@
+estado: {"listo":true,"desde":"clinica@prueba.invalid"}
+
+== M1 envío normal ==
+200 {"ok":true,"to":"dr.a@prueba.invalid"}
+llegó al SMTP: 1 ["RCPT TO:<dr.a@prueba.invalid>"] 
+cabeceras:
+From: =?UTF-8?B?Q2zDrW5pY2EgZGVsIEdvbGY=?= <clinica@prueba.invalid>
+To: <dr.a@prueba.invalid>
+Subject: =?UTF-8?B?Q2zDrW5pY2EgZGVsIEdvbGYgwrcgTGlxdWlkYWNpw7NuIHNlbWFuYSBkZWwgMDcvMTIgYWwgMTMvMTI=?=
+Date: Mon, 14 Dec 2026 00:33:30 GMT
+Message-ID: <f545021ffd78fcfc595b896d055d0698@prueba.invalid>
+registro del servidor: [{"col":"mail","id":"Dr. Prueba A","op":"enviado","body":{"to":"dr.a@prueba.invalid","bytes":411,"sha256":"7db218fd2cbef91f0366427b0c14df1824364a22931fc9c25b558fb8314c559a","periodo":"semana del 07/12 al 13/12"},"usuario":"Prueba mxmjgahy-3e4fda","ip":"10.7.7.229"},{"col":"mail","id":"Dr. Prueba A","op":"enviado","body":{"to":"dr.a@prueba.invalid","bytes":411,"sha256":"7db218fd2cbef91f0366427b0c14df1824364a22931fc9c25b558fb8314c559a","periodo":"semana del 07/12 al 13/12"},"usuario":"Prueba mxmjgahy-3e4fda","ip":"10.7.7.76"},{"col":"mail","id":"Dr. Prueba A","op":"enviado","body":{"to":"dr.a@prueba.invalid","bytes":411,"sha256":"7db218fd2cbef91f0366427b0c14df1824364a22931fc9c25b558fb8314c559a","periodo":"semana del 07/12 al 13/12"},"usuario":"Prueba mxmjgahy-3e4fda","ip":"10.7.7.118"},{"col":"mail","id":"Dr. Prueba B","op":"enviado","body":{"to":"viejo@prueba.invalid","bytes":411,"sha256":"7db218fd2cbef91f0366427b0c14df1824364a22931fc9c25b558fb8314c559a","periodo":"semana del 07/12 al 13/12"},"usuario":"Prueba mxmjgahy-3e4fda","ip":"10.7.7.26"},{"col":"mail","id":"Dr. Prueba C","op":"enviado","body":{"to":"futuro@prueba.invalid","bytes":411,"sha256":"7db218fd2cbef91f0366427b0c14df1824364a22931fc9c25b558fb8314c559a","periodo":"semana del 07/12 al 13/12"},"usuario":"Prueba mxmjgahy-3e4fda","ip":"10.7.7.106"},{"col":"mail","id":"Dr. Prueba A","op":"enviado","body":{"to":"dr.a@prueba.invalid","bytes":436,"sha256":"3bd7739d6e5bd0f998ff6881e4be8ade57a14fa64736bdb5a6e64427937915aa","periodo":"xBcc otroprueba.invalid"},"usuario":"Prueba mxmjgahy-3e4fda","ip":"
+
+== M2 mismo mail dos veces (doble toque / reintento) ==
+mails al mismo médico, mismo período y mismo PDF: 3 · registros con la misma huella: [1,11]
+
+== M3 el SMTP acepta el mail pero no confirma (corte de red) ==
+502 {"error":"envio"} tardó 25 s · mails aceptados por el SMTP en ese intento: 1
+en total: mails aceptados por el SMTP 4 · registros "enviado" en el servidor 12
+
+== M4 casilla inexistente / clave SMTP mal ==
+casilla: 502 {"error":"envio"}
+clave: 502 {"error":"envio"}
+registro de los intentos fallidos: 0
+
+== M5 a quién llega: la pantalla y el servidor eligen el mail distinto (médico con dos nombres unidos) ==
+servidor mandó a: 200 {"ok":true,"to":"viejo@prueba.invalid"}
+== M5b la fecha del renglón la pone el celular: un renglón con fecha futura gana para siempre ==
+servidor mandó a: 200 {"ok":true,"to":"futuro@prueba.invalid"}
+
+== M6 el PDF y el texto los arma el navegador: PDF cualquiera y médico cualquiera ==
+200 {"ok":true,"to":"dr.a@prueba.invalid"}
+asunto y destinatarios del último: ["RCPT TO:<dr.a@prueba.invalid>"] ["Subject: =?UTF-8?B?Q2zDrW5pY2EgZGVsIEdvbGYgwrcgTGlxdWlkYWNpw7NuIHhCY2Mgb3Ryb3BydWViYS5pbnZhbGlk?="]
+mails totales (¿se coló un segundo destinatario?): 7 destinatarios distintos: ["RCPT TO:<dr.a@prueba.invalid>","RCPT TO:<viejo@prueba.invalid>","RCPT TO:<futuro@prueba.invalid>"]
+
+== M8 permisos (usuarios propios) ==
+jefa   → 200 enviado
+circ   → 403 permiso
+circ2  → 403 permiso
+dir    → 200 enviado
+dirv   → 403 permiso
+clave común →  200 enviado · usuario registrado: clave común
+
+== M9 médico inexistente / PDF que no es PDF / sin mail ==
+{"error":"sin-mail"} {"error":"datos"} {"error":"datos"}

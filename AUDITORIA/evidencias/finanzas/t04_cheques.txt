@@ -1,0 +1,86 @@
+{
+ "hoy": "2026-12-13",
+ "a": [
+  {
+   "saldo": 1000000,
+   "porAcreditar": 200000,
+   "porDebitar": 0
+  },
+  "esperado: saldo 1.000.000 · por acreditar 200.000"
+ ],
+ "b": [
+  {
+   "saldo": 950000,
+   "porAcreditar": 200000,
+   "porDebitar": 0
+  },
+  "esperado: saldo 950.000 · por acreditar 200.000"
+ ],
+ "c": [
+  {
+   "saldo": 950000,
+   "porAcreditar": 200000,
+   "porDebitar": 0
+  },
+  "esperado: 950.000"
+ ],
+ "d": [
+  {
+   "saldo": 950000,
+   "porAcreditar": 200000,
+   "porDebitar": 0
+  },
+  "avisoAntesDeGuardar=false",
+  "real: el banco tiene 880.000 (el débito de 70.000 ocurrió); la app sigue en 950.000"
+ ],
+ "e": [
+  {
+   "saldo": 950000,
+   "porAcreditar": 200000,
+   "porDebitar": 30000
+  },
+  "avisoAntesDeGuardar=true",
+  "esperado: saldo 950.000 · por debitar 30.000 (cuenta el día de cobro): el aviso es falso"
+ ],
+ "f": [
+  {
+   "saldo": 940000,
+   "porAcreditar": 200000,
+   "porDebitar": 0
+  },
+  "esperado 940.000"
+ ],
+ "g": [
+  {
+   "saldo": 950000,
+   "porAcreditar": 200000,
+   "porDebitar": 0
+  },
+  "esperado 950.000"
+ ],
+ "h": {
+  "salioEsteMesSegunCaja": 300000,
+  "salioMesQueVieneSegunCaja": 0,
+  "saldo": 1000000,
+  "porAcreditar": 0,
+  "porDebitar": 300000,
+  "nota": "Caja del mes dice que salieron 300.000 este mes; el banco los debita el mes que viene"
+ },
+ "i": [
+  {
+   "saldo": 1100000,
+   "porAcreditar": 0,
+   "porDebitar": 0
+  },
+  0,
+  "el cheque en mano figura como plata en Banco Galicia aunque no se haya depositado"
+ ],
+ "j": [
+  {
+   "saldo": 1000000,
+   "porAcreditar": 0,
+   "porDebitar": 0
+  },
+  "pase del mismo día del arqueo: queda afuera (sin aviso: transf no llama a avArqueo)"
+ ]
+}

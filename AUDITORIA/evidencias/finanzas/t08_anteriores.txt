@@ -1,0 +1,103 @@
+{
+ "FIN01_egreso": 1,
+ "FIN01_pagoMedico": 1,
+ "FIN02": [
+  "400",
+  "{\"error\":\"El registro tiene un carácter inválido.\"}"
+ ],
+ "FIN10": {
+  "avisoAdelantoConSobre": "El adelanto va sin sobre.",
+  "adelantoEmpleado2Guardado": [
+   100000
+  ],
+  "adelantoPendienteEmpleada1": 300000,
+  "esperadoPendiente": 200000,
+  "sueldoSoloSobre": [
+   [
+    900000,
+    "sobre",
+    0
+   ]
+  ]
+ },
+ "FIN07": {
+  "toasts": {
+   "salidaCaja": "Hay un arqueo de Caja en pesos (efectivo) del 10/12/26: lo q",
+   "pase": "Pase guardado.",
+   "pagoMedicoDesdeSuCuenta": "Pago registrado.",
+   "sueldo": "Sueldo guardado."
+  },
+  "saldoAntes": -23456,
+  "saldoDespues": -23456,
+  "nota": "la salida de caja avisó y NO se guardó; el pase (-20.000), el pago del médico (+30.000) y el sueldo (-40.000) se guardaron sin aviso y no mueven el saldo",
+  "realDeberiaSer": -53456
+ },
+ "Excel": {
+  "csv": [
+   "Fecha | Entrada o salida | Categoría | Concepto | A quién / de quién | Forma de pago | Factura | Pesos | Dólares | Cotización | Anulado",
+   "05/11/26 | Entrada | Cobros a médicos | Pago del médico | Dr. Prueba B | Efectivo |  | 145050 | 100 | 1450.5 | ",
+   "06/11/26 | Salida | Mantenimiento | Arreglo | Proveedor Prueba 1 | Transferencia |  | 85431 |  |  | ",
+   "07/11/26 | Salida | Varios | Cargado por error | Proveedor Prueba 9 | Transferencia |  | 50000 |  |  | error de carga"
+  ],
+  "salidasEnPantalla": 85430.55,
+  "sumaColumnaPesosSalidasExcel": 135431,
+  "alReimportarElMismoExcel": [
+   {
+    "t": "mcobro",
+    "quien": "Dr. Prueba B",
+    "monto": 145050,
+    "usd": 0,
+    "errs": [],
+    "dup": false,
+    "cuenta": "ARS"
+   },
+   {
+    "t": "egr",
+    "quien": "Proveedor Prueba 1",
+    "monto": 85431,
+    "usd": 0,
+    "errs": [],
+    "dup": false,
+    "cuenta": "GAL"
+   },
+   {
+    "t": "egr",
+    "quien": "Proveedor Prueba 9",
+    "monto": 50000,
+    "usd": 0,
+    "errs": [],
+    "dup": false,
+    "cuenta": "GAL"
+   }
+  ],
+  "dosCafesIgualesCargados": 1
+ },
+ "FIN21": {
+  "cajaJunio2025": [
+   [
+    "2025-06-10",
+    "Pago del médico",
+    700000
+   ]
+  ],
+  "cuenta": "GAL",
+  "GAL": 834569.45
+ },
+ "FIN13": {
+  "prod": "Alcohol al 96 % x 500cc",
+  "costo": 0,
+  "cobro": 0,
+  "marcaRevisar": true
+ },
+ "FIN18": {
+  "dur_23a01": null,
+  "tiempoExcedido": 0,
+  "alertas": [
+   "sin horario"
+  ]
+ },
+ "FIN17": {
+  "hoyEnEsteCelular": "2026-12-14",
+  "utc": "2026-12-14T00:38:54.017Z"
+ }
+}

@@ -1,0 +1,23 @@
+== X10b recibo y 'otro' ==
+Recibo → 200  tipo enviado 6
+Otro → 200  tipo enviado 99
+
+== X11b dólares: redondeo renglón por renglón (como app.html facsave) ==
+caso encontrado: {"tc":1465.24,"neto":4488.82,"iva":942.65,"usd":5431.47,"tot":7958407.1,"n21":6577198.62,"iva21":1381208.49,"dif":-0.01}
+200 importeMonPrincipal 7958407.1 suma de renglones 7958407.11
+
+== X5 Xubio crea el comprobante y no contesta (la app corta a los 45 s) ==
+1er intento 502 {"error":"No se pudo conectar con Xubio. Probá de nuevo en un rato."} tardó 45 s
+registro t:xubio: 0
+reintento 200 {"ok":true,"tx":1025,"numero":"A-00004-00000104","proveedorNuevo":false}
+comprobantes en Xubio de esa factura: 2
+
+== X14 permisos: usuarios propios (clave común todavía encendida) ==
+jefa   → 200 enviada · registro por: Juan (usuario real: Prueba mxmjesb9-7475c6)
+circ   → 200 enviada · registro por: Juan (usuario real: Prueba mxmjesdg-afa9fe)
+circ2  → 200 enviada · registro por: Juan (usuario real: Prueba mxmjesfc-1f3891)
+adm    → 200 enviada · registro por: Juan (usuario real: Prueba mxmjesh6-77f298)
+dir    → 200 enviada · registro por: Juan (usuario real: Prueba mxmjesj4-e0dae8)
+dirv   → 200 enviada · registro por: Juan (usuario real: Prueba mxmjesl0-de5e59)
+¿una circulante puede LEER facturas?  0 registros fac/xubio visibles
+estado sin sesión: 401 · envío sin sesión: 401

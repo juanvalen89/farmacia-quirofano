@@ -1,0 +1,2238 @@
+{
+ "COMPRAS": [
+  [
+   "2026-08-28",
+   56,
+   20,
+   12000,
+   1
+  ],
+  [
+   "2026-08-28",
+   321,
+   60,
+   1900,
+   1
+  ],
+  [
+   "2026-08-28",
+   329,
+   2,
+   240000,
+   1
+  ],
+  [
+   "2026-08-28",
+   54,
+   6,
+   22000,
+   1
+  ],
+  [
+   "2026-08-28",
+   65,
+   10,
+   5808,
+   0
+  ],
+  [
+   "2026-10-01",
+   56,
+   20,
+   13800,
+   1
+  ],
+  [
+   "2026-10-01",
+   321,
+   60,
+   2200,
+   1
+  ],
+  [
+   "2026-10-01",
+   54,
+   6,
+   25500,
+   1
+  ],
+  [
+   "2026-10-15",
+   329,
+   2,
+   280000,
+   1
+  ],
+  [
+   "2026-11-02",
+   56,
+   20,
+   15500,
+   1
+  ],
+  [
+   "2026-11-02",
+   321,
+   60,
+   2450,
+   1
+  ],
+  [
+   "2026-11-02",
+   54,
+   6,
+   29000,
+   1
+  ],
+  [
+   "2026-11-02",
+   65,
+   10,
+   6000,
+   1
+  ],
+  [
+   "2026-11-10",
+   329,
+   2,
+   310000,
+   1
+  ]
+ ],
+ "docs": [
+  {
+   "id": "s-ing-0",
+   "t": "ing",
+   "prod": 56,
+   "cant": 20,
+   "precio": 12000,
+   "oc": "s-oc",
+   "fecha": "2026-08-28",
+   "ts": "2026-08-28T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-1",
+   "t": "ing",
+   "prod": 321,
+   "cant": 60,
+   "precio": 1900,
+   "oc": "s-oc",
+   "fecha": "2026-08-28",
+   "ts": "2026-08-28T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-2",
+   "t": "ing",
+   "prod": 329,
+   "cant": 2,
+   "precio": 240000,
+   "oc": "s-oc",
+   "fecha": "2026-08-28",
+   "ts": "2026-08-28T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-3",
+   "t": "ing",
+   "prod": 54,
+   "cant": 6,
+   "precio": 22000,
+   "oc": "s-oc",
+   "fecha": "2026-08-28",
+   "ts": "2026-08-28T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-4",
+   "t": "ing",
+   "prod": 65,
+   "cant": 10,
+   "precio": 5808,
+   "iva": 21,
+   "fecha": "2026-08-28",
+   "ts": "2026-08-28T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-5",
+   "t": "ing",
+   "prod": 56,
+   "cant": 20,
+   "precio": 13800,
+   "oc": "s-oc",
+   "fecha": "2026-10-01",
+   "ts": "2026-10-01T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-6",
+   "t": "ing",
+   "prod": 321,
+   "cant": 60,
+   "precio": 2200,
+   "oc": "s-oc",
+   "fecha": "2026-10-01",
+   "ts": "2026-10-01T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-7",
+   "t": "ing",
+   "prod": 54,
+   "cant": 6,
+   "precio": 25500,
+   "oc": "s-oc",
+   "fecha": "2026-10-01",
+   "ts": "2026-10-01T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-8",
+   "t": "ing",
+   "prod": 329,
+   "cant": 2,
+   "precio": 280000,
+   "oc": "s-oc",
+   "fecha": "2026-10-15",
+   "ts": "2026-10-15T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-9",
+   "t": "ing",
+   "prod": 56,
+   "cant": 20,
+   "precio": 15500,
+   "oc": "s-oc",
+   "fecha": "2026-11-02",
+   "ts": "2026-11-02T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-10",
+   "t": "ing",
+   "prod": 321,
+   "cant": 60,
+   "precio": 2450,
+   "oc": "s-oc",
+   "fecha": "2026-11-02",
+   "ts": "2026-11-02T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-11",
+   "t": "ing",
+   "prod": 54,
+   "cant": 6,
+   "precio": 29000,
+   "oc": "s-oc",
+   "fecha": "2026-11-02",
+   "ts": "2026-11-02T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-12",
+   "t": "ing",
+   "prod": 65,
+   "cant": 10,
+   "precio": 6000,
+   "oc": "s-oc",
+   "fecha": "2026-11-02",
+   "ts": "2026-11-02T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-ing-13",
+   "t": "ing",
+   "prod": 329,
+   "cant": 2,
+   "precio": 310000,
+   "oc": "s-oc",
+   "fecha": "2026-11-10",
+   "ts": "2026-11-10T09:00:00.000Z",
+   "por": "Brenda"
+  },
+  {
+   "id": "s-cx-01",
+   "t": "cx",
+   "fecha": "2026-09-03",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 1",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:40",
+   "anestTipo": "",
+   "inc": 16800,
+   "exc": 3800,
+   "fac": 4788,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     12000,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-03T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-02",
+   "t": "cx",
+   "fecha": "2026-09-10",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 2",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:45",
+   "anestTipo": "",
+   "inc": 16800,
+   "exc": 3800,
+   "fac": 4788,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     12000,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-10T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-03",
+   "t": "cx",
+   "fecha": "2026-09-17",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 3",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:50",
+   "anestTipo": "",
+   "inc": 16800,
+   "exc": 3800,
+   "fac": 4788,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     12000,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-17T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-04",
+   "t": "cx",
+   "fecha": "2026-09-24",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 4",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:35",
+   "anestTipo": "",
+   "inc": 16800,
+   "exc": 3800,
+   "fac": 4788,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     12000,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-24T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-05",
+   "t": "cx",
+   "fecha": "2026-09-28",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 5",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:40",
+   "anestTipo": "",
+   "inc": 21500,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     15500,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     6000,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-05T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-06",
+   "t": "cx",
+   "fecha": "2026-09-08",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dr. Prueba C",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 6",
+   "mod": "p2",
+   "modP": 978000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "09:50",
+   "anestTipo": "Sedación asistida",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p3": 1265000,
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p3": 4788,
+    "p4": 4788
+   },
+   "inc": 23900,
+   "exc": 51800,
+   "fac": 65268,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     22000,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     240000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-08T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-07",
+   "t": "cx",
+   "fecha": "2026-09-22",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dra. Prueba D",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 7",
+   "mod": "p2",
+   "modP": 978000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "10:30",
+   "anestTipo": "Sedación asistida",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p3": 1265000,
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p3": 4788,
+    "p4": 4788
+   },
+   "inc": 23900,
+   "exc": 51800,
+   "fac": 65268,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     22000,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     240000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-22T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-08",
+   "t": "cx",
+   "fecha": "2026-09-15",
+   "qx": "1",
+   "esp": "Oculoplástica",
+   "cirujano": "Dr. Devoto Prueba",
+   "proc": "Blefaroplastia",
+   "pac": "Paciente Prueba 8",
+   "mod": "p1",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:50",
+   "anestTipo": "Local sin apoyo",
+   "inc": 21950,
+   "exc": 1900,
+   "fac": 2394,
+   "rev": [],
+   "items": [
+    [
+     51,
+     1,
+     21950,
+     0,
+     0
+    ],
+    [
+     321,
+     1,
+     1900,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-09-15T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-09",
+   "t": "cx",
+   "fecha": "2026-10-02",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 9",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:40",
+   "anestTipo": "",
+   "inc": 18600,
+   "exc": 4400,
+   "fac": 5544,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     13800,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-02T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-10",
+   "t": "cx",
+   "fecha": "2026-10-08",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 10",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:45",
+   "anestTipo": "",
+   "inc": 18600,
+   "exc": 4400,
+   "fac": 5544,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     13800,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-08T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-11",
+   "t": "cx",
+   "fecha": "2026-10-15",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 11",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:50",
+   "anestTipo": "",
+   "inc": 18600,
+   "exc": 4400,
+   "fac": 5544,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     13800,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-15T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-12",
+   "t": "cx",
+   "fecha": "2026-10-22",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 12",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:35",
+   "anestTipo": "",
+   "inc": 18600,
+   "exc": 4400,
+   "fac": 5544,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     13800,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-22T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-13",
+   "t": "cx",
+   "fecha": "2026-10-29",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 13",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "09:10",
+   "anestTipo": "",
+   "inc": 18600,
+   "exc": 4400,
+   "fac": 5544,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     13800,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     4800,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-29T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-14",
+   "t": "cx",
+   "fecha": "2026-10-06",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dr. Prueba C",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 14",
+   "mod": "p2",
+   "modP": 978000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "09:40",
+   "anestTipo": "Sedación asistida",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p3": 1265000,
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p3": 5544,
+    "p4": 5544
+   },
+   "inc": 27700,
+   "exc": 52400,
+   "fac": 66024,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     25500,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     240000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-06T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-15",
+   "t": "cx",
+   "fecha": "2026-10-20",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dra. Prueba D",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 15",
+   "mod": "p1",
+   "modP": 598000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "08:55",
+   "anestTipo": "Local sin apoyo",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p2": 978000,
+     "p3": 1265000,
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p2": 76104,
+    "p3": 5544,
+    "p4": 5544
+   },
+   "inc": 25500,
+   "exc": 62600,
+   "fac": 78876,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     25500,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     280000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-20T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-16",
+   "t": "cx",
+   "fecha": "2026-10-13",
+   "qx": "1",
+   "esp": "Oculoplástica",
+   "cirujano": "Dr. Devoto Prueba",
+   "proc": "Blefaroplastia",
+   "pac": "Paciente Prueba 16",
+   "mod": "p1",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:45",
+   "anestTipo": "Local sin apoyo",
+   "inc": 21950,
+   "exc": 2200,
+   "fac": 2772,
+   "rev": [],
+   "items": [
+    [
+     51,
+     1,
+     21950,
+     0,
+     0
+    ],
+    [
+     321,
+     1,
+     2200,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-10-13T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-17",
+   "t": "cx",
+   "fecha": "2026-11-04",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 17",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:40",
+   "anestTipo": "",
+   "inc": 21500,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     15500,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     6000,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-04T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-18",
+   "t": "cx",
+   "fecha": "2026-11-11",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 18",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:45",
+   "anestTipo": "",
+   "inc": 21500,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     15500,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     6000,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-11T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-19",
+   "t": "cx",
+   "fecha": "2026-11-18",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 19",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:50",
+   "anestTipo": "",
+   "inc": 21500,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     15500,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     6000,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-18T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-20",
+   "t": "cx",
+   "fecha": "2026-11-25",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 20",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "09:35",
+   "anestTipo": "",
+   "inc": 21500,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     15500,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     6000,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-25T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-21",
+   "t": "cx",
+   "fecha": "2026-11-03",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dr. Prueba C",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 21",
+   "mod": "p2",
+   "modP": 978000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "09:55",
+   "anestTipo": "Sedación asistida",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p3": 1265000,
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p3": 6174,
+    "p4": 6174
+   },
+   "inc": 31450,
+   "exc": 60900,
+   "fac": 76734,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     29000,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     280000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-03T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-22",
+   "t": "cx",
+   "fecha": "2026-11-12",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dra. Prueba D",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 22",
+   "mod": "p3",
+   "modP": 1265000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "11:20",
+   "anestTipo": "General",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p4": 6174
+   },
+   "inc": 93450,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     29000,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     310000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-12T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-23",
+   "t": "cx",
+   "fecha": "2026-11-24",
+   "qx": "1",
+   "esp": "Plástica",
+   "cirujano": "Dr. Prueba C",
+   "proc": "Lipoescultura",
+   "pac": "Paciente Prueba 23",
+   "mod": "p2",
+   "modP": 978000,
+   "ivaPl": 100,
+   "hIni": "08:00",
+   "hFin": "10:00",
+   "anestTipo": "Sedación asistida",
+   "salto": {
+    "mg": 50000,
+    "t": {
+     "p3": 1265000,
+     "p4": 1438000
+    }
+   },
+   "facS": {
+    "p3": 6174,
+    "p4": 6174
+   },
+   "inc": 31450,
+   "exc": 66900,
+   "fac": 84294,
+   "rev": [],
+   "items": [
+    [
+     54,
+     1,
+     29000,
+     0,
+     0
+    ],
+    [
+     329,
+     0.2,
+     310000,
+     0,
+     0
+    ],
+    [
+     321,
+     3,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-24T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-24",
+   "t": "cx",
+   "fecha": "2026-11-17",
+   "qx": "1",
+   "esp": "Oculoplástica",
+   "cirujano": "Dr. Devoto Prueba",
+   "proc": "Blefaroplastia",
+   "pac": "Paciente Prueba 24",
+   "mod": "p1",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "09:00",
+   "anestTipo": "Local sin apoyo",
+   "inc": 21950,
+   "exc": 2450,
+   "fac": 3087,
+   "rev": [],
+   "items": [
+    [
+     51,
+     1,
+     21950,
+     0,
+     0
+    ],
+    [
+     321,
+     1,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "ts": "2026-11-17T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-25",
+   "t": "cx",
+   "fecha": "2026-11-26",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba A",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 25",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:40",
+   "anestTipo": "",
+   "inc": 21500,
+   "exc": 4900,
+   "fac": 6174,
+   "rev": [],
+   "items": [
+    [
+     56,
+     1,
+     15500,
+     0,
+     0
+    ],
+    [
+     65,
+     1,
+     6000,
+     0,
+     0
+    ],
+    [
+     321,
+     2,
+     2450,
+     0,
+     0
+    ]
+   ],
+   "estado": "consumo",
+   "ent": [
+    [
+     56,
+     1
+    ],
+    [
+     65,
+     1
+    ],
+    [
+     321,
+     2
+    ]
+   ],
+   "ts": "2026-11-26T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-cx-26",
+   "t": "cx",
+   "fecha": "2026-11-27",
+   "qx": "1",
+   "esp": "Oftalmología",
+   "cirujano": "Dr. Prueba B",
+   "proc": "Facoemulsificación",
+   "pac": "Paciente Prueba 26",
+   "mod": "of",
+   "modP": 598000,
+   "hIni": "08:00",
+   "hFin": "08:40",
+   "anestTipo": "",
+   "estado": "entregada",
+   "ent": [
+    [
+     56,
+     1
+    ],
+    [
+     65,
+     1
+    ],
+    [
+     321,
+     2
+    ]
+   ],
+   "items": [],
+   "ts": "2026-11-27T15:00:00.000Z",
+   "por": "Johana"
+  },
+  {
+   "id": "s-fac-1",
+   "t": "fac",
+   "prov": "Proveedor Prueba Uno",
+   "nro": "A-0001-00000100",
+   "fecha": "2026-08-28",
+   "total": 1226940,
+   "oc": "",
+   "foto": "",
+   "ts": "2026-08-28T10:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-fac-2",
+   "t": "fac",
+   "prov": "Proveedor Prueba Uno",
+   "nro": "A-0001-00000101",
+   "fecha": "2026-10-01",
+   "total": 678810,
+   "oc": "",
+   "foto": "",
+   "ts": "2026-10-01T10:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-fac-3",
+   "t": "fac",
+   "prov": "Proveedor Prueba Uno",
+   "nro": "A-0001-00000102",
+   "fecha": "2026-10-15",
+   "total": 677600,
+   "usd": 484,
+   "tc": 1400,
+   "oc": "",
+   "foto": "",
+   "ts": "2026-10-15T10:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-fac-4",
+   "t": "fac",
+   "prov": "Proveedor Prueba Uno",
+   "nro": "A-0001-00000103",
+   "fecha": "2026-11-02",
+   "total": 836110,
+   "oc": "",
+   "foto": "",
+   "ts": "2026-11-02T10:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-fac-5",
+   "t": "fac",
+   "prov": "Proveedor Prueba Uno",
+   "nro": "A-0001-00000104",
+   "fecha": "2026-11-10",
+   "total": 750200,
+   "oc": "",
+   "foto": "",
+   "ts": "2026-11-10T10:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-nc-1",
+   "t": "fac",
+   "prov": "Proveedor Prueba Uno",
+   "nro": "A-0001-00000201",
+   "fecha": "2026-11-20",
+   "total": 75020,
+   "oc": "",
+   "foto": "",
+   "imp": {
+    "tipo": "Nota de crédito"
+   },
+   "ts": "2026-11-20T10:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-pago-0",
+   "t": "pago",
+   "fac": "s-fac-1",
+   "prov": "Proveedor Prueba Uno",
+   "monto": 1226940,
+   "fecha": "2026-09-25",
+   "medio": "Transferencia",
+   "ts": "2026-09-25T11:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-pago-1",
+   "t": "pago",
+   "fac": "s-fac-2",
+   "prov": "Proveedor Prueba Uno",
+   "monto": 678810,
+   "fecha": "2026-10-30",
+   "medio": "Transferencia",
+   "ts": "2026-10-30T11:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-pago-2",
+   "t": "pago",
+   "fac": "s-fac-3",
+   "prov": "Proveedor Prueba Uno",
+   "monto": 677600,
+   "fecha": "2026-11-14",
+   "medio": "Transferencia",
+   "ts": "2026-11-14T11:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-pago-3",
+   "t": "pago",
+   "fac": "s-fac-5",
+   "prov": "Proveedor Prueba Uno",
+   "monto": 300000,
+   "fecha": "2026-11-28",
+   "medio": "E-cheq",
+   "cheq": {
+    "banco": "Banco Prueba",
+    "nro": "900",
+    "cobro": "2026-12-18"
+   },
+   "ts": "2026-11-28T11:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-0",
+   "t": "egr",
+   "fecha": "2026-09-30",
+   "monto": 3000000,
+   "aquien": "Personal Prueba",
+   "concepto": "Sueldos",
+   "cat": "Sueldos",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-09-30T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-1",
+   "t": "egr",
+   "fecha": "2026-10-30",
+   "monto": 3450000,
+   "aquien": "Personal Prueba",
+   "concepto": "Sueldos",
+   "cat": "Sueldos",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-10-30T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-2",
+   "t": "egr",
+   "fecha": "2026-11-30",
+   "monto": 3900000,
+   "aquien": "Personal Prueba",
+   "concepto": "Sueldos",
+   "cat": "Sueldos",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-11-30T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-3",
+   "t": "egr",
+   "fecha": "2026-09-05",
+   "monto": 800000,
+   "aquien": "Inmobiliaria Prueba",
+   "concepto": "Alquiler",
+   "cat": "Alquiler",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-09-05T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-4",
+   "t": "egr",
+   "fecha": "2026-10-05",
+   "monto": 800000,
+   "aquien": "Inmobiliaria Prueba",
+   "concepto": "Alquiler",
+   "cat": "Alquiler",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-10-05T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-5",
+   "t": "egr",
+   "fecha": "2026-11-05",
+   "monto": 1000000,
+   "aquien": "Inmobiliaria Prueba",
+   "concepto": "Alquiler",
+   "cat": "Alquiler",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-11-05T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-6",
+   "t": "egr",
+   "fecha": "2026-09-12",
+   "monto": 250000,
+   "aquien": "Luz Prueba",
+   "concepto": "Luz",
+   "cat": "Servicios",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-09-12T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-7",
+   "t": "egr",
+   "fecha": "2026-10-12",
+   "monto": 300000,
+   "aquien": "Luz Prueba",
+   "concepto": "Luz",
+   "cat": "Servicios",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-10-12T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-8",
+   "t": "egr",
+   "fecha": "2026-11-12",
+   "monto": 340000,
+   "aquien": "Luz Prueba",
+   "concepto": "Luz",
+   "cat": "Servicios",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-11-12T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-9",
+   "t": "egr",
+   "fecha": "2026-09-29",
+   "monto": 1500000,
+   "aquien": "Cardiólogo Prueba",
+   "concepto": "Honorarios cardiología",
+   "cat": "Honorarios",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-09-29T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-10",
+   "t": "egr",
+   "fecha": "2026-10-29",
+   "monto": 1700000,
+   "aquien": "Cardiólogo Prueba",
+   "concepto": "Honorarios cardiología",
+   "cat": "Honorarios",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-10-29T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-11",
+   "t": "egr",
+   "fecha": "2026-11-27",
+   "monto": 1950000,
+   "aquien": "Cardiólogo Prueba",
+   "concepto": "Honorarios cardiología",
+   "cat": "Honorarios",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-11-27T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-12",
+   "t": "egr",
+   "fecha": "2026-10-19",
+   "monto": 600000,
+   "aquien": "Técnico Prueba",
+   "concepto": "Arreglo del microscopio",
+   "cat": "Mantenimiento",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": false,
+   "nota": "",
+   "ts": "2026-10-19T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-13",
+   "t": "egr",
+   "fecha": "2026-09-20",
+   "monto": 400000,
+   "aquien": "ARCA Prueba",
+   "concepto": "Plan de pagos",
+   "cat": "Impuestos",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-09-20T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-14",
+   "t": "egr",
+   "fecha": "2026-10-20",
+   "monto": 400000,
+   "aquien": "ARCA Prueba",
+   "concepto": "Plan de pagos",
+   "cat": "Impuestos",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-10-20T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-egr-15",
+   "t": "egr",
+   "fecha": "2026-11-20",
+   "monto": 400000,
+   "aquien": "ARCA Prueba",
+   "concepto": "Plan de pagos",
+   "cat": "Impuestos",
+   "medio": "Transferencia",
+   "fact": "",
+   "fijo": true,
+   "nota": "",
+   "ts": "2026-11-20T12:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-0",
+   "t": "mcobro",
+   "med": "Dr. Prueba C",
+   "pac": "",
+   "fecha": "2026-09-08",
+   "monto": 1043268,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-09-08T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-1",
+   "t": "mcobro",
+   "med": "Dra. Prueba D",
+   "pac": "",
+   "fecha": "2026-09-22",
+   "monto": 1269788,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-09-22T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-2",
+   "t": "mcobro",
+   "med": "Dr. Prueba C",
+   "pac": "",
+   "fecha": "2026-10-06",
+   "monto": 1044024,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-10-06T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-3",
+   "t": "mcobro",
+   "med": "Dra. Prueba D",
+   "pac": "",
+   "fecha": "2026-10-20",
+   "monto": 676876,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-10-20T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-4",
+   "t": "mcobro",
+   "med": "Dr. Prueba C",
+   "pac": "",
+   "fecha": "2026-11-03",
+   "monto": 725000,
+   "medio": "Efectivo",
+   "fact": "",
+   "nota": "",
+   "usd": 500,
+   "tc": 1450,
+   "ts": "2026-11-03T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-5",
+   "t": "mcobro",
+   "med": "Dr. Prueba C",
+   "pac": "",
+   "fecha": "2026-11-03",
+   "monto": 329734,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-11-03T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-6",
+   "t": "mcobro",
+   "med": "Dra. Prueba D",
+   "pac": "",
+   "fecha": "2026-11-12",
+   "monto": 1444174,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-11-12T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-7",
+   "t": "mcobro",
+   "med": "Dr. Prueba C",
+   "pac": "",
+   "fecha": "2026-11-24",
+   "monto": 1062294,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-11-24T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-8",
+   "t": "mcobro",
+   "med": "Dr. Prueba A",
+   "pac": "",
+   "fecha": "2026-10-10",
+   "monto": 1809750,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-10-10T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-9",
+   "t": "mcobro",
+   "med": "Dr. Prueba B",
+   "pac": "",
+   "fecha": "2026-10-10",
+   "monto": 1205576,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-10-10T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-10",
+   "t": "mcobro",
+   "med": "Dr. Devoto Prueba",
+   "pac": "",
+   "fecha": "2026-10-12",
+   "monto": 600394,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-10-12T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-11",
+   "t": "mcobro",
+   "med": "Dr. Prueba A",
+   "pac": "",
+   "fecha": "2026-11-10",
+   "monto": 1810632,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-11-10T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-12",
+   "t": "mcobro",
+   "med": "Dr. Prueba B",
+   "pac": "",
+   "fecha": "2026-11-20",
+   "monto": 1207088,
+   "medio": "E-cheq",
+   "fact": "",
+   "nota": "",
+   "cheq": {
+    "banco": "Banco Prueba",
+    "nro": "123",
+    "cobro": "2026-12-20"
+   },
+   "ts": "2026-11-20T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-cob-13",
+   "t": "mcobro",
+   "med": "Dr. Devoto Prueba",
+   "pac": "",
+   "fecha": "2026-11-12",
+   "monto": 600772,
+   "medio": "Transferencia",
+   "fact": "",
+   "nota": "",
+   "ts": "2026-11-12T16:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-apo-0",
+   "t": "ingr",
+   "de": "Socio Prueba A",
+   "concepto": "Aporte de socios",
+   "fecha": "2026-09-30",
+   "monto": 2000000,
+   "medio": "Transferencia",
+   "fact": "",
+   "ts": "2026-09-30T17:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-apo-1",
+   "t": "ingr",
+   "de": "Socio Prueba A",
+   "concepto": "Aporte de socios",
+   "fecha": "2026-10-30",
+   "monto": 2500000,
+   "medio": "Transferencia",
+   "fact": "",
+   "ts": "2026-10-30T17:00:00.000Z",
+   "por": "Agustina Piccoli"
+  },
+  {
+   "id": "s-apo-2",
+   "t": "ingr",
+   "de": "Socio Prueba A",
+   "concepto": "Aporte de socios",
+   "fecha": "2026-11-28",
+   "monto": 3000000,
+   "medio": "Transferencia",
+   "fact": "",
+   "ts": "2026-11-28T17:00:00.000Z",
+   "por": "Agustina Piccoli"
+  }
+ ],
+ "liqApp": {
+  "s-cx-01": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 4788,
+   "tot": 602788,
+   "mo": "of"
+  },
+  "s-cx-02": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 4788,
+   "tot": 602788,
+   "mo": "of"
+  },
+  "s-cx-03": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 4788,
+   "tot": 602788,
+   "mo": "of"
+  },
+  "s-cx-04": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 4788,
+   "tot": 602788,
+   "mo": "of"
+  },
+  "s-cx-05": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 604174,
+   "mo": "of"
+  },
+  "s-cx-06": {
+   "mod": 978000,
+   "ext": 0,
+   "ins": 65268,
+   "tot": 1043268,
+   "mo": "p2"
+  },
+  "s-cx-07": {
+   "mod": 1265000,
+   "ext": 0,
+   "ins": 4788,
+   "tot": 1269788,
+   "mo": "p3"
+  },
+  "s-cx-08": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 2394,
+   "tot": 600394,
+   "mo": "p1"
+  },
+  "s-cx-09": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 5544,
+   "tot": 603544,
+   "mo": "of"
+  },
+  "s-cx-10": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 5544,
+   "tot": 603544,
+   "mo": "of"
+  },
+  "s-cx-11": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 5544,
+   "tot": 603544,
+   "mo": "of"
+  },
+  "s-cx-12": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 5544,
+   "tot": 603544,
+   "mo": "of"
+  },
+  "s-cx-13": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 5544,
+   "tot": 603544,
+   "mo": "of"
+  },
+  "s-cx-14": {
+   "mod": 978000,
+   "ext": 0,
+   "ins": 66024,
+   "tot": 1044024,
+   "mo": "p2"
+  },
+  "s-cx-15": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 78876,
+   "tot": 676876,
+   "mo": "p1"
+  },
+  "s-cx-16": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 2772,
+   "tot": 600772,
+   "mo": "p1"
+  },
+  "s-cx-17": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 604174,
+   "mo": "of"
+  },
+  "s-cx-18": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 604174,
+   "mo": "of"
+  },
+  "s-cx-19": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 604174,
+   "mo": "of"
+  },
+  "s-cx-20": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 604174,
+   "mo": "of"
+  },
+  "s-cx-21": {
+   "mod": 978000,
+   "ext": 0,
+   "ins": 76734,
+   "tot": 1054734,
+   "mo": "p2"
+  },
+  "s-cx-22": {
+   "mod": 1438000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 1444174,
+   "mo": "p4"
+  },
+  "s-cx-23": {
+   "mod": 978000,
+   "ext": 0,
+   "ins": 84294,
+   "tot": 1062294,
+   "mo": "p2"
+  },
+  "s-cx-24": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 3087,
+   "tot": 601087,
+   "mo": "p1"
+  },
+  "s-cx-25": {
+   "mod": 598000,
+   "ext": 0,
+   "ins": 6174,
+   "tot": 604174,
+   "mo": "of"
+  },
+  "s-cx-26": null
+ }
+}

@@ -1,0 +1,157 @@
+{
+ "params": {
+  "nar": 22000,
+  "eq": 16000,
+  "jer": 418.5,
+  "ECG": 50000
+ },
+ "toasts": [
+  "ECG: Cargo guardado.",
+  "pago 500.000: Pago registrado.",
+  "MISMO pago otra vez (duplicado): Pago registrado.",
+  "U$S 100 a 1.450,50: Entrada guardada.",
+  "nombre distinto 1er toque: “dr prueba b” no tiene cuenta y se parece a Dr. Prueba A o Dr. Prueba B. Si es otro médico, tocá Guardar de nuevo.",
+  "nombre distinto 2do toque: Entrada guardada.",
+  "nombre \"Prueba Be\" 1er toque: “Prueba Be” no tiene cuenta y se parece a Dr. Prueba A o Dr. Prueba B. Si es otro médico, tocá Guardar de nuevo."
+ ],
+ "esperado": {
+  "A": 2677626,
+  "B": 196710,
+  "D": 948000,
+  "A1": {
+   "modFinal": "p2",
+   "mod": 893132,
+   "ext": 0,
+   "ins": 27720,
+   "tot": 920852
+  },
+  "A2": {
+   "modFinal": "p3",
+   "mod": 1155227,
+   "ext": 0,
+   "ins": 55440,
+   "tot": 1210667
+  },
+  "A3": {
+   "modFinal": "p1",
+   "mod": 546107,
+   "ext": 0,
+   "ins": 0,
+   "tot": 546107
+  },
+  "insOf": 47880
+ },
+ "app": {
+  "A": 2677626,
+  "B": 196710,
+  "D": 948000,
+  "otras": [
+   "Dr. Prueba A",
+   "Dr. Prueba B",
+   "Dr. Prueba D",
+   "dr prueba b"
+  ],
+  "cuentaMinuscula": -100000,
+  "liqA": [
+   [
+    "p2",
+    893132,
+    0,
+    27720,
+    920852,
+    "pasó a Módulo II por tiempo"
+   ],
+   [
+    "p3",
+    1155227,
+    0,
+    55440,
+    1210667,
+    "pasó a Módulo III por tiempo"
+   ],
+   [
+    "p1",
+    546107,
+    0,
+    0,
+    546107,
+    ""
+   ]
+  ],
+  "liqSemana": {
+   "Dr. Prueba A": 2677626,
+   "Dr. Prueba B": 1291760,
+   "Dr. Prueba D": 948000
+  },
+  "debePDF_B": 196710,
+  "semPDF_B": [
+   0,
+   1341760,
+   0,
+   1341760
+  ],
+  "vencidos": [
+   [
+    "Dr. Prueba A",
+    2677626
+   ],
+   [
+    "Dr. Prueba D",
+    948000
+   ],
+   [
+    "Dr. Prueba B",
+    196710
+   ]
+  ],
+  "cajaDic": [
+   1100000,
+   100
+  ]
+ },
+ "coincide": {
+  "A": true,
+  "B": true,
+  "D": true
+ },
+ "cierre": {
+  "toast": "Listo: ahora se le cobra a Fusavi.",
+  "cerrado": {
+   "Dr. Prueba A": 2677626,
+   "Dr. Prueba B": 1291760,
+   "Dr. Prueba D": 948000
+  },
+  "B": -449170,
+  "Fusavi": 447880,
+  "ajustes": [
+   {
+    "per": "2026-11-23",
+    "med": "Dr. Prueba B",
+    "v": -645880
+   },
+   {
+    "per": "2026-11-23",
+    "med": "Fusavi",
+    "v": 447880
+   }
+  ],
+  "semPDF_B_semanaCerrada": [
+   0,
+   695880,
+   0,
+   695880
+  ],
+  "esperado": {
+   "B": -449170,
+   "Fusavi": 447880,
+   "nota": "sin aviso de que la semana estaba cerrada ni de que la cirugía ya estaba pagada"
+  }
+ },
+ "portal": {
+  "med": {
+   "nombre": "Dr. Prueba B"
+  },
+  "saldo": null,
+  "renglones": 0
+ }
+}

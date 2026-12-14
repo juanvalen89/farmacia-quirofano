@@ -1,0 +1,3 @@
+1) normal:            healthz 200 en 0.001056s | docs 200 en 0.002452s | write 200 en 0.006159s
+2) puerto cerrado:    healthz 503 en 0.004689s | docs 500 en 0.002996s | write 500 en 0.001560s | página 500 en 0.001615s | servidor vivo
+3) vuelve:            healthz 200 en 0.004307s | docs 200 en 0.002009s | write 200 en 0.003956s

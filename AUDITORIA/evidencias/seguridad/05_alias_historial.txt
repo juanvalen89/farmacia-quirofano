@@ -1,0 +1,24 @@
+a) Dirección crea un alias legítimo -> 200
+   circ2 crea alias nuevo -> 403 {"error":"Unir médicos necesita la clave de Dirección."}
+   M1 ve antes: m1-cx,m1-cob,m2-cx
+   circ2 CAMBIA el alias existente (update sin 't': de -> 'Dr. Prueba B') -> 200 {"done":["k0"]} {"a":"Dr. Prueba M1","t":"malias","de":"Dr. Prueba B","ts":"2026-12-14T00:33:37.101Z","por":"Prueba dir"}
+   M1 ve después (nk=Dr. Prueba B|Dr. Prueba M1): s-cx-b:cx[Paciente Prueba 2 HC 90002], s-mcobro:mcobro[$5000], s-cx:cx[Paciente Cambiado], m1-cx:cx[Paciente Prueba 11], m1-cob:mcobro[$111], m2-cx:cx[Paciente Prueba 22]
+
+b) doc_history: columnas = hid,col,id,op,body,at,usuario,ip,antes
+   ejemplo de un cambio: {"op":"update","usuario":"Prueba circ2","ip":"10.226.244.21","fecha":true,"body":{"cant":1000},"cant_antes":"10"}
+   operaciones registradas por tipo: kits/set n=5 usuario=5 ip=5 ; medico/nuevo-codigo n=5 usuario=0 ip=0 ; mov/create n=1 usuario=1 ip=1 ; mov/set n=133 usuario=133 ip=133 ; mov/update n=11 usuario=11 ip=11 ; rechazo/rechazado n=1 usuario=1 ip=0 ; usuario/clave-comun-apagada n=1 usuario=1 ip=0 ; usuario/crear n=9 usuario=9 ip=0 ; usuario/desactivar n=1 usuario=1 ip=0 ; usuario/entrada n=12 usuario=12 ip=0 ; usuario/nueva-clave n=9 usuario=9 ip=0
+   GET /api/history -> 404
+   GET /api/historial -> 404
+   GET /api/doc_history -> 404
+   DELETE /api/docs -> 404
+   DELETE /api/write -> 404
+   PUT /api/docs -> 404
+   POST /api/docs -> 404
+   DELETE /_blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> 200
+   escribir en col 'doc_history' -> 400 {"error":"operación inválida"}
+   op 'delete' -> 400 {"error":"operación inválida"}
+   permisos del usuario de la base sobre doc_history: {"del":true,"upd":true,"u":"postgres"} (la app se conecta como dueño: quien tenga la URL de la base puede borrar el historial)
+   accesos registrados: entrada con usuario = 12 ; intentos fallidos = no se guardan; bajada de /api/backup = no se guarda; lecturas = no se guardan; entradas con clave de Dirección o de médicos = no se guardan
+
+c) circ2 guarda un registro de 1,9 MB -> 200 (lo bajan todos los celulares y queda además en el historial)
+   30 llamadas a /api/rechazo de 90 KB con usuario de solo lectura -> 30 aceptadas en 125 ms; tamaño de doc_history ahora: 184 kB ; base: 8319 kB

@@ -1,0 +1,44 @@
+== 1. Factura con pago, y se anula la factura (queda un pago huérfano)
+alta factura: 200
+pago de esa factura: 200
+ANULAR la factura que ya tiene un pago: 200
+pagos vivos que apuntan a facturas anuladas o inexistentes: 1
+== 2. Pago de una factura que no existe: 200
+== 3. Misma factura cargada dos veces (mismo proveedor y número): 200 / 200
+== 4. Pagos por encima del total de la factura (3 pagos de $ 5.000 sobre una factura de $ 5.000):
+  pago 1 200
+  pago 2 200
+  pago 3 200
+== 5. Orden de compra anulada y después 'recibida'
+alta OC: 200 nro: OC-0005
+anular OC: 200
+ingreso que dice venir de la OC anulada: 200
+marcar recibida la OC anulada (update estado): 200 → {"t": "oc", "nro": "OC-0005", "rec": [[1, 10]], "anul": {"ts": "2026-12-14T00:31:20.627Z", "por": "Prueba mxmjeo9i-5e54aa", "motivo": "prueba"}, "prov": "Provee…
+== 6. Proveedor del padrón anulado, con facturas a su nombre
+alta proveedor: 200
+anular proveedor con 3 facturas vivas: 200
+dos proveedores con el mismo CUIT: 200 / 200
+== 7. Alias de médicos circulares (A→B y B→A), con clave de Dirección
+A→B: 200  B→A: 200  A→A: 200
+== 8. Semana cerrada y después cambia una cirugía de esa semana
+cirugía: 200
+cierre de la semana: 200
+SEGUNDO cierre de la misma semana (otra persona, otro id): 200
+cierres VIVOS de la misma semana: 2
+cambiar la cirugía de la semana cerrada (insumos ×50): 200
+anular la cirugía de la semana cerrada: 403 Tu usuario no puede anular registros de otra persona.
+modificar el cierre ya guardado (update de totales): 200 → {"c": {"rmxmjeo6c-cx1": 100000}, "n": 1, "t": "cierre", "per": "2026-12-07", "tot": {"Dr. Prueba A": 1}, "tipo": "sem", …
+== 9. Anulaciones
+anular egreso: 200
+quitar la anulación (anul:null): 409 El registro ya está anulado.
+cambiar el MONTO de un registro ya anulado: 200 → {"t": "egr", "anul": {"ts": "2026-12-14T00:31:20.757Z", "por": "Prueba mxmjeo79-0bd34f", "motivo": "prueba"}, "fecha": "2026-12-01", "medio"…
+reemplazar con set: 409 Ese registro ya existe: se corrige con un cambio, no reemplazándolo.
+== 10. Reescribir un registro vivo campo por campo con update (lo que 'set' ya no deja)
+update de TODOS los campos (monto, fecha, a quién, autor, hora): 200 → {"t": "egr", "ts": "2020-01-01T00:00:00Z", "por": "Fantasma", "fecha": "2020-01-01", "medio": "Otro", "monto": 9, "aquien": "Yo"}
+circulante cambia una cirugía cargada por OTRA persona (jefa): 200 → 200
+== 11. create sobre un id que existe (no debe pisar): 200 → monto queda 9
+== 12. Reenvío de la cola: lote [alta, cambio] enviado DOS veces (respuesta perdida la primera vez)
+1er envío: 200  2º envío idéntico: 409 Ese registro ya existe: se corrige con un cambio, no reemplazándolo.
+  reenvío de a uno, como hace el celular: alta sola → 409 Ese registro ya existe: se corrige con un cambio, no reemplazándolo.  | cambio solo → 200
+== 13. Cirugía repetida (mismo paciente, fecha y cirujano, ids distintos): 200 / 200
+== 14. Nombre del médico mal escrito en un cargo (relación por nombre): 200

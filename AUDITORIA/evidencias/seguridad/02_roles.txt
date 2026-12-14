@@ -1,0 +1,95 @@
+apagar clave común -> 200 {"ok":true}
+A) cookie de clave común ya emitida, después de apagarla -> 401
+   login con clave común -> 401 (cookie: ninguna )
+
+B) LECTURA por rol (tipos que recibe cada perfil en /api/docs?since=0):
+   jefa   cierre,cx,fac,ing,libro,mcargo,mcobro,modpr
+   circ   cx,ing,libro,modpr
+   circ2  cx,ing,libro,modpr
+   adm    cierre,cx,egr,fac,ing,libro,mcargo,mcobro,modpr,sueliq
+   dir    cierre,cx,egr,fac,ing,libro,mcargo,mcobro,modpr,sueliq
+   dirv   cierre,cx,egr,fac,ing,libro,mcargo,mcobro,modpr,sueliq
+   circ2 con '&pv=p1:dir' -> 200 cx,ing,libro,modpr
+   circ2 con '&pv=p1:comun' -> 200 cx,ing,libro,modpr
+   circ2 con '&pv=' -> 200 cx,ing,libro,modpr
+   circ2 con '&rol=dir' -> 200 cx,ing,libro,modpr
+   circ2 con '&since=-1' -> 200 cx,ing,libro,modpr
+
+C) ESCRITURA: código HTTP al crear un registro de cada tipo, por rol
+   tipo      jefa  circ  circ2 adm   dir   dirv  
+   egr       403   403   403   200   200   403   
+   sueliq    403   403   403   200   200   403   
+   mcobro    200   403   403   200   200   403   
+   mcargo    200   403   403   200   200   403   
+   mficha    200   403   403   200   200   403   
+   cierre    200   403   403   200   200   403   
+   fac       200   403   403   200   200   403   
+   pago      200   403   403   200   200   403   
+   xubio     200   403   403   200   200   403   
+   modpr     403   403   403   403   200   403   
+   ivapl     403   403   403   403   200   403   
+   vencd     200   403   403   200   200   403   
+   prov      200   403   403   200   200   403   
+   cx        200   200   200   200   200   403   
+   ing       200   200   200   200   200   403   
+   aj        200   200   200   200   200   403   
+   ped       200   200   200   200   200   403   
+   oc        200   200   200   200   200   403   
+   libro     200   200   200   200   200   403   
+   ctrl      200   200   200   200   200   403   
+   min       200   200   200   200   200   403   
+   repo      200   200   200   200   200   403   
+   cnt       200   200   200   200   200   403   
+   cod       200   200   200   200   200   403   
+   iva       200   200   200   200   200   403   
+   cxc       200   200   200   200   200   403   
+   malias    403   403   403   403   403   403   
+   inventado 200   200   200   200   200   403   
+   (sin t)   200   200   200   200   200   403   
+   kits/col  200   200   200   200   200   403   
+   (según la tabla PERM de la app, circ2 solo tiene 'cx'; ajustes de stock piden 'aj'; ingresos 'ing'; órdenes 'armaoc'; libro 'libro'; control 'ctrl'; mínimos 'min')
+
+D) FIRMA (por) con usuario personal circ2:
+   set con por:'Juan' -> guardado por: Prueba circ2
+   create con por:'Juan' -> 200 guardado por: Juan | historial.usuario: Prueba circ2
+   update (id nuevo) con por:'Paula' -> 200 guardado por: Paula
+   set sin campo por -> 200 guardado por: null
+
+E) REGISTROS AJENOS con usuario circ2 (cirugía s-cx cargada por Paula):
+   anular directo -> 403 {"error":"Tu usuario no puede anular registros de otra persona."}
+   cambiar cirujano/paciente/procedimiento sin anular -> 200 {"t":"cx","ts":"2026-12-05T12:00:00Z","pac":"Paciente Cambiado","por":"Paula","proc":"Otra","fecha":"2026-12-05","cirujano":"Dr. Prueba B"}
+   cambiar 'por' a mi nombre y después anular -> 200 {"a":{"ts":"2026-12-09T10:00:00Z","por":"Prueba circ2","motivo":"x"},"por":"Prueba circ2"}
+   cambiar cantidad de un ingreso de stock de Brenda (10 -> 1000) -> 200 {"c":"1000"}
+   cambiar renglón del libro de psicotrópicos -> 200 {"t":"libro","ts":"2026-12-05T09:30:00Z","pac":"Otro paciente","por":"Brenda","cant":0,"prod":5}
+   cambiar egreso de caja (grupo protegido) -> 403 {"error":"Tu usuario no tiene permiso para cargar esto."}
+   cambiar precio de módulo (grupo protegido) -> 403 {"error":"Tu usuario no tiene permiso para cargar esto."}
+   adm cambia monto de un egreso existente y la firma a 'Juan' -> 200 {"m":"5","por":"Juan"}
+   jefa (sin permiso de caja, no recibe 'egr') anula un egreso de caja -> 403 {"error":"Tu usuario no tiene permiso para cargar esto."}
+
+F) Usuario dirv (solo lectura):
+   /api/write -> 403 {"error":"Tu usuario es de solo lectura."}
+   /api/blob (sube archivo) -> 200 {"id":"f8d1e336388cf02cc487132685979d85"}
+   /api/rechazo (escribe en doc_history) -> 200 {"col":"rechazo","op":"rechazado","usuario":"Prueba dirv"}
+   /api/xubio/factura -> 409 {"error":"Esta factura ya se mandó a Xubio el 2026-12-14."}
+   /api/dir/write con la clave de Dirección -> 200 {"ok":true}
+   /api/dir/medico (genera código de médico) -> 200 código generado
+   /api/backup -> 200
+
+G) Usuario circ2 que conoce la clave de Dirección:
+   /api/dir/login -> 200
+   /api/backup -> 200 tipos: aj,cierre,cnt,cod,ctrl,cx,cxc,egr,fac,ing,inventado,iva,ivapl,libro,mcargo,mcobro,mficha,min,modpr,oc,pago,ped,prov,repo,sueliq,vencd,xubio
+   /api/dir/usuarios -> 403 {"error":"clave"}
+   crear usuario dir -> 403 {"error":"clave"}
+   generar código del Dr. Prueba A -> 200 código generado
+   unir médicos (malias) -> 200 {"done":["k0"]}
+
+H) Endpoints sin control de rol (usuario circ2, sin clave de Dirección):
+   xubio factura existente -> 409 {"error":"Esta factura ya se mandó a Xubio el 2026-12-14."}
+   xubio factura inexistente -> 404 {"error":"No se encontró la factura (o está anulada)."}
+   xubio con id de un egreso -> 404 {"error":"No se encontró la factura (o está anulada)."}
+   xubio con JSON roto -> 500 {"error":"error del servidor"}
+   factura/leer (IA) -> 503 {"error":"sin-configurar"} (503 = sin clave de IA en local; no hay control de rol antes)
+   mail/liq circ2 -> 403 {"error":"permiso"}
+   mail/estado -> 200 {"listo":false,"desde":""}
+   /api/dir sin clave -> 200 {"on":true,"ok":false}
+   /api/dir/treelan sin clave -> 403

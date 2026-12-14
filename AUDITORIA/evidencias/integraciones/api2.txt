@@ -1,0 +1,35 @@
+== INT-05 contrato: datos inválidos (modo por defecto VALIDACION=registrar) ==
+factura con total en texto     → 200 aviso: ["proveedor (\"\")","total mayor que 0 (\"mil pesos\")","fecha (\"no-fecha\")"]
+tipo inventado                 → 200 sin aviso
+pago a factura inexistente     → 200 sin aviso
+cierre sin datos               → 200 sin aviso
+registro xubio falso           → 200 sin aviso
+proveedor sin CUIT válido      → 200 sin aviso
+
+== INT-06 misma factura dos veces por API (mismo proveedor y número) ==
+{"done":["1","2"]} → en la base: 2
+
+== INT-09 set sobre existente / quitar anulación / reenvío idéntico ==
+reenvío idéntico (idempotente): 200 · set distinto: 409
+quitar anulación: 409 {"error":"El registro ya está anulado."}
+cambiar el total de una factura anulada (update sin prev): 200 → 999999
+update con prev viejo: 409
+update sobre un id que no existe (crea un registro a medias): 200
+
+== INT-13 historial: quién, IP y valor anterior ==
+[{"op":"set","usuario":"clave común","ip":"10.20.138.66","tiene_antes":false},{"op":"update","usuario":"clave común","ip":"10.127.236.175","tiene_antes":true},{"op":"update","usuario":"clave común","ip":"10.171.145.162","tiene_antes":true}]
+
+== INT-01 sincronización: 300 escrituras en paralelo con 3 lectores sondeando; ¿algún lector pierde un registro? ==
+perdidos por lector: [0,0,0]
+
+== Errores y contrato ==
+JSON roto: 400 · col inválida: {"error":"operación inválida"} · op inválida: {"error":"operación inválida"} · ruta inexistente: 404 · sin sesión: 401
+campos de la respuesta de /api/docs: ["seq","pv","more","docs"] · ¿trae versión de API o de esquema? false · cabeceras: etag=null x-api-version=null cache-control=no-store
+lote mixto (uno malo en el medio):  {"error":"operación inválida"}
+
+== Identificadores ==
+médico por nombre: 'Dr. Prueba A' y 'DR PRUEBA A ' son dos cuentas → 200
+producto inexistente (prod 999999) en un ingreso → 200
+dos proveedores del padrón con el mismo CUIT → 200
+dos cierres vivos de la misma semana → 200 · vivos: 2
+OC: número lo pone el servidor → ["OC-0001","OC-0002"]

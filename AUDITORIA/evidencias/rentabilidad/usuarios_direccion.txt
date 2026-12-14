@@ -1,0 +1,16 @@
+[Juan / dir] S.user=Juan rol=dir | /api/dir antes de la clave: 200 {"on":true,"ok":false} | login dir: 200
+   Dirección: ‹ Volver | Dirección · quirófano | Semáforo | Break-even | Aportes | Costo por hora | Simulador | Tiempos | Insumos | Precio de módulos | Datos | Modelo Son est
+   Reportes: ‹ Volver | Reportes | 25 | cirugías · $ 1.036.850 | $ 534.807 | a facturar por excedentes 
+   Caja: Caja: lo que entra y lo que sale | Cargar una salida | Cargar una entrada | Pagar facturas
+[Director Prueba Dos / dir] S.user=Director Prueba Dos rol=dir | /api/dir antes de la clave: 200 {"on":true,"ok":false} | login dir: 200
+   Dirección: Más | FARMACIA DEL DÍA | Ingreso de mercadería | Recepción con proveedor, remito, lote, vencimiento y precio | › | Kits | Insumos habituales por tipo de cirugía
+   Reportes: ‹ Volver | Reportes | 25 | cirugías · $ 1.036.850 | $ 534.807 | a facturar por excedentes 
+   Caja: Caja: lo que entra y lo que sale | Cargar una salida | Cargar una entrada | Pagar facturas
+[Socio Prueba Ver / dirv] S.user=Socio Prueba Ver rol=dirv | /api/dir antes de la clave: 200 {"on":true,"ok":false} | login dir: 200
+   Dirección: Caja: lo que entra y lo que sale | Sueldos y aguinaldos | Movimientos del mes | Saldos y arqueo | Por categoría | Gastos fijos (5) | Mes | Solo para ver. Carga 
+   Reportes: Caja: lo que entra y lo que sale | Sueldos y aguinaldos | Movimientos del mes | Saldos y a
+   Caja: Caja: lo que entra y lo que sale | Sueldos y aguinaldos | Movimientos del mes | Saldos y a
+[Admin Prueba / adm] S.user=Admin Prueba rol=adm | /api/dir antes de la clave: 200 {"on":true,"ok":false} | login dir: 200
+   Dirección: Más | STOCK Y CONTROL | Control de stock | Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros | › |
+   Reportes: ‹ Volver | Reportes | 25 | cirugías · $ 1.036.850 | $ 534.807 | a facturar por excedentes 
+   Caja: Caja: lo que entra y lo que sale | Cargar una salida | Cargar una entrada | Pagar facturas

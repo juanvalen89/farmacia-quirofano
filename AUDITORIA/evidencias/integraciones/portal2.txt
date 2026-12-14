@@ -1,0 +1,22 @@
+(usuarios creados en modo2.js; acá se crean por SQL los accesos de prueba)
+== qué recibe el médico A == campos: ["seq","nk","docs"]
+pcx1:cx [Paciente Prueba 101] | pcx3:cx [Paciente Prueba 303] | pco1:mcobro
+campos internos que viajan en su cirugía: t,esp,mod,pac,por,modP,nota,fecha,items,estado,cirujano · en su pago: t,med,por,fact,nota,fecha,medio,monto
+¿recibe cierres o constancia de mails? false
+
+== qué puede escribir ==
+CUIT inválido en su ficha: 200 · campo inventado: 200 · ficha de otro médico: 400 · un cobro: 400
+lo guardado: [{"c":"cuit","v":"20-00000000-0","por":"Dr. Portal A"},{"c":"condIVA","v":"Exento","por":"Dr. Portal A"}]
+
+== otras rutas con la sesión del médico ==
+/api/docs → 401
+/api/backup → 401
+/api/xubio/estado → 401
+/api/mail/estado → 401
+/api/dir/treelan → 401
+/_blob/00000000000000000000000000000000 → 401
+POST /api/xubio/factura → 401 · POST /api/mail/liq → 401
+
+== sincronización del portal ==
+segundo sondeo con since y nk: 0 registros
+código equivocado 12 veces desde una IP: 401,401,401,401,401,401,401,401,401,401,401,401

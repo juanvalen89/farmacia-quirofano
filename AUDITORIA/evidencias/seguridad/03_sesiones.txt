@@ -1,0 +1,32 @@
+1) Set-Cookie al entrar: fqu=<token 47 car.>; Path=/; HttpOnly; SameSite=Lax; Max-Age=5184000 | fq=; Path=/; Max-Age=0
+   en la base se guarda: {"largo_hash":64,"dura":{"days":59,"hours":23,"minutes":59,"seconds":59,"milliseconds":980.03},"ip":"10.158.38.66"} (huella sha256, no el token)
+   clave guardada como: {"pref":"s1:","largo":100} formato de clave: XXXXX-XXXXX
+2) fijación de sesión: el servidor emite token nuevo = true ; la cookie fijada sirve -> 401
+3) /salir -> 303 ; la cookie copiada después -> 401
+4) clave nueva: sesión anterior -> 401 ; entrar con la clave vieja -> 401 ; con la nueva -> 303
+   /api/dir/usuarios devuelve campos: nombre,rol,activo,clave,at,sesiones,ultima (sin clave ni huella)
+5) desactivar: sesión -> 401 ; entrar -> 401
+6) circ crea usuario sin clave de Dirección -> 403
+   jefa con cookie de Dirección pide clave nueva de 'Prueba dir' -> 403
+   nombre con <script> -> 400 {"error":"Nombre inválido."}
+   rol inexistente -> 400 {"error":"Perfil inválido."}
+   crear 'prueba DIR' (mismo nombre que 'Prueba dir' con otras mayúsculas) -> 200 {"ok":true}
+7) cookie de Dirección fqd: dura 180 días; es válida con cualquier usuario (ver 02, F y G)
+   /api/dir/salir -> 200 ; la misma cookie fqd después -> 200
+8) 12 intentos misma IP -> 401 401 401 401 401 401 401 401 401 401 429 429
+   primer valor de XFF inventado, último igual -> 429 429 429 429 429 429 429 429 429 429 429 429
+9) 21 fallos contra 'prueba ADM' desde 21 IP distintas -> 401 401 429 ; la dueña con su clave CORRECTA desde otra IP -> 429 (bloqueada 15 minutos)
+10) tiempo medio de respuesta con clave mala (ms): usuario existente 'Prueba jefa' = 31.4 ; inexistente = 2.0
+11) Cabeceras de seguridad:
+   / (app)          200 content-security-policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none' | x-frame-options: DENY | x-content-type-options: nosniff | referrer-policy: same-origin | cache-control: no-store
+   /login           200 x-content-type-options: nosniff | cache-control: no-store
+   /medico          200 x-content-type-options: nosniff | cache-control: no-store
+   /api/docs        200 x-content-type-options: nosniff | cache-control: no-store
+   /shim.js         200 x-content-type-options: nosniff | cache-control: no-store
+   /sw.js           200 x-content-type-options: nosniff | cache-control: no-cache
+   /healthz         200 x-content-type-options: nosniff | cache-control: no-store
+   /healthz cuerpo: {"ok":true}
+12) usuario="><script>alert(1)</script> -> 401, largo de la página 16830, value="scriptalert(1)/script\" autocomplete=\"username\" autocapitalize=\"words\" "
+12) usuario=$` -> 401, largo de la página 33359, value="<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><meta name="
+12) usuario=$' -> 401, largo de la página 16810, value="$\" autocomplete=\"username\" autocapitalize=\"words\" placeholder=\"Usuario"
+13) POST /api/write con Origin ajeno y Content-Type text/plain -> 200 {"done":["c"]} (solo lo frena SameSite=Lax del navegador)

@@ -1,0 +1,252 @@
+Timing is off.
+== Q1 tope de la ventana (/api/docs, since=0)
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.931..0.932 rows=1 loops=1)
+   Buffers: shared hit=19
+   ->  Limit (actual time=0.026..0.713 rows=5000 loops=1)
+         Buffers: shared hit=19
+         ->  Index Only Scan using docs_seq on docs (actual time=0.025..0.403 rows=5000 loops=1)
+               Index Cond: (seq > 0)
+               Heap Fetches: 0
+               Buffers: shared hit=19
+ Planning:
+   Buffers: shared hit=89 read=18
+ Planning Time: 0.371 ms
+ Execution Time: 0.953 ms
+(12 rows)
+
+== Q2 ventana sin filtro
+                                   QUERY PLAN                                   
+--------------------------------------------------------------------------------
+ Index Scan using docs_seq on docs (actual time=0.008..1.118 rows=5000 loops=1)
+   Index Cond: ((seq > 0) AND (seq <= 5000))
+   Buffers: shared hit=443
+ Planning:
+   Buffers: shared hit=41 read=5
+ Planning Time: 0.149 ms
+ Execution Time: 1.316 ms
+(7 rows)
+
+== Q3 ventana con filtro de perfil (circulante)
+                                                                                        QUERY PLAN                                                                                        
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using docs_seq on docs (actual time=0.020..2.795 rows=2280 loops=1)
+   Index Cond: ((seq > 0) AND (seq <= 5000))
+   Filter: ((col <> 'mov'::text) OR (COALESCE((data ->> 't'::text), ''::text) <> ALL ('{egr,ingr,transf,arqueo,sueliq,mcargo,mcobro,mhist,mficha,mmail,cierre,fac,pago,xubio}'::text[])))
+   Rows Removed by Filter: 2720
+   Buffers: shared hit=471 read=1
+ Planning:
+   Buffers: shared hit=63 read=2
+ Planning Time: 0.123 ms
+ Execution Time: 2.887 ms
+(9 rows)
+
+== Q4 sondeo incremental (since = último)
+                                          QUERY PLAN                                          
+----------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.004..0.004 rows=1 loops=1)
+   Buffers: shared hit=2
+   ->  Limit (actual time=0.002..0.002 rows=0 loops=1)
+         Buffers: shared hit=2
+         ->  Index Only Scan using docs_seq on docs (actual time=0.002..0.002 rows=0 loops=1)
+               Index Cond: (seq > 99999999)
+               Heap Fetches: 0
+               Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.063 ms
+ Execution Time: 0.013 ms
+(12 rows)
+
+== Q5 portal médico: alias (cada sondeo)
+                                                    QUERY PLAN                                                    
+------------------------------------------------------------------------------------------------------------------
+ Seq Scan on docs (actual time=25.326..25.327 rows=0 loops=1)
+   Filter: (((data -> 'anul'::text) IS NULL) AND (col = 'mov'::text) AND ((data ->> 't'::text) = 'malias'::text))
+   Rows Removed by Filter: 36347
+   Buffers: shared hit=2297
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.035 ms
+ Execution Time: 25.334 ms
+(8 rows)
+
+== Q6 portal médico: docs since=0
+                                                                                                                                                                                                                                                                                                    QUERY PLAN                                                                                                                                                                                                                                                                                                     
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=52.204..52.316 rows=815 loops=1)
+   Buffers: shared hit=2410
+   ->  Sort (actual time=52.203..52.269 rows=815 loops=1)
+         Sort Key: seq
+         Sort Method: quicksort  Memory: 754kB
+         Buffers: shared hit=2410
+         ->  Seq Scan on docs (actual time=0.095..51.762 rows=815 loops=1)
+               Filter: ((seq > 0) AND (col = 'mov'::text) AND ((((data ->> 't'::text) = 'cx'::text) AND (((data ->> 'cirujano'::text) = ANY ('{"Dr. Prueba A"}'::text[])) OR ((data ->> 'cobra'::text) = ANY ('{"Dr. Prueba A"}'::text[])))) OR (((data ->> 't'::text) = ANY ('{mcargo,mcobro,mficha,mhist}'::text[])) AND ((data ->> 'med'::text) = ANY ('{"Dr. Prueba A"}'::text[]))) OR (((data ->> 't'::text) = 'mhist'::text) AND ((data ->> 'cobra'::text) = ANY ('{"Dr. Prueba A"}'::text[]))) OR (((data ->> 't'::text) = 'malias'::text) AND ((data ->> 'a'::text) = ANY ('{"Dr. Prueba A"}'::text[])))))
+               Rows Removed by Filter: 35532
+               Buffers: shared hit=2407
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.078 ms
+ Execution Time: 52.389 ms
+(14 rows)
+
+== Q7 escritura: registro previo FOR UPDATE
+                                     QUERY PLAN                                     
+------------------------------------------------------------------------------------
+ LockRows (actual time=0.014..0.014 rows=0 loops=1)
+   Buffers: shared hit=2
+   ->  Index Scan using docs_pkey on docs (actual time=0.013..0.014 rows=0 loops=1)
+         Index Cond: ((col = 'mov'::text) AND (id = 'no-existe'::text))
+         Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.048 ms
+ Execution Time: 0.021 ms
+(9 rows)
+
+== Q8 mail de liquidación: ficha del médico
+                                                                                                           QUERY PLAN                                                                                                           
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=23.559..23.560 rows=1 loops=1)
+   Buffers: shared hit=2300
+   ->  Sort (actual time=23.558..23.558 rows=1 loops=1)
+         Sort Key: ((data ->> 'ts'::text)) DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=2300
+         ->  Seq Scan on docs (actual time=23.526..23.545 rows=1 loops=1)
+               Filter: (((data -> 'anul'::text) IS NULL) AND (col = 'mov'::text) AND ((data ->> 't'::text) = 'mficha'::text) AND ((data ->> 'med'::text) = 'Dr. Prueba A'::text) AND ((data ->> 'campo'::text) = 'mail'::text))
+               Rows Removed by Filter: 36346
+               Buffers: shared hit=2297
+ Planning:
+   Buffers: shared hit=4 read=1
+ Planning Time: 0.135 ms
+ Execution Time: 23.572 ms
+(14 rows)
+
+== Q9 Xubio: ya enviada
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=23.347..23.348 rows=0 loops=1)
+   Buffers: shared hit=2297
+   ->  Seq Scan on docs (actual time=23.346..23.347 rows=0 loops=1)
+         Filter: (((data -> 'anul'::text) IS NULL) AND (col = 'mov'::text) AND ((data ->> 't'::text) = 'xubio'::text) AND ((data ->> 'fac'::text) = 'x'::text))
+         Rows Removed by Filter: 36347
+         Buffers: shared hit=2297
+ Planning Time: 0.049 ms
+ Execution Time: 23.355 ms
+(8 rows)
+
+== Q10 arranque: mayor número de OC
+                                  QUERY PLAN                                   
+-------------------------------------------------------------------------------
+ Aggregate (actual time=16.826..16.827 rows=1 loops=1)
+   Buffers: shared hit=2242
+   ->  Seq Scan on docs (actual time=0.056..16.196 rows=630 loops=1)
+         Filter: ((col = 'mov'::text) AND ((data ->> 't'::text) = 'oc'::text))
+         Rows Removed by Filter: 35717
+         Buffers: shared hit=2242
+ Planning:
+   Buffers: shared hit=20 read=1
+ Planning Time: 0.102 ms
+ Execution Time: 16.843 ms
+(10 rows)
+
+== Q11 backup
+                                   QUERY PLAN                                    
+---------------------------------------------------------------------------------
+ Index Scan using docs_seq on docs (actual time=0.006..5.890 rows=36347 loops=1)
+   Buffers: shared hit=3423
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.047 ms
+ Execution Time: 7.307 ms
+(6 rows)
+
+== Q12 cuota de archivos (cada subida)
+                                               QUERY PLAN                                               
+--------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.050..0.050 rows=1 loops=1)
+   Buffers: shared hit=1 read=3
+   ->  Seq Scan on blobs (actual time=0.009..0.038 rows=200 loops=1)
+         Filter: ((dueno = 'Agustina Piccoli'::text) AND (created_at > (now() - '24:00:00'::interval)))
+         Rows Removed by Filter: 3
+         Buffers: shared hit=1 read=3
+ Planning:
+   Buffers: shared hit=47 read=10
+ Planning Time: 0.189 ms
+ Execution Time: 0.060 ms
+(10 rows)
+
+== Q13 sesión (cada pedido con usuario propio)
+                                  QUERY PLAN                                  
+------------------------------------------------------------------------------
+ Hash Join (actual time=0.012..0.013 rows=0 loops=1)
+   Hash Cond: (u.nombre = s.nombre)
+   Buffers: shared hit=2
+   ->  Seq Scan on usuarios u (actual time=0.003..0.003 rows=1 loops=1)
+         Filter: activo
+         Buffers: shared hit=1
+   ->  Hash (actual time=0.005..0.006 rows=0 loops=1)
+         Buckets: 1024  Batches: 1  Memory Usage: 8kB
+         Buffers: shared hit=1
+         ->  Seq Scan on sesiones s (actual time=0.005..0.005 rows=0 loops=1)
+               Filter: ((id = 'x'::text) AND (vence > now()))
+               Rows Removed by Filter: 2
+               Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=57 read=3
+ Planning Time: 0.135 ms
+ Execution Time: 0.021 ms
+(17 rows)
+
+== Q14 blob del médico (EXISTS sobre docs)
+                                                                                    QUERY PLAN                                                                                     
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Result (actual time=16.208..16.209 rows=0 loops=1)
+   One-Time Filter: $0
+   Buffers: shared hit=2242
+   InitPlan 1 (returns $0)
+     ->  Seq Scan on docs d (actual time=16.206..16.207 rows=0 loops=1)
+           Filter: ((col = 'mov'::text) AND ((data ->> 't'::text) = 'mficha'::text) AND ((data ->> 'med'::text) = 'Dr. Prueba A'::text) AND ((data ->> 'blob'::text) = 'x'::text))
+           Rows Removed by Filter: 36347
+           Buffers: shared hit=2242
+   ->  Seq Scan on blobs b (never executed)
+         Filter: (id = 'x'::text)
+ Planning:
+   Buffers: shared hit=7 read=1
+ Planning Time: 0.076 ms
+ Execution Time: 16.219 ms
+(14 rows)
+
+== índices y tamaños
+     indexrelname     | idx_scan | pg_size_pretty 
+----------------------+----------+----------------
+ ajustes_pkey         |        0 | 8192 bytes
+ blobs_dueno_dia      |        3 | 32 kB
+ blobs_pkey           |        0 | 40 kB
+ dir_log_pkey         |        0 | 8192 bytes
+ doc_history_pkey     |        0 | 1080 kB
+ docs_pkey            |    36548 | 1424 kB
+ docs_seq             |     2278 | 816 kB
+ medicos_pkey         |        1 | 16 kB
+ sesiones_pkey        |        0 | 16 kB
+ treelan_dia_pkey     |        0 | 8192 bytes
+ treelan_lectura_pkey |        0 | 8192 bytes
+ usuarios_pkey        |       16 | 16 kB
+(12 rows)
+
+     relname     | total |    heap    | n_live_tup 
+-----------------+-------+------------+------------
+ blobs           | 59 MB | 32 kB      |        203
+ doc_history     | 27 MB | 26 MB      |      48434
+ docs            | 19 MB | 17 MB      |      36347
+ sesiones        | 32 kB | 8192 bytes |          2
+ usuarios        | 32 kB | 8192 bytes |          9
+ medicos         | 32 kB | 8192 bytes |          1
+ ajustes         | 16 kB | 0 bytes    |          0
+ treelan_dia     | 16 kB | 0 bytes    |          0
+ dir_log         | 16 kB | 0 bytes    |          0
+ treelan_lectura | 16 kB | 0 bytes    |          0
+(10 rows)
+

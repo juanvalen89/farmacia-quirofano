@@ -1,0 +1,146 @@
+## aj
+  crea: A.ajsave:1828 {t,prod,delta,tipo,motivo}
+        A.cntaj:1857 {t,prod,delta,tipo,motivo}
+  lee (3): A.for, movTxt, vRep
+## arqueo
+  crea: vCajaMov:2244 {}
+        A.arqueo:2431 {t,cta,mon,fecha,contado,esperado,dif,ini,nota}
+  lee (2): A.if, arqueosDe
+## cierre
+  crea: mesTxt:1094 {per}
+        A.liqcerrar:1974 {t,tipo,per,tot,c,n,aj,fecha}
+  lee (1): cierres
+## cnt
+  crea: A.cntsave:1853 {t,prod,cont,sis,fecha}
+  lee (3): movTxt, ultCnt, difPend
+## cod
+  crea: A.codsave:1860 {t,prod,cod}
+  lee (2): A.for, movTxt
+## compra
+  crea: can:475 {ccent,cccerrar,ccok,ccnew,ccadd,cccomp,compok,cxent,cxcerrar,cierreok,cxcorr,corrok,cxcons,cxdir,cntsave,cntaj,cntrec,codsave,ctrlset,libromark,cxsave,kit,ingsave,ingfrom,ocrec,ajsave,pedadd,pedsug,pedfrom,ocnew,ocrev,recibir,recsin,ocped,ocaut,facsave,provsave,liqcerrar,liqreabrir,facleer,pagosave,facopen}
+  lee (0): 
+## ctrl
+  crea: can:475 {ccent,cccerrar,ccok,ccnew,ccadd,cccomp,compok,cxent,cxcerrar,cierreok,cxcorr,corrok,cxcons,cxdir,cntsave,cntaj,cntrec,codsave,ctrlset,libromark,cxsave,kit,ingsave,ingfrom,ocrec,ajsave,pedadd,pedsug,pedfrom,ocnew,ocrev,recibir,recsin,ocped,ocaut,facsave,provsave,liqcerrar,liqreabrir,facleer,pagosave,facopen}
+        A.if:2523 {t,prod,v}
+  lee (2): A.for, movTxt
+## cx
+  crea: cxMap:357 {}
+        can:475 {ccent,cccerrar,ccok,ccnew,ccadd,cccomp,compok,cxent,cxcerrar,cierreok,cxcorr,corrok,cxcons,cxdir,cntsave,cntaj,cntrec,codsave,ctrlset,libromark,cxsave,kit,ingsave,ingfrom,ocrec,ajsave,pedadd,pedsug,pedfrom,ocnew,ocrev,recibir,recsin,ocped,ocaut,facsave,provsave,liqcerrar,liqreabrir,facleer,pagosave,facopen}
+        A.cxsave:1789 {t,estado,ent,items}
+        A.cxsave:1798 {t}
+        A.cxsave:1800 {t}
+  lee (29): eqUsados, matDe, ccHijas, A.for, nombresMed, cobraBloque, vInicio, movTxt, cxAbiertas, vCxLista, movFecha, liqMeses, liqData, liqSems …
+## cxc
+  crea: cxMap:356 {}
+        A.cxsave:1775 {t,fecha,esp,nota,estado,ent}
+  lee (13): ccAbiertos, cxSale, cxDif, A.for, movTxt, movFecha, concil, vControl, vLibro, shMov, shCorr, A.corrok, A.anular
+## egr
+  crea: A.pick:2077 {}
+        vCajaIng:2171 {}
+        A.suesave:2227 {t,fecha,aquien,concepto,nota,fijo}
+        A.for:2368 {t,fecha,aquien,concepto,cat,medio,fact,fijo,nota}
+        A.cajaegr:2455 {t,fecha,usd,tc,monto,aquien,concepto,cat,medio,fact,fijo,nota}
+  lee (7): A.if, A.for, cajaPagadoEn, vCajaEgr, sueDocs, vCajaUsd, vCajaImp
+## fac
+  crea: A.facsave:2050 {t,prov,nro,fecha,total,usd,tc,oc,foto,fotoTipo,leida,imp}
+  lee (11): provPend, movTxt, ncAplicadas, cuitDe, vFacturas, A.for, vProv, shOc, A.faccsv, A.facsave, A.anular
+## farm
+  crea: can:475 {ccent,cccerrar,ccok,ccnew,ccadd,cccomp,compok,cxent,cxcerrar,cierreok,cxcorr,corrok,cxcons,cxdir,cntsave,cntaj,cntrec,codsave,ctrlset,libromark,cxsave,kit,ingsave,ingfrom,ocrec,ajsave,pedadd,pedsug,pedfrom,ocnew,ocrev,recibir,recsin,ocped,ocaut,facsave,provsave,liqcerrar,liqreabrir,facleer,pagosave,facopen}
+        can:475 {ccent,cccerrar,ccok,ccnew,ccadd,cccomp,compok,cxent,cxcerrar,cierreok,cxcorr,corrok,cxcons,cxdir,cntsave,cntaj,cntrec,codsave,ctrlset,libromark,cxsave,kit,ingsave,ingfrom,ocrec,ajsave,pedadd,pedsug,pedfrom,ocnew,ocrev,recibir,recsin,ocped,ocaut,facsave,provsave,liqcerrar,liqreabrir,facleer,pagosave,facopen}
+  lee (0): 
+## fuspr
+  crea: A.fusprsave:1947 {t,precio,antes,motivo}
+  lee (3): A.for, movTxt, vModPr
+## ing
+  crea: A.ingsave:1820 {t,prov,remito,prod,cant,lote,venc,precio,iva,est}
+        A.ocrec:2010 {t,prov,remito,prod,cant,lote,venc,precio,est,oc}
+  lee (8): A.for, autoFaltantes, autoFalt, movTxt, ocRec, provDe, concil, vLibro
+## ingr
+  crea: A.pick:2078 {}
+        A.for:2370 {t,de,concepto,fecha,medio,fact}
+        A.cajaing:2461 {t,de,concepto,fecha,medio,fact}
+  lee (2): A.if, A.for
+## iva
+  crea: A.if:2520 {t,prod,v}
+  lee (2): A.for, movTxt
+## ivapl
+  crea: A.ivaplsave:1953 {t,pct,antes,motivo}
+  lee (3): A.for, movTxt, vModPr
+## libro
+  crea: A.libromark:1984 {t,prod,hasta}
+  lee (2): A.for, movTxt
+## malias
+  crea: prodRow:554 {de,a,motivo}
+        A.aliasok:1933 {t,de,a,motivo}
+  lee (3): aliasMap, A.if, vAliasMed
+## mcargo
+  crea: A.histimp:1889 {t,med,tipo,fecha,pac,monto,nota,origen,por,ts}
+        A.ctacargo:1963 {t,med,tipo,fecha,pac,monto,nota}
+  lee (6): nombresMed, A.if, A.for, ctaMeds, A.histimp, A.ctadet
+## mcobro
+  crea: A.histimp:1893 {t,med,fecha,monto,medio,origen,por,ts}
+        A.ctapago:1968 {t,med,fecha,monto,medio}
+        A.pick:2077 {}
+        A.for:2369 {t,med,pac,fecha,medio,fact,nota}
+        A.cajaing:2461 {t,med,pac,fecha,medio,fact,nota}
+  lee (7): nombresMed, A.if, A.for, ctaMeds, vCajaUsd, vCajaImp, shCaja
+## mficha
+  crea: A.fichasave:1873 {t,med,campo,v,blob,venc}
+  lee (2): A.for, fichaDe
+## mhist
+  crea: A.histimp:1897 {t,med,fecha,pac,proc,esp,qx,hIni,hFin,mod,ext,ins,nota,origen,por,ts}
+  lee (8): operoDe, nombresMed, cobraBloque, A.for, A.if, ctaMeds, A.histimp, A.cobrasave
+## min
+  crea: ?:196 {}
+        A.minok:1837 {t,mins,motivo}
+        A.minauto:1838 {t,mins,motivo}
+        A.minall:1841 {t,mins,motivo}
+  lee (2): A.for, movTxt
+## mmail
+  crea: A.semmail:1944 {t,med,sem,to,saldo}
+  lee (2): A.if, semMails
+## modpr
+  crea: A.modprsave:1959 {t,esp,mod,precio,antes,motivo}
+  lee (4): A.for, A.if, vModPr, shModPr
+## oc
+  crea: A.ocnew:1996 {t,nro,prov,especial,lines,paso,por,ts}
+  lee (11): autoFaltantes, ocSigNro, fixRepetidos, vInicio, movTxt, ocEsperan, provDe, vLista, vOrdenes, vFacturas, A.anular
+## pago
+  crea: A.pagosave:2056 {t,fac,prov,monto,fecha,medio}
+        A.pick:2078 {}
+        vCaja:2117 {}
+        A.cajapf:2448 {t,fac,prov,monto,fecha,medio,grp}
+  lee (7): A.if, ncAplicadas, facPagado, A.for, shFac, A.anular, vCajaUsd
+## ped
+  crea: estado:413 {auto,por}
+        autoFalt:444 {t,prod,cant,prov,estado,auto,motivo,por,vio,ts}
+        A.pedadd:1834 {t,prod,cant,prov,especial,estado}
+        A.pedsug:1843 {t,prod,cant,prov,estado}
+  lee (8): autoFaltantes, fixRepetidos, vInicio, movTxt, shOcRev, vLista, A.ocnew, A.anular
+## prov
+  crea: vXubio:867 {nombre,cuit,alias}
+        A.provsave:1870 {t,nombre}
+  lee (1): vXubio
+## repo
+  crea: vMas:972 {}
+        A.reposave:2437 {t,prod,precio,antes,fecha}
+  lee (2): A.if, repoDe
+## saltomg
+  crea: A.saltomgsave:1950 {t,mg,antes}
+  lee (3): A.for, movTxt, vModPr
+## sueliq
+  crea: xlsxFilas:2319 {}
+        A.liqok:2421 {t,periodo,persona,neto,sobre,total,det,archivo,hoja}
+  lee (2): A.if, liqDe
+## transf
+  crea: vCajaMov:2243 {}
+        A.transf:2434 {t,de,a,monto,montoA,fecha,nota,tc}
+  lee (3): A.if, A.for, vCajaUsd
+## vencd
+  crea: A.vencdsave:1955 {t,dias,antes}
+  lee (2): A.for, A.if
+## xubio
+  crea: 
+  lee (2): movTxt, xbDe
+
+TOTAL tipos: 36

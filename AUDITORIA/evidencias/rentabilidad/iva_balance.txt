@@ -1,0 +1,8 @@
+1) Balance vs costo: antes C.pr[56]= 15500 balance= 15500
+   ingreso con precio ESTIMADO (est) de $ 99.999: costo C.pr[56]= 15500 | costoAl hoy= 15500 | Stock para el balance usa= 99999
+   ingreso sin orden a $ 12.100 con IVA 10,5 % guardado: costo C.pr[56]= 10950.226244343892 | balance usa= 10000
+2) IVA parcial de plástica en dos lugares. Hoy: liquidación módulo I = 598000 | Dirección ingreso neto módulo I = 494215
+   Juan pone 50 % en Liquidación: se cobra 546107 (neto real para la clínica 598000/1,21 = 494215 ) | Dirección sigue en 494215
+   y si además carga 50 en Dirección ("parte del cobro que lleva IVA"): ingreso neto módulo I según Dirección = 546107
+3) Insumos: base del %. sep-26 app: {"costo":278250,"ins":97776,"mod":5831000}
+4) Material promedio 'según la app' (botón Usar): [23114,24133,86950] | mismas cirugías a costo de HOY: [26400,24400,98350]

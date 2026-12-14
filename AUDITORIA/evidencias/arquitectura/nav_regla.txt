@@ -1,0 +1,6 @@
+cirugía: 200 {"done":["1"]}
+antes de cerrar: {"semana":"2026-11-23","T_EXC":350000,"minModulo":60,"durMin":300,"mod":1000000,"ext":1400000,"tot":2400000,"botonCerrar":true}
+cierre guardado: {"t":"cierre","per":"2026-11-23","totRegla":2400000,"por":"Agustina Piccoli"}
+ajustes pendientes con el código de hoy: []
+con T_EXC nuevo: {"T_EXC":420000,"ajustes":[{"per":"2026-11-23","med":"Dr. Prueba Regla","v":280000}],"totalAjustesTodosLosMedicos":2}
+pantalla Liquidación (semana actual) menciona ajuste:  Ajustes de liquidaciones ya cerradas (2)Dr

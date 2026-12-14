@@ -1,0 +1,234 @@
+{
+ "archivo": "/home/user/farmacia-quirofano/public/app.html",
+ "bytes": 466059,
+ "lineasJS": 2770,
+ "topFunciones": 364,
+ "topVariables": 115,
+ "duplicadosTop": [
+  {
+   "nombre": "mesTxt",
+   "donde": [
+    {
+     "kind": "function",
+     "line": 1092
+    },
+    {
+     "kind": "function",
+     "line": 2098
+    }
+   ]
+  }
+ ],
+ "funcionesTotales": 365,
+ "funcionesMismoNombreCualquierNivel": [
+  {
+   "nombre": "mesTxt",
+   "lineas": [
+    1092,
+    2098
+   ],
+   "tapaGlobal": true
+  }
+ ],
+ "sombrasDeFuncionesGlobales": [
+  {
+   "nombre": "lim",
+   "linea": 454
+  },
+  {
+   "nombre": "pf",
+   "linea": 876
+  },
+  {
+   "nombre": "bad",
+   "linea": 877
+  },
+  {
+   "nombre": "dv",
+   "linea": 1402
+  },
+  {
+   "nombre": "lim",
+   "linea": 1476
+  },
+  {
+   "nombre": "ls",
+   "linea": 1696
+  },
+  {
+   "nombre": "dv",
+   "linea": 2293
+  }
+ ],
+ "clavesRepetidasEnObjetos": [],
+ "clavesRepetidasEntreBloques": [],
+ "objetosGlobales": {
+  "MIN_SUG": {
+   "linea": 197,
+   "claves": 277
+  },
+  "S": {
+   "linea": 292,
+   "claves": 16
+  },
+  "ROLES": {
+   "linea": 461,
+   "claves": 6
+  },
+  "PERM": {
+   "linea": 466,
+   "claves": 6
+  },
+  "NEED": {
+   "linea": 475,
+   "claves": 48
+  },
+  "QR_LETRA": {
+   "linea": 884,
+   "claves": 24
+  },
+  "TIPOS": {
+   "linea": 1031,
+   "claves": 24
+  },
+  "CARGOS": {
+   "linea": 1142,
+   "claves": 5
+  },
+  "PDF_W": {
+   "linea": 1288,
+   "claves": 16
+  },
+  "A": {
+   "linea": 1705,
+   "claves": 148
+  },
+  "IMP_COLS": {
+   "linea": 2354,
+   "claves": 13
+  },
+  "DIR": {
+   "linea": 2559,
+   "claves": 11
+  }
+ },
+ "asignacionesPosterioresAObjetos": [],
+ "acciones": {
+  "definidas": 148,
+  "dataA_distintos": 146,
+  "dataA_dinamicos": 1,
+  "sinUsoAparente": [],
+  "dataA_sinAccion": [
+   "semmail]"
+  ]
+ },
+ "funcionesGlobalesSinReferencias": [],
+ "constantesGlobalesSinReferencias": [
+  "ctaMon:2247"
+ ],
+ "vistas": [
+  "vEquipo",
+  "vLogin",
+  "vUsrAdm",
+  "vUsers",
+  "vSegAvisos",
+  "vProvInicio",
+  "vVencidos",
+  "vPlazoVenc",
+  "vInicio",
+  "vCxLista",
+  "vCx",
+  "vStock",
+  "vPedidos",
+  "vLista",
+  "vOrdenes",
+  "vXubio",
+  "vFacturas",
+  "vMas",
+  "vBal",
+  "vRevM",
+  "vIng",
+  "vMov",
+  "vVenc",
+  "vLiq",
+  "vModPr",
+  "vCta",
+  "vAliasPares",
+  "vAliasMed",
+  "vProv",
+  "vFicha",
+  "vMedico",
+  "vFarm",
+  "vRep",
+  "vConteo",
+  "vMin",
+  "vControl",
+  "vLibro",
+  "vKits",
+  "vCaja",
+  "vCajaPf",
+  "vCajaEgr",
+  "vCajaIng",
+  "vCajaSue",
+  "vCajaMov",
+  "vSaldosInicio",
+  "vCajaUsd",
+  "vSueLiq",
+  "vCajaImp",
+  "vCajaCat",
+  "vCajaFij",
+  "vDir",
+  "vDirSem",
+  "vDirEq",
+  "vDirMod",
+  "vDirDat",
+  "vDirApo",
+  "vDirHora",
+  "vDirSimu",
+  "vDirTie",
+  "vDirIns"
+ ],
+ "hojas": [
+  "shCobra",
+  "shRecibir",
+  "shOcRev",
+  "shMed",
+  "shCargo",
+  "shLiqCx",
+  "shModPr",
+  "shAlias",
+  "shSem",
+  "shFicha",
+  "shProd",
+  "shMov",
+  "shCierre",
+  "shCC",
+  "shComp",
+  "shCCCierre",
+  "shCorr",
+  "shOc",
+  "shFac",
+  "shYo",
+  "shUser",
+  "shKit",
+  "shCaja"
+ ],
+ "try": 30,
+ "catchVacios": 8,
+ "metricas": {
+  "S.mov.filter(": 43,
+  "S.mov.find|some(": 41,
+  "for..of S.mov": 15,
+  "[...S.mov]": 9,
+  ".sort(": 98,
+  "render()": 164,
+  "style=\"": 129,
+  "Math.round": 116,
+  "innerHTML": 13,
+  "catch(()=>": 18
+ },
+ "declaraciones": {
+  "total": 1141,
+  "de1a3letras": 928
+ }
+}

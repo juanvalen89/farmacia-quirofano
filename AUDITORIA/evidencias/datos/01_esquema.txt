@@ -1,0 +1,148 @@
+                                     Table "public.docs"
+   Column   |           Type           | Collation | Nullable |           Default            
+------------+--------------------------+-----------+----------+------------------------------
+ col        | text                     |           | not null | 
+ id         | text                     |           | not null | 
+ data       | jsonb                    |           | not null | 
+ seq        | bigint                   |           | not null | nextval('doc_seq'::regclass)
+ created_at | timestamp with time zone |           | not null | now()
+ updated_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "docs_pkey" PRIMARY KEY, btree (col, id)
+    "docs_seq" btree (seq)
+
+                                      Table "public.doc_history"
+ Column  |           Type           | Collation | Nullable |                 Default                  
+---------+--------------------------+-----------+----------+------------------------------------------
+ hid     | bigint                   |           | not null | nextval('doc_history_hid_seq'::regclass)
+ col     | text                     |           | not null | 
+ id      | text                     |           | not null | 
+ op      | text                     |           | not null | 
+ body    | jsonb                    |           | not null | 
+ at      | timestamp with time zone |           | not null | now()
+ usuario | text                     |           |          | 
+ ip      | text                     |           |          | 
+ antes   | jsonb                    |           |          | 
+Indexes:
+    "doc_history_pkey" PRIMARY KEY, btree (hid)
+
+                          Table "public.blobs"
+   Column   |           Type           | Collation | Nullable | Default 
+------------+--------------------------+-----------+----------+---------
+ id         | text                     |           | not null | 
+ ctype      | text                     |           | not null | 
+ data       | bytea                    |           | not null | 
+ created_at | timestamp with time zone |           | not null | now()
+ dueno      | text                     |           |          | 
+Indexes:
+    "blobs_pkey" PRIMARY KEY, btree (id)
+    "blobs_dueno_dia" btree (dueno, created_at)
+
+                        Table "public.usuarios"
+   Column   |           Type           | Collation | Nullable | Default 
+------------+--------------------------+-----------+----------+---------
+ nombre     | text                     |           | not null | 
+ rol        | text                     |           | not null | 
+ clave_hash | text                     |           |          | 
+ activo     | boolean                  |           | not null | true
+ at         | timestamp with time zone |           | not null | now()
+Indexes:
+    "usuarios_pkey" PRIMARY KEY, btree (nombre)
+
+                      Table "public.sesiones"
+ Column |           Type           | Collation | Nullable | Default 
+--------+--------------------------+-----------+----------+---------
+ id     | text                     |           | not null | 
+ nombre | text                     |           | not null | 
+ vence  | timestamp with time zone |           | not null | 
+ ip     | text                     |           |          | 
+ at     | timestamp with time zone |           | not null | now()
+Indexes:
+    "sesiones_pkey" PRIMARY KEY, btree (id)
+
+             Table "public.ajustes"
+ Column | Type  | Collation | Nullable | Default 
+--------+-------+-----------+----------+---------
+ k      | text  |           | not null | 
+ v      | jsonb |           | not null | 
+Indexes:
+    "ajustes_pkey" PRIMARY KEY, btree (k)
+
+                        Table "public.medicos"
+  Column   |           Type           | Collation | Nullable | Default 
+-----------+--------------------------+-----------+----------+---------
+ nombre    | text                     |           | not null | 
+ code_hash | text                     |           | not null | 
+ at        | timestamp with time zone |           | not null | now()
+Indexes:
+    "medicos_pkey" PRIMARY KEY, btree (nombre)
+
+                                     Table "public.dir_log"
+ Column |           Type           | Collation | Nullable |               Default               
+--------+--------------------------+-----------+----------+-------------------------------------
+ id     | bigint                   |           | not null | nextval('dir_log_id_seq'::regclass)
+ k      | text                     |           | not null | 
+ v      | jsonb                    |           |          | 
+ at     | timestamp with time zone |           | not null | now()
+Indexes:
+    "dir_log_pkey" PRIMARY KEY, btree (id)
+
+                     Table "public.treelan_dia"
+ Column |           Type           | Collation | Nullable | Default 
+--------+--------------------------+-----------+----------+---------
+ fecha  | date                     |           | not null | 
+ turnos | jsonb                    |           | not null | 
+ leido  | timestamp with time zone |           | not null | now()
+Indexes:
+    "treelan_dia_pkey" PRIMARY KEY, btree (fecha)
+
+                                     Table "public.treelan_lectura"
+ Column |           Type           | Collation | Nullable |                   Default                   
+--------+--------------------------+-----------+----------+---------------------------------------------
+ id     | bigint                   |           | not null | nextval('treelan_lectura_id_seq'::regclass)
+ at     | timestamp with time zone |           | not null | now()
+ ok     | boolean                  |           | not null | 
+ dias   | integer                  |           | not null | 0
+ msg    | text                     |           |          | 
+ origen | text                     |           |          | 
+Indexes:
+    "treelan_lectura_pkey" PRIMARY KEY, btree (id)
+
+                   List of relations
+ Schema |          Name          |   Type   |  Owner   
+--------+------------------------+----------+----------
+ public | dir_log_id_seq         | sequence | postgres
+ public | doc_history_hid_seq    | sequence | postgres
+ public | doc_seq                | sequence | postgres
+ public | oc_seq                 | sequence | postgres
+ public | treelan_lectura_id_seq | sequence | postgres
+(5 rows)
+
+       conname        | contype |    conrelid     
+----------------------+---------+-----------------
+ docs_pkey            | p       | docs
+ doc_history_pkey     | p       | doc_history
+ dir_log_pkey         | p       | dir_log
+ medicos_pkey         | p       | medicos
+ blobs_pkey           | p       | blobs
+ usuarios_pkey        | p       | usuarios
+ sesiones_pkey        | p       | sesiones
+ ajustes_pkey         | p       | ajustes
+ treelan_dia_pkey     | p       | treelan_dia
+ treelan_lectura_pkey | p       | treelan_lectura
+(10 rows)
+
+ claves_foraneas 
+-----------------
+               0
+(1 row)
+
+ checks 
+--------
+      2
+(1 row)
+
+ tgname 
+--------
+(0 rows)
+

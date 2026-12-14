@@ -1,60 +1,67 @@
-// Concurrencia: dos celulares (Johana y Brenda), sin conexión, doble toque.
-const {chromium,phone,settle,st}=require('./lib');
-const out={};
-async function entregaYConsumo(P1,pac,ent,uso){ // ent/uso: {id:q}
-  await P1.evaluate(async([pac,ent])=>{ S.cx={...nuevoCx(),paso:"ent",cirujano:"Dr. Prueba D",pac,items:Object.entries(ent).map(([id,q])=>({id:+id,q}))}; await A.cxsave({dataset:{}}) },[pac,ent]); await settle(P1);
-  const id=await P1.evaluate(pac=>S.mov.find(m=>m.t==="cx"&&m.pac===pac&&!m.anul).id,pac);
-  await P1.evaluate(async([id,uso])=>{ A.cxcons({dataset:{id}}); for(const it of S.cx.items) it.q=uso[it.id]??it.q; await A.cxsave({dataset:{}}) },[id,uso]); await settle(P1);
-  return id }
-(async()=>{ const b=await chromium.launch(); const J=await phone(b,'Johana'), B=await phone(b,'Brenda');
- // K1: dos celulares sin conexión cierran la misma cirugía con devoluciones distintas
- let p0=(await st(J.page,[321]))[321].st;
- const id1=await entregaYConsumo(J.page,"Paciente Prueba 010",{321:5},{321:2});
- await B.page.evaluate(()=>pull&&0).catch(()=>{}); await B.page.waitForTimeout(6000);
- const vistaB=await B.page.evaluate(id=>S.mov.find(m=>m.id===id)?.estado,id1);
- await J.ctx.setOffline(true); await B.ctx.setOffline(true);
- await J.page.evaluate(id=>A.cxcerrar({dataset:{id}}),id1); await J.page.fill('#dev-321','3'); await J.page.evaluate(async id=>A.cierreok({dataset:{id}}),id1);
- await B.page.evaluate(id=>A.cxcerrar({dataset:{id}}),id1); await B.page.fill('#dev-321','0'); await B.page.evaluate(async id=>A.cierreok({dataset:{id}}),id1);
- const offJ=await J.page.evaluate(id=>{compute();return {st:C.st[321],dev:S.mov.find(m=>m.id===id).dev}},id1), offB=await B.page.evaluate(id=>{compute();return {st:C.st[321],dev:S.mov.find(m=>m.id===id).dev}},id1);
- await J.ctx.setOffline(false); await J.page.evaluate(()=>window.dispatchEvent(new Event('online'))); await settle(J.page);
- await B.ctx.setOffline(false); await B.page.evaluate(()=>window.dispatchEvent(new Event('online'))); await settle(B.page); await J.page.waitForTimeout(6000); await settle(J.page);
- const fin=await J.page.evaluate(id=>{compute();const m=S.mov.find(m=>m.id===id);return {st:C.st[321],estado:m.estado,dev:m.dev,cierrePor:m.cierre?.por,corr:m.corr||null,dif:cxDif(m)}},id1);
- out.K1={stockAntes:p0,vistaBantes:vistaB,celularJ_offline:offJ,celularB_offline:offB,final:fin};
- // K2: Brenda tiene abierto el paso "cargar lo usado"; Johana cierra; después Brenda guarda su consumo (online)
- p0=(await st(J.page,[321]))[321].st;
- const id2=await entregaYConsumo(J.page,"Paciente Prueba 011",{321:6},{321:2});
- await B.page.waitForTimeout(6000);
- await B.page.evaluate(id=>A.cxcons({dataset:{id}}),id2); // Brenda abre el paso (queda guardado en fq_cx de su celular)
- await J.page.evaluate(id=>A.cxcerrar({dataset:{id}}),id2); await J.page.fill('#dev-321','4'); await J.page.evaluate(async id=>A.cierreok({dataset:{id}}),id2); await settle(J.page);
- const trasCierre=await J.page.evaluate(id=>{compute();return {st:C.st[321],estado:S.mov.find(m=>m.id===id).estado}},id2);
- await B.page.waitForTimeout(6000);
- await B.page.evaluate(async()=>{ for(const it of S.cx.items) it.q=3; await A.cxsave({dataset:{}}) }); await settle(B.page); await J.page.waitForTimeout(6000); await settle(J.page);
- const fin2=await J.page.evaluate(id=>{compute();const m=S.mov.find(m=>m.id===id);return {st:C.st[321],estado:m.estado,dev:m.dev,cierre:!!m.cierre,items:m.items.map(i=>[i[0],i[1]]),sale:cxSale(m)}},id2);
- // Johana la ve "para cerrar" otra vez y la cierra (doble cierre)
- await J.page.evaluate(id=>A.cxcerrar({dataset:{id}}),id2); const ph=await J.page.$eval('#dev-321',e=>e.value).catch(()=>null); await J.page.evaluate(async id=>A.cierreok({dataset:{id}}),id2); await settle(J.page);
- const fin2b=await J.page.evaluate(id=>{compute();const m=S.mov.find(m=>m.id===id);return {st:C.st[321],estado:m.estado,dev:m.dev,dif:cxDif(m)}},id2);
- out.K2={stockAntes:p0,trasCierreJohana:trasCierre,trasGuardarBrenda:fin2,valorSugeridoEnSegundoCierre:ph,trasSegundoCierre:fin2b};
- // K3: doble toque real en botones (UI)
- const P=J.page; p0=(await st(P,[257]))[257].st;
- await P.evaluate(()=>{ S.view="cx"; S.sub=null; S.cx={...nuevoCx(),paso:"dir",cirujano:"Dr. Prueba E",pac:"Paciente Prueba 012",items:[{id:257,q:1}]}; render() });
- const btn=await P.$('button[data-a="cxsave"]:not([data-rep])'); if(btn){ await btn.dblclick() } await settle(P);
- const n3=await P.evaluate(()=>S.mov.filter(m=>m.t==="cx"&&m.pac==="Paciente Prueba 012"&&!m.anul).length);
- out.K3_cxsave={encontroBoton:!!btn,cirugiasGuardadas:n3,stockAntes:p0,stockDespues:(await st(P,[257]))[257].st};
- // OC: doble toque en "Registrar recepción"
- const oc=await P.evaluate(async()=>{ const id=newId(); await db.collection("mov").doc(id).set({t:"oc",nro:ocSigNro(),prov:"Dnfarma",especial:false,lines:[[257,10,C.pr[257]]],paso:"armada",por:"Johana",ts:new Date().toISOString(),pedida:{por:"Paula",ts:new Date().toISOString(),medio:"Mail",nota:""}}); return id }); await settle(P);
- p0=(await st(P,[257]))[257].st;
- await P.evaluate(id=>openSheet(shOc(id)),oc); await P.fill('#rc-q-0','10'); await P.locator('button[data-a="ocrec"]').dblclick().catch(e=>console.log('dbl',e.message)); await settle(P);
- out.K3_ocrec={ingresos:await P.evaluate(id=>S.mov.filter(m=>m.t==="ing"&&m.oc===id&&!m.anul).length,oc),stockAntes:p0,stockDespues:(await st(P,[257]))[257].st};
- // sobre-recepción: OC de 10, se recibe 100
- const oc2=await P.evaluate(async()=>{ const id=newId(); await db.collection("mov").doc(id).set({t:"oc",nro:ocSigNro(),prov:"Dnfarma",especial:false,lines:[[257,10,C.pr[257]]],paso:"armada",por:"Johana",ts:new Date().toISOString(),pedida:{por:"Paula",ts:new Date().toISOString(),medio:"Mail",nota:""}}); return id }); await settle(P);
- await P.evaluate(id=>openSheet(shOc(id)),oc2); await P.fill('#rc-q-0','100'); await P.evaluate(async id=>A.ocrec({dataset:{id}}),oc2); await settle(P);
- out.K3_sobreRecepcion=await P.evaluate(id=>({recibido:ocRec(S.mov.find(m=>m.id===id)),estado:ocEstado(S.mov.find(m=>m.id===id))}),oc2);
- // K4: conteo con datos viejos: Johana sin señal cuenta 100 propofol mientras Brenda (con señal) carga una cirugía de 5
- await J.ctx.setOffline(true);
- await B.page.evaluate(async()=>{ S.cx={...nuevoCx(),paso:"dir",cirujano:"Dr. Prueba A",pac:"Paciente Prueba 013",items:[{id:321,q:5}]}; await A.cxsave({dataset:{}}) }); await settle(B.page);
- await J.page.evaluate(()=>openSheet(shProd(321))); await J.page.selectOption('#aj-tipo','Conteo de inventario'); await J.page.fill('#aj-cant','100'); await J.page.fill('#aj-mot','conteo');
- await J.page.evaluate(async()=>A.ajsave({dataset:{id:321}}));
- await J.ctx.setOffline(false); await J.page.evaluate(()=>window.dispatchEvent(new Event('online'))); await settle(J.page); await J.page.waitForTimeout(6000); await settle(J.page);
- out.K4={contado:100,stockApp:(await st(J.page,[321]))[321].st,aj:await J.page.evaluate(()=>S.mov.filter(m=>m.t==="aj"&&m.prod===321).pop().delta)};
- require('fs').writeFileSync('sim3.json',JSON.stringify(out,null,1)); console.log(JSON.stringify(out,null,1));
- await b.close() })();
+// SIM 3 — Dos celulares, sin conexión, doble toque y reenvío de la cola.
+const {chromium,phone,settle,sync,st,toastTxt,rech,BASE}=require('./lib');
+const R={}; const log=(k,v)=>{R[k]=v; console.log(k,'=>',typeof v==='string'?v:JSON.stringify(v))};
+const hist=async(id)=>{ const {Pool}=require('/home/user/farmacia-quirofano/node_modules/pg'); const p=new Pool({connectionString:'postgres://postgres@127.0.0.1:5433/'+(process.env.DB||'a2_stk')}); const r=await p.query("select op,usuario,body->'dev' dev,body->>'estado' est from doc_history where id=$1 order by hid",[id]); await p.end(); return r.rows };
+(async()=>{ const b=await chromium.launch(); const j=await phone(b,'Johana'), br=await phone(b,'Brenda'); const J=j.page,B=br.page;
+ const canasto=async(pac,items)=>{ await J.evaluate(async([pac,items])=>{ S.cx={...nuevoCx(),paso:"ent",cirujano:"Dr. Prueba A",pac,items}; await A.cxsave({dataset:{}}) },[pac,items]); await settle(J); return J.evaluate(()=>S.mov.filter(m=>m.t==="cx"&&m.estado==="entregada").sort((a,b)=>a.ts<b.ts?1:-1)[0].id) };
+ const consumo=async(P,id,q)=>{ await P.evaluate(async([id,q])=>{ A.cxcons({dataset:{id}}); for(const it of S.cx.items) if(q[it.id]!=null) it.q=q[it.id]; await A.cxsave({dataset:{}}) },[id,q]); const t=await toastTxt(P); return t };
+ const cerrar=async(P,id,dev)=>{ await P.evaluate(id=>A.cxcerrar({dataset:{id}}),id); for(const k in dev) await P.fill('#dev-'+k,String(dev[k])); await P.evaluate(async id=>{await A.cierreok({dataset:{id}})},id); return toastTxt(P) };
+ // K1: dos celulares sin señal cierran la misma cirugía con devoluciones distintas
+ let id=await canasto('Paciente Prueba 010',[{id:321,q:5}]); await consumo(J,id,{321:2}); await settle(J); await sync(B);
+ log('K1.0 propofol con canasto abierto (137-5)',await st(J,[321]));
+ await j.ctx.setOffline(true); await br.ctx.setOffline(true);
+ log('K1.1 Johana cierra: volvieron 3',await cerrar(J,id,{321:3})); await B.waitForTimeout(300); log('K1.2 Brenda cierra: volvieron 0',await cerrar(B,id,{321:0}));
+ await j.ctx.setOffline(false); await sync(J); await settle(J); await br.ctx.setOffline(false); await sync(B); await B.waitForTimeout(2500); await sync(B); await sync(J);
+ log('K1.3 resultado',await J.evaluate(id=>{const m=S.mov.find(x=>x.id===id);return {estado:m.estado,dev:m.dev,cierrePor:m.cierre?.por,stock:C.st[321],dif:cxDif(m)}},id));
+ log('K1.4 aviso en el celular de Brenda',{rech:await rech(B),barra:await B.evaluate(()=>document.querySelector('#syncbar')?.textContent||'')});
+ log('K1.5 historial del servidor',await hist(id));
+ // K2a: Brenda tiene abierto "cargar lo usado", Johana cierra, Brenda (CON señal y ya sincronizada) guarda
+ id=await canasto('Paciente Prueba 011',[{id:321,q:6}]); await consumo(J,id,{321:2}); await settle(J); await sync(B);
+ await B.evaluate(id=>{ A.cxcons({dataset:{id}}); for(const it of S.cx.items) it.q=3 },id); // formulario abierto, queda en fq_cx
+ log('K2.1 Johana cierra: volvieron 4',await cerrar(J,id,{321:4})); await settle(J); log('K2.2 stock tras el cierre',await st(J,[321]));
+ await sync(B); log('K2.3 Brenda ya ve la cirugía como',await B.evaluate(id=>S.mov.find(x=>x.id===id).estado,id));
+ await B.evaluate(async()=>{ await A.cxsave({dataset:{}}) }); log('K2.4 toast de Brenda al guardar lo usado después del cierre',await toastTxt(B)); await B.waitForTimeout(1500); await sync(B); await sync(J);
+ log('K2.5 resultado',await J.evaluate(id=>{const m=S.mov.find(x=>x.id===id);return {estado:m.estado,dev:m.dev,items:m.items.map(i=>[i[0],i[1]]),stock:C.st[321],sale:cxSale(m)}},id));
+ log('K2.6 rechazos en Brenda',await rech(B));
+ // K2b: lo mismo pero Brenda SIN señal al momento del cierre (su copia dice "consumo")
+ id=await canasto('Paciente Prueba 012',[{id:257,q:6}]); await consumo(J,id,{257:2}); await settle(J); await sync(B);
+ await br.ctx.setOffline(true); await B.evaluate(id=>{ A.cxcons({dataset:{id}}); for(const it of S.cx.items) it.q=3 },id);
+ await cerrar(J,id,{257:4}); await settle(J);
+ await B.evaluate(async()=>{ await A.cxsave({dataset:{}}) }); await br.ctx.setOffline(false); await sync(B); await B.waitForTimeout(2500); await sync(B); await sync(J);
+ log('K2b resultado (Brenda sin señal)',await J.evaluate(id=>{const m=S.mov.find(x=>x.id===id);return {estado:m.estado,dev:m.dev,items:m.items.map(i=>[i[0],i[1]]),stock:C.st[257]}},id)); log('K2b rechazos en Brenda',await rech(B));
+ await B.evaluate(()=>{localStorage.setItem('fqs_rech','[]')});
+ // K3: doble toque real (clics) en Guardar cirugía e ingreso
+ await J.evaluate(()=>{ S.view="cx"; S.sub=null; S.cx={...nuevoCx(),paso:"dir",cirujano:"Dr. Prueba A",pac:"Paciente Prueba 013",items:[{id:12,q:2}]}; render() });
+ const n0=await J.evaluate(()=>S.mov.filter(m=>m.t==="cx").length); const btn=J.locator('[data-a="cxsave"]').first(); await btn.dblclick({delay:10}).catch(e=>log('K3 dblclick',String(e).slice(0,80))); await settle(J);
+ log('K3.1 cirugías nuevas tras doble toque en Guardar',await J.evaluate(n0=>S.mov.filter(m=>m.t==="cx").length-n0,n0));
+ await J.evaluate(()=>{ S.view="mas"; S.sub="ing"; S.ing={prov:"GF Sur",remito:"R-DT",prod:12,cant:"7",lote:"",venc:"",precio:""}; render() });
+ const i0=await J.evaluate(()=>S.mov.filter(m=>m.t==="ing").length); await J.locator('[data-a="ingsave"]').first().dblclick({delay:10}).catch(()=>{}); await settle(J);
+ log('K3.2 ingresos nuevos tras doble toque en Guardar ingreso',await J.evaluate(i0=>S.mov.filter(m=>m.t==="ing").length-i0,i0));
+ await J.evaluate(()=>{ S.ing={prov:"GF Sur",remito:"R-DT",prod:12,cant:"7",lote:"",venc:"",precio:""}; render() }); await J.locator('[data-a="ingsave"]').first().click(); await J.waitForTimeout(700); 
+ await J.evaluate(()=>{ S.ing={prov:"GF Sur",remito:"R-DT",prod:12,cant:"7",lote:"",venc:"",precio:""}; render() }); await J.locator('[data-a="ingsave"]').first().click(); await settle(J);
+ log('K3.3 mismo remito, producto y cantidad cargado 2 veces con 1 s de diferencia: ¿avisa?',{ingresosNuevos:await J.evaluate(i0=>S.mov.filter(m=>m.t==="ing").length-i0,i0),toast:await toastTxt(J)});
+ // K4: conteo con datos viejos
+ await sync(B); const s0=(await st(J,[291]))[291].st; await j.ctx.setOffline(true);
+ await B.evaluate(async()=>{ S.cx={...nuevoCx(),paso:"dir",cirujano:"Dr. Prueba A",pac:"Paciente Prueba 014",items:[{id:291,q:5}]}; await A.cxsave({dataset:{}}) }); await settle(B);
+ await J.evaluate(()=>openSheet(shProd(291))); await J.selectOption('#aj-tipo','Conteo de inventario'); await J.fill('#aj-cant','30'); await J.fill('#aj-mot','conteo'); await J.evaluate(async()=>{await A.ajsave({dataset:{id:291}})});
+ await j.ctx.setOffline(false); await sync(J); await settle(J); await sync(J);
+ log('K4 conteo sin señal: se contaron 30 fentanilos (había '+s0+'), otro celular cargó una cirugía de 5',await st(J,[291]));
+ // K5: reenvío de la cola (la misma tanda llega 2 veces al servidor)
+ const ck=(await j.ctx.cookies()).map(c=>c.name+'='+c.value).join('; ');
+ const post=ops=>fetch(BASE+'/api/write',{method:'POST',headers:{'Content-Type':'application/json',Cookie:ck},body:JSON.stringify({ops})}).then(async r=>[r.status,(await r.text()).slice(0,120)]);
+ const ts=new Date().toISOString(); const ops=[{k:'r1',op:'set',col:'mov',id:'sint-reenvio-1',data:{t:'ing',prod:12,cant:10,precio:22,est:1,por:'Johana',ts,prov:'GF Sur',remito:'R-RE',lote:'',venc:''}}];
+ const a1=(await st(J,[12]))[12].st; log('K5.1 primer envío',await post(ops)); log('K5.2 reenvío idéntico',await post(ops)); await sync(J);
+ log('K5.3 agujas: antes, después (esperado +10 una sola vez)',[a1,(await st(J,[12]))[12].st]);
+ // K7: dos celulares reciben la misma orden completa (sin señal)
+ for(const [prod,cant] of [[257,"10"]]){ await J.evaluate(async([prod,cant])=>{ S.ped={prod,cant,prov:"Dnfarma",esp:false}; await A.pedadd() },[prod,cant]); await settle(J) }
+ await J.evaluate(async()=>{ await A.ocnew({dataset:{prov:"Dnfarma"}}) }); await settle(J); const oc=await J.evaluate(()=>S.mov.filter(m=>m.t==="oc").sort((a,b)=>a.ts<b.ts?1:-1)[0].id); await sync(B);
+ const ad0=(await st(J,[257]))[257].st; await j.ctx.setOffline(true); await br.ctx.setOffline(true);
+ for(const P of [J,B]){ await P.evaluate(id=>openSheet(shOc(id)),oc); await P.evaluate(()=>A.rctodo()); await P.evaluate(async id=>{await A.ocrec({dataset:{id}})},oc) }
+ await j.ctx.setOffline(false); await br.ctx.setOffline(false); await sync(J); await sync(B); await settle(J); await settle(B); await sync(J);
+ log('K7 dos celulares reciben la misma orden de 10 adrenalinas',{antes:ad0,despues:(await st(J,[257]))[257].st,recibido:await J.evaluate(id=>ocRec(ocById(id)),oc),estado:await J.evaluate(id=>ocEstado(ocById(id)),oc),rechJ:await rech(J),rechB:await rech(B)});
+ // K8: orden anulada: ¿la hoja sigue ofreciendo recibir?
+ await J.evaluate(async()=>{ S.ped={prod:12,cant:"10",prov:"Icom",esp:false}; await A.pedadd() }); await settle(J); await J.evaluate(async()=>{ await A.ocnew({dataset:{prov:"Icom"}}) }); await settle(J);
+ const oc3=await J.evaluate(()=>S.mov.filter(m=>m.t==="oc").sort((a,b)=>a.ts<b.ts?1:-1)[0].id);
+ await J.evaluate(id=>openSheet(shOc(id)),oc3); await J.fill('#an-mot','error'); await J.evaluate(async id=>{await A.anular({dataset:{id}})},oc3); await settle(J);
+ await J.evaluate(id=>openSheet(shOc(id)),oc3); log('K8 orden ANULADA abierta de nuevo',await J.evaluate(id=>({anulada:!!ocById(id).anul,ofreceRecibir:!!document.querySelector('#rc-q-0'),botonRecepcion:!!document.querySelector('[data-a="ocrec"]'),estadoMostrado:ocEstado(ocById(id)),figuraEnEsperan:ocEsperan().some(o=>o.id===id)}),oc3));
+ require('fs').writeFileSync('/tmp/a2stk_sim3.json',JSON.stringify(R,null,1)); await b.close() })().catch(e=>{console.error('ERROR',e);process.exit(1)});

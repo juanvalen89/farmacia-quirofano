@@ -1,0 +1,56 @@
+{
+ "adm_egreso": "200 {\"done\":[\"k0\"]}",
+ "por_guardado": "Adm Prueba",
+ "circ_egreso": "403 {\"error\":\"Tu usuario no tiene permiso para cargar esto.\"}",
+ "circ_cobroMedico": "403 {\"error\":\"Tu usuario no tiene permiso para cargar esto.\"}",
+ "circ_cierre": "403 {\"error\":\"Tu usuario no tiene permiso para cargar esto.\"}",
+ "dirv_egreso": "403 {\"error\":\"Tu usuario es de solo lectura.\"}",
+ "circ_cx": "200 {\"done\":[\"k0\"]}",
+ "circ_cambiaLoQueSeCobra": "200 {\"done\":[\"k0\"]}",
+ "cx_quedo": {
+  "modP": 1,
+  "fac": 0,
+  "cobra": "Fusavi"
+ },
+ "circ2_ingresoConPrecio": "200 {\"done\":[\"k0\"]}",
+ "adm_valorModulo": "403 {\"error\":\"Tu usuario no tiene permiso para cargar esto.\"}",
+ "adm_pagoNegativo": "200 {\"done\":[\"k0\"]}",
+ "adm_arqueoSinContado": "200 {\"done\":[\"k0\"]}",
+ "adm_cierreDuplicado": [
+  "200 {\"done\":[\"k0\"]}",
+  "200 {\"done\":[\"k0\"]}"
+ ],
+ "jefa_anulaEgresoDeAdm": "403 {\"error\":\"Tu usuario no tiene permiso para cargar esto.\"}",
+ "historial": [
+  {
+   "op": "set",
+   "usuario": "Adm Prueba",
+   "con_antes": false
+  },
+  {
+   "op": "set",
+   "usuario": "Circ Prueba",
+   "con_antes": false
+  },
+  {
+   "op": "update",
+   "usuario": "Circ Prueba",
+   "con_antes": true
+  }
+ ],
+ "columnas": [
+  "col",
+  "id",
+  "data",
+  "seq",
+  "created_at",
+  "updated_at",
+  "hid",
+  "op",
+  "body",
+  "at",
+  "usuario",
+  "ip",
+  "antes"
+ ]
+}

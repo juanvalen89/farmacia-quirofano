@@ -1,0 +1,11 @@
+== escala (1 año)
+{"tLoadMs":267,"apiDocsBytes":1550052,"pedidosDocs":3,"mov":10136,"compute":11,"render_inicio":23,"render_stock":14,"render_pedidos":46,"render_caja":61,"render_mas_cta":22,"render_mas_liq":31,"render_mas_control":24,"render_mas_mov":22}
+== recarga (1 año)
+1ª apertura: {"mov":10136,"ocSig":"OC-0310","stock5":530,"ls":"fq_user:6"} {"registrosEnCopia":10141,"charsCopia":2299897,"seq":"10143"}
+ms para reescribir la copia local completa (1 vez por cada cambio recibido): 21
+después de recargar: {"mov":10136,"synced":true,"ocSig":"OC-0310","stock5":530,"modo":"● En línea · todo guardado"} msHastaVerDatos: 224 bytes /api/docs en la recarga: 54
+== cambio (1 año)
+{"computes":4,"renders":2,"msTotal":94,"mov":10137}
+== CPUx4
+{"tLoadMs":1033,"apiDocsBytes":2524575,"pedidosDocs":3,"mov":10137,"compute":55,"render_inicio":110,"render_stock":60,"render_pedidos":172,"render_caja":240,"render_mas_cta":83,"render_mas_liq":94,"render_mas_control":110,"render_mas_mov":100}
+{"computes":4,"renders":2,"msTotal":470,"mov":10138}

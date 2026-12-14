@@ -1,503 +1,574 @@
-# Auditoría de integridad de datos — Farmacia de Quirófano
+# Auditoría de integridad de datos — Farmacia de Quirófano (segunda auditoría)
 
-Agente 9 (datos) · 2026-12-12 · repo `/home/user/farmacia-quirofano` en el commit 297cc43 (main, PR #37 mergeado) · entorno aislado (base `audit_datos` en 127.0.0.1:5433, server en el puerto 4009, datos sintéticos)
+Agente 9 (integridad de datos) · 2026-12-14 · rama `claude/auditoria-2` (igual a `main`, commit 0b425e4, PR 41 a 53 integrados) · entorno aislado: Postgres 16 local en 127.0.0.1:5433, app en el puerto 4109, bases `a2_dat`, `a2_dat_rech`, `a2_dat_old`, `a2_dat_bk`, `a2_dat_rest`, `a2_dat_restjson`, `a2_dat_cel`. Solo datos sintéticos. No se tocó producción ni ningún sistema externo.
 
 ## Resumen para directores
 
-- **Los datos se guardan bien en el servidor, pero los celulares pueden dejar de ver una parte sin avisar.** Encontré tres caminos comprobados: (1) cuando la copia del celular pasa de ~5 MB, que va a pasar con el uso normal, después de recargar la app muestra solo los registros nuevos y "olvida" el resto (en la prueba mostró 18 movimientos de 4.038); (2) si dos personas guardan casi al mismo tiempo, un celular puede no recibir nunca uno de esos registros; (3) después de restaurar una copia de seguridad, los celulares no ven lo que se carga de ahí en adelante. Esa vista parcial se usa para calcular el stock, la caja y las cuentas de los médicos.
-- **Hoy no hay una copia de seguridad automática probada.** La copia en JSON de `/api/backup` no incluye las fotos de facturas, el historial de cambios ni los accesos de médicos, no tiene botón en la app y no hay con qué restaurarla. El backup diario a la Mac (PR #38) es completo y lo restauré bien en una base de prueba, pero todavía no está mergeado, deja una sola copia en una sola máquina y sin cifrar.
-- **El servidor acepta cualquier cosa.** Aceptó un ingreso sin cantidad, otro con cantidad "muchas" y fechas imposibles. Un solo ingreso sin cantidad deja el stock de ese producto en "NaN" (no es un número) y el producto sale de las alertas de faltante.
-- **"Nada se borra" no está garantizado por el servidor.** Cualquier escritura puede reemplazar un registro entero, vaciarlo o sacarle la anulación. El historial guarda solo el valor nuevo, no quién hizo el cambio.
-- Si un registro tiene un error, la cola del celular puede descartar otro registro que estaba bien, o quedarse trabada diciendo "Sin conexión".
-- Lo urgente es barato: activar y probar el backup (estrategia 3-2-1 por menos de US$ 5 por mes), corregir cómo el celular guarda su copia y ordenar la lectura por secuencia. Son unas 25 a 35 horas de trabajo en total.
+- **La base mejoró de verdad.** De los 18 problemas de la auditoría anterior, 4 quedaron corregidos del todo y 8 en parte. Los dos más graves de mi área ya no se reproducen: la copia del celular ya no se "olvida" los datos al pasar de 5 MB (probé con 24.035 registros y 62 MB: abrió completa y sin conexión), y ya no se pierden registros cuando dos personas guardan a la vez (7.050 escrituras simultáneas, 0 perdidas).
+- **El respaldo funciona, y lo probé completo.** Con el programa de copia del propio proyecto saqué una copia, la restauré en otra base y levanté la app encima: coinciden las 8 tablas, las sumas de plata, los archivos (comparados byte a byte), los usuarios y el acceso de un médico. La copia tardó 0,3 segundos y la restauración 0,15 segundos con 3.911 registros.
+- **Pero no puedo decir "backup probado en producción".** Desde acá no puedo ver si el programa está instalado en la Mac de Juan, si corre todos los días ni qué copias guarda Render. Además es una sola copia, sin cifrar, y si falla solo avisa en la pantalla de esa Mac. **Esto sigue siendo condición para salir** (hallazgo DAT2-01): se cierra con una prueba de 1 a 2 horas sobre la copia real.
+- **Restaurar tiene dos trampas** que el instructivo no menciona: si se restaura con la app encendida, se pierden registros que el celular ya dio por guardados (10 de 60 en la prueba); y un celular que estuvo apagado durante la restauración puede quedar sin ver 100 registros nuevos y mostrando 100 que ya no existen (DAT2-02).
+- **El servidor todavía acepta casi cualquier dato.** La validación nueva viene en modo "solo anotar": de 62 registros inválidos que mandé, guardó los 62. Un ingreso sin cantidad sigue dejando el stock de ese producto en "NaN" (no es un número). Los avisos quedan en una tabla que nadie ve. Aun encendiendo el modo "rechazar", pasan 44 de los 62 (DAT2-03 y DAT2-06).
+- **Encontré dos formas nuevas de perder o duplicar una carga en el celular:** con dos pestañas abiertas sin conexión, una pisa la cola de la otra y una cirugía se pierde sin aviso (DAT2-04); y si se pierde una respuesta del servidor, el celular dice "No se guardó" de una cirugía que sí se guardó, lo que invita a cargarla dos veces (DAT2-05).
+- **Los cierres de semana no están blindados:** dos personas pueden cerrar la misma semana y quedan dos cierres vivos con totales distintos; y un cierre guardado se puede modificar después (DAT2-09).
+- **"Enviar a Xubio" puede mandar dos veces la misma factura** si se toca dos veces seguidas, y cualquier usuario puede usarlo firmando con el nombre de otro (DAT2-11).
+- No encontré ningún P0 reproducido en mi área. Hay 4 hallazgos altos (P1), 13 medios (P2) y 2 bajos (P3).
+- **Nota propuesta: 8 sobre 15.**
 
-## Alcance y método
+## Alcance, método y cobertura real
 
-Leí `server.js` completo (488 líneas), `public/shim.js` completo (130 líneas), las partes de datos de `public/app.html` (alta y modificación de registros, numeración de OC, faltantes automáticos, cálculo de stock, anulaciones, alias de médicos y fotos), `render.yaml`, `README.md` y los 4 archivos del PR #38 (`git show e16d1de:scripts/backup-mac/*`, solo lectura). También revisé la auditoría previa (`/mnt/project-files/auditoria-ux/findings/*.md`).
+Leí completos `server.js` (822 líneas), `validar.js`, `permisos.js`, `public/shim.js`, `public/sw.js`, `xubio.js`, `render.yaml`, `scripts/backup-mac/*` y `README.md`. De `public/app.html` (469 KB) leí las partes de datos: alta y cambio de registros, identificadores, cierres, cálculo de stock y cierre de cirugías. Leí el informe anterior de mi área y el plan de corrección.
 
-Ejecuté estos scripts. Todos están en `/home/user/audit/work/datos/`:
+Scripts ejecutados (todos en `AUDITORIA/scripts/datos/`; salidas en `AUDITORIA/evidencias/datos/`):
 
-| Script | Qué prueba |
-|---|---|
-| `t1_validacion.js` | Registros inválidos mandados por `/api/write`, update sobre un id que no existe, texto con NUL, body que no es JSON |
-| `t2_ui.js` | Efecto de esos registros en la app (Playwright): stock calculado |
-| `t3_seq.js`, `t4_seq_api.js`, `t4b_seq_api_simple.js` | Lectura por `seq` con transacciones que confirman fuera de orden |
-| `t5_lote.js` | Rollback de un lote con una operación inválida en el medio, lote de más de 2 MB |
-| `t6_shim_lote.js` | Cómo maneja `shim.js` ese rechazo (Playwright) |
-| `t7_interrumpido.js` | Corte de red a mitad de "armar OC", caída y reinicio del server, respuesta perdida con reenvío, `set` de un faltante automático desde un celular atrasado |
-| `t8_update.js` | `update` que saca la anulación, `set {}`, contenido de `doc_history`, dos ediciones simultáneas |
-| `t9_seq_restore.js` | Uso de la app sobre las bases restauradas y retroceso de la secuencia |
-| `t10_quota.js`, `t10b.js`, `t11_size.js` | Límite de `localStorage`: copia local que no se guarda y `seq` que sí avanza |
-| `t12_nombres.js` | Relación cargo→médico por nombre en el portal, alias y `anul:null` |
-| `t13_veneno.js` | Un registro que da error 500 traba la cola (Playwright) |
-| `restaurar_json.js` | Restaurador del JSON de `/api/backup`, escrito por mí porque el proyecto no tiene uno |
-
-Además hice backup y restauración reales:
-
-- `pg_dump --format=custom --no-owner --no-privileges` (los mismos parámetros que `backup.sh` del PR #38) → `pg_restore` en una base nueva `audit_datos_restore`. Comparé conteos y md5 de las 5 tablas y levanté la app sobre la base restaurada.
-- `GET /api/backup` con y sin la cookie de Dirección → `restaurar_json.js` en `audit_datos_restore_json`. Comparé conteos y md5 del contenido de `docs`.
-
-## Cobertura
-
-**Lo que audité:** el modelo de almacenamiento (docs jsonb, doc_history, dir_log, medicos, blobs), la validación de `/api/write` y `/m/api/write`, la semántica de set y update, las transacciones, la paginación por `seq`, la concurrencia, la cola sin conexión, las operaciones interrumpidas, las relaciones implícitas, los duplicados, las migraciones, `/api/backup`, el PR #38, y la restauración con las dos vías.
+| Script | Qué prueba | Evidencia |
+|---|---|---|
+| (psql `\d`) | Esquema real de las 10 tablas, restricciones, índices, secuencias | `01_esquema.txt` |
+| `t02_validacion.js` | 62 registros inválidos, uno por tipo, en los dos modos de validación | `02_validacion_registrar.txt`, `02_validacion_rechazar.txt` |
+| `t03_relaciones.js` | Huérfanos, duplicados, anulaciones, `set`/`update`/`create`, reenvío de la cola. Con usuarios personales (adm, circ, jefa) | `03_relaciones.txt` |
+| `t04_concurrencia.js` | Escrituras simultáneas con y sin `prev`, candado, sondeo `since` bajo carga, numeración de OC, cierres dobles | `04_concurrencia.txt` |
+| `t05_interrumpido.js` | `kill -9` en medio de un lote de 3.000 registros y de una subida de 7 MB; archivos huérfanos | `05_interrumpido.txt` |
+| `t06_celular.js` | El `shim.js` real en Chromium (Playwright): lotes, respuesta perdida, dos pestañas, almacenamiento lleno, copia en IndexedDB, stock NaN, reloj mal puesto | `06_celular.txt` |
+| `t07_historial_lotes.js` | Lotes todo o nada (`/api/write` y `/m/api/write`), contenido del historial, reconstrucción a una fecha, tamaño | `07_historial_lotes.txt` |
+| `t08_xubio_doble.js` | Doble envío a Xubio contra un Xubio **falso local** (127.0.0.1:41091) | `08_xubio_doble.txt` |
+| `t09_migraciones.sh` | Arranque de la versión actual sobre una base creada con la versión del 12/12 (commit 297cc43, extraída con `git archive` a `/tmp`), tres arranques seguidos, marcha atrás | `09_migraciones.txt` |
+| `t10_sembrar.js`, `huella.sh`, `t11_backup_restauracion.sh`, `restaurar_json.js` | Prueba completa de respaldo y restauración por las dos vías | `11_backup_restauracion.txt` |
+| `t12_restaurar_encima.sh` | Restaurar con `--clean` sobre una base en uso, con la app encendida y un celular escribiendo | `12_restaurar_encima.txt` |
+| (inline) | Códigos de error de la cola: NUL, JSON roto, 2,2 MB, `update` sobre id inexistente | `13_errores_cola.txt` |
 
 **Lo que NO pude auditar:**
-- Datos ni volumen reales de producción. Prohibido por el brief, así que no sé cuántos registros hay hoy ni cuánto falta para el límite de DAT-01.
-- La configuración real de Render: si el plan de Postgres tiene backups o recuperación a un momento dado (PITR) activos, qué versión de Postgres usa y cuánto disco ocupa.
-- Safari en iPhone. Probé solo Chromium; el límite de `localStorage` y el borrado automático de iOS los infiero de la documentación.
-- La UI completa de cada formulario, para saber si el formulario mismo deja guardar una cantidad vacía. Usé la API y el objeto `db` del shim, que es exactamente lo que usa la app.
-- El service worker sin conexión (le toca a otro agente).
-- Varios hallazgos son de lectura de código y están marcados como "Riesgo potencial" o "(inferido)".
 
-## Hallazgos (ordenados por gravedad)
+- **Producción.** No vi datos reales ni su volumen. No sé si el backup de la Mac está instalado, si corrió, cuántas copias hay ni si alguna vez se restauró una.
+- **Render.** No pude verificar qué backups da el plan de la base de `render.yaml` (`plan: 0.1c-256mb`, disco de 1 GB), si la recuperación a un momento dado está activa, cuántos días guarda, ni la versión de Postgres de producción (el `pg_dump` de la Mac tiene que ser igual o más nuevo). Eso se mira en el panel de Render.
+- **Safari en iPhone.** Probé solo Chromium. El borrado automático de datos de iOS (sitios no instalados que pasan días sin usarse) no lo pude reproducir: lo dejo como riesgo.
+- **Xubio real.** No sé si Xubio rechaza un comprobante repetido por `externalId` o por número. Mi prueba usa un servidor falso.
+- **Dos cierres vivos en pantalla.** Probé por la API que se guardan los dos; el efecto en pantalla lo deduzco del código (`cierreDe` toma el más nuevo).
+- **Volumen grande.** No medí el respaldo con una base de cientos de MB de fotos; los tiempos que informo son de una base de 2,4 MB.
 
-Resumen: **P0: 2 · P1: 6 · P2: 6 · P3: 4** (18 hallazgos).
+## Estado de los hallazgos de la auditoría anterior
 
----
+| ID anterior | Estado | Evidencia en una línea |
+|---|---|---|
+| DAT-01 copia local >5 MB abre vacía (C-03) | **CORREGIDO** | `06_celular.txt` §5: 24.035 registros, 62,4 MB en IndexedDB; recarga sin conexión muestra 24.035 de 24.035; nada en `localStorage`. |
+| DAT-02 sin backup probado; JSON incompleto (C-04) | **PARCIAL** | `backup.sh` ya está en `main` y lo restauré idéntico (`11_…txt` §4). Falta la prueba en producción (DAT2-01). El JSON sigue sin archivos, historial, usuarios ni médicos (DAT2-14). |
+| DAT-03 se pierde un cambio si confirman fuera de orden | **CORREGIDO** | `04_concurrencia.txt` §7 y §8: 40 lotes en 40 bloques contiguos; 7.050 escritos, 2.365 lecturas, "NUNCA vistos: 0". Solo queda el caso de escribir por fuera de la app (§9). |
+| DAT-04 un rechazo descarta un registro válido | **PARCIAL** | Ahora aísla el malo y lo informa al servidor (`doc_history` col `rechazo`). Sigue: el segundo toque borra los apartados del celular y no hay pantalla para verlos. Nuevo: falso "No se guardó" (DAT2-05). |
+| DAT-05 el servidor no valida | **PARCIAL** | Existe `validar.js`, pero por defecto solo anota: 62 de 62 aceptados, stock NaN (DAT2-03). En modo rechazar: 18 de 62 (DAT2-06). |
+| DAT-06 `set` reemplaza, `update` desanula, historial pobre | **PARCIAL** | `set` sobre existente → 409; quitar anulación → 409; historial con usuario, IP y valor anterior. Sigue: `update` reescribe todo, incluso autor y registros anulados (DAT2-07). |
+| DAT-07 restaurar deja ciegos a los celulares | **PARCIAL** | Un celular al día recibe `reset:true` y relee todo. Uno que vuelve tarde no: pierde 100 de 150 (DAT2-02). |
+| DAT-08 backup a la Mac: una copia, sin cifrar, sin alerta | **SIGUE** | `backup.sh` igual al del PR 38: cabecera `PGDMP` legible, 0 avisos fuera de la Mac, 0 pruebas de restauración (`11_…txt` §2 y §8). |
+| DAT-09 un 500/413 traba la cola | **CORREGIDO** | `13_errores_cola.txt`: NUL → 400, JSON roto → 400, 2,2 MB → 413; `shim.js:124-128` aparta 400/403/409/413 y los 500 repetidos. |
+| DAT-10 flujos de varias escrituras no atómicos | **SIGUE** | `06_celular.txt` §1: 4 escrituras de un mismo toque viajan en 2 pedidos [1,3]; con corte queda la orden sin renglones (DAT2-12). |
+| DAT-11 relaciones por nombre | **SIGUE** | Cargo a "dr. prueba  a" aceptado; hay padrón de proveedores pero las facturas siguen apuntando por nombre (DAT2-08). |
+| DAT-12 número de OC en el celular | **CORREGIDO** | 30 altas simultáneas con el mismo número pedido → 30 números distintos (`04_…txt` §5). Queda un detalle menor: huecos (DAT2-19). |
+| DAT-13 fotos en Postgres de 1 GB, sin control de huérfanos | **PARCIAL** | Hay cuota diaria por persona. Siguen los huérfanos y las referencias rotas (DAT2-16). |
+| DAT-14 registros colgados | **SIGUE** | El servidor anula una factura con pagos y acepta "recibir" una orden anulada (`03_…txt` §1 y §5). La app lo frena solo en pantalla (DAT2-08). |
+| DAT-15 `update` sobre id inexistente crea un registro a medias | **SIGUE** | `13_errores_cola.txt`: 200 → crea `{"monto": 5}`. En modo rechazar además saltea los campos obligatorios (DAT2-06). |
+| DAT-16 hora y autor del celular; backup con clave común | **PARCIAL** | `/api/backup` → 403 sin clave de Dirección. La firma se corrige solo en `set`; fecha y hora siguen siendo las del celular (DAT2-15). |
+| DAT-17 migraciones sin versionar | **SIGUE** | Son idempotentes (esquema idéntico tras 3 arranques) pero no hay número de versión (DAT2-19). |
+| DAT-18 `DELETE` físico de accesos de médicos, sin autor | **PARCIAL** | Ahora deja una fila `quitar-acceso` en el historial, pero con usuario e IP vacíos (DAT2-13). |
 
-### DAT-01 — Cuando la copia local pasa de ~5 MB, la app "olvida" en silencio todo lo anterior al recargar
+Resumen: **4 corregidos, 8 parciales, 6 siguen** (de 18).
+
+## Prueba completa de respaldo y restauración
+
+Evidencia: `evidencias/datos/11_backup_restauracion.txt` y `12_restaurar_encima.txt`.
+
+**Datos sembrados** (base `a2_dat_bk`): 3.911 registros de 11 tipos, 4.041 filas de historial (con 120 cambios y 40 anulaciones), 6 archivos (1 PDF y 5 fotos, 1,95 MB), 10 usuarios (3 con clave y sesión abierta), 1 acceso de médico, 3 renglones del tablero de Dirección, 8 órdenes de compra.
+
+**Vía 1: `pg_dump` con el `backup.sh` del proyecto → `pg_restore` (FUNCIONA)**
+
+| Paso | Comando | Tiempo | Resultado |
+|---|---|---|---|
+| 1. Copia, con la app encendida | `DATABASE_URL=… bash backup.sh --ya` | 302 ms | Archivo `.dump` de 2,4 MB con 10 tablas y 5 secuencias. Sin cifrar. |
+| 2. Base nueva | `createdb a2_dat_rest` | — | — |
+| 3. Restauración (como dice `LEEME.md`) | `pg_restore --no-owner --dbname=…/a2_dat_rest archivo.dump` | 150 ms | Salida 0, sin errores. |
+| 4. Comparación | `huella.sh` en las dos bases | — | **Idénticas**: mismo conteo y mismo md5 en `docs`, `doc_history`, `blobs`, `usuarios`, `sesiones`, `medicos`, `dir_log`; mismas secuencias (`doc_seq` 4151, `oc_seq` 8); mismas sumas (egresos $ 9.322.840,00 · facturas $ 72.779.700,00 · ingresos $ 150.180.000,00 · cobros a médicos $ 58.979.850,00 · pagos $ 18.090.000,00). |
+| 5. App sobre la base restaurada | `up.sh a2_dat_rest` | <1 s | "Base lista". Lee 3.911 registros. La sesión personal anterior sigue valiendo. PDF y foto con el mismo sha256 que el original. El código del médico entra. El tablero de Dirección trae sus 3 renglones. |
+
+**Vía 2: JSON de `/api/backup` (INCOMPLETA y sin procedimiento)**
+
+- Pide la clave de Dirección (403 sin ella): bien.
+- Trae solo `docs` y `dir`. **No trae** archivos, historial, usuarios, sesiones, accesos de médicos ni ajustes.
+- El proyecto **no tiene herramienta para restaurarlo**. Usé `restaurar_json.js`, escrito para esta auditoría (570 ms).
+- Resultado: los 4.011 registros vuelven con el mismo contenido, pero las 600 facturas apuntan a fotos que ya no existen, el historial queda en 0, hay 0 usuarios con clave y 0 accesos de médicos, y la secuencia retrocede de 4.251 a 4.011.
+- El `README.md` (línea 9) la llama "copia de seguridad completa". No lo es.
+
+**Qué falta para poder decir "backup probado" en producción**
+
+1. Que Juan muestre que `instalar.command` corrió: `~/Backups/Farmacia/backup.log` con renglones "OK" de los últimos días.
+2. Tomar la copia más nueva de producción y restaurarla en una base de prueba (los pasos 2 a 5 de arriba). Comparar conteos contra producción. Guardar el resultado con fecha.
+3. Confirmar en el panel de Render qué copias propias tiene la base, por cuántos días, y si la recuperación a un momento dado está activa. **No lo puedo verificar desde acá.**
+4. Sumar una segunda copia fuera de la Mac, cifrada, y un aviso que no dependa de mirar esa pantalla.
+5. Escribir el instructivo de restauración completo (ver DAT2-02): parar la app, restaurar, adelantar la secuencia, arrancar.
+6. Repetir la prueba una vez por mes.
+
+## Hallazgos actuales
+
+Resumen: **P0: 0 · P1: 4 · P2: 13 · P3: 2** (19 hallazgos).
+
+### DAT2-01 — El backup de producción sigue sin evidencia: una sola copia, sin cifrar, sin alerta y sin prueba de restauración
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Sincronización (`shim.js`), todos los módulos |
+| Identificador | DAT2-01 |
+| Agente | Integridad de datos (9) |
+| Módulo | Backups (`scripts/backup-mac/`) |
+| Tipo | Riesgo potencial (las carencias del script están comprobadas) |
+| Gravedad | P1 alto. **Condición de salida a producción** (ver "Bloqueos"). |
+| Probabilidad | Baja para un desastre total. Media para que la copia deje de hacerse sin que nadie lo note. |
+| Descripción | El programa de copia ya está en `main` y funciona (lo probé). Pero: (a) no hay evidencia de que esté instalado y corriendo; (b) guarda una sola copia, en una sola Mac; (c) el archivo no está cifrado y tiene datos de pacientes, sueldos y claves en forma de huella; (d) usa la dirección de la base con permiso total de escritura; (e) si falla, solo muestra una notificación en esa Mac; (f) el control mira el índice del archivo, no restaura ni cuenta; (g) guarda 30 copias diarias y nada más viejo. |
+| Evidencia concreta | `11_backup_restauracion.txt` §2: `¿cifrado?: PGDMP (cabecera PGDMP legible = sin cifrar)`. §8: `base inaccesible → salida 1 · ERROR: pg_dump falló` · `aviso fuera de la Mac …: 0` · `prueba automática de restauración en el script: 0`. |
+| Archivo y ubicación | `scripts/backup-mac/backup.sh:26-28` (aviso), `:55-60` (copia y control), `:65` (retención); `config:6-8`; `LEEME.md:22-28`. |
+| Pasos para reproducir | `cd AUDITORIA/scripts/datos && DB=a2_dat_bk node t10_sembrar.js && ./t11_backup_restauracion.sh` |
+| Resultado esperado | Tres copias en dos lugares, una fuera de la clínica; cifradas; con usuario de solo lectura; restauración probada cada mes; aviso por mail si pasan 36 horas sin copia. |
+| Resultado observado | Una copia, sin cifrar, con credencial total, sin aviso remoto y sin prueba. En producción: no verificable desde acá. |
+| Impacto operativo | Si la Mac está apagada, de viaje o se rompe, no hay copia y nadie se entera. |
+| Impacto económico | Perder la base es perder caja, cuentas de médicos, deudas con proveedores y comprobantes. Muy alto. |
+| Solución propuesta | 1) Hacer la prueba real descripta arriba y guardarla. 2) Usuario de base `backup_ro` solo con lectura. 3) Cifrar con `age` o `gpg` antes de guardar. 4) Segunda copia en un depósito externo de bajo costo. 5) Retención 7 diarias + 4 semanales + 12 mensuales. 6) Aviso por mail si falta la copia del día. 7) Restauración mensual automática con conteos. |
+| Complejidad (horas) | 1 a 2 h la prueba real; 4 a 6 h el resto. |
+| Verificación de la corrección | Renglón mensual "restauración OK, conteos iguales" en el registro; el `.dump` no se abre sin clave. |
+| Estado vs auditoría anterior | Sigue (DAT-02 y DAT-08; bloqueante C-04). |
+
+### DAT2-02 — Restaurar una copia: el instructivo no dice que hay que parar la app, y los celulares que vuelven tarde quedan con datos mezclados
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-02 |
+| Agente | Integridad de datos (9) |
+| Módulo | Restauración, sincronización (`seqAtras`) |
 | Tipo | Error comprobado |
-| Gravedad | P0 Crítico |
-| Probabilidad | Alta. Es cuestión de tiempo y de volumen: el límite medido es de ~5,2 millones de caracteres, unos 5.000 a 7.000 registros de ~0,7 a 1 KB. |
-| Descripción | `shim.js` guarda toda la base en `localStorage` (`fqs_cache`) y aparte el número de secuencia (`fqs_seq`). `put()` se traga los errores. Cuando la copia supera el cupo del navegador, `fqs_cache` no se guarda pero `fqs_seq` sí. Al recargar, la app arranca con una copia vacía o vieja y le pide al servidor solo lo posterior a `seq`. Todo lo anterior desaparece de ese celular sin ningún aviso. Lo mismo pasa con la cola `fqs_pend` si el cupo está lleno: los registros cargados sin conexión no quedan guardados. |
-| Evidencia | `t10b.js` con 4.038 docs (38 MB): después de la primera carga, `localStorage` tiene solo `['fqs_seq']` y no tiene `fqs_cache`. `t10_quota.js`, después de recargar: `{ cache_chars: 3570, seq: '"4170"', mov: 18 }`. Es decir, la app muestra **18 movimientos de 4.038**. `t11_size.js`: el límite medido en Chromium es de `5234375` caracteres; una cirugía de plástica con 15 insumos ocupa unos 692 bytes. |
-| Archivo y ubicación | `public/shim.js:11` (`put` con `catch(e){}`), `:45-48` (guarda la copia y después `seq`), `:73-74` (cola) |
-| Pasos para reproducir | 1) Tener más de ~5 MB de datos (con un lote de prueba alcanza). 2) Abrir la app y esperar que sincronice. 3) Recargar. 4) Comparar `S.mov.length` con `count(*)` de `docs`. |
-| Resultado esperado | Si la copia no entra, no avanzar `seq` (o releer todo) y avisar. |
-| Resultado observado | `seq` avanza y la app muestra solo los registros posteriores. El stock, la caja y las cuentas de médicos se calculan con datos parciales. |
-| Impacto operativo | Stock, alertas de faltante, numeración de OC, caja y liquidaciones equivocados en el celular afectado. Encima, ese celular puede generar escrituras basadas en esa vista: faltantes automáticos y números de OC repetidos. |
-| Impacto económico | Liquidaciones y saldos de médicos o proveedores mal calculados, compras dobles o faltantes. No se puede cuantificar sin el volumen real. |
-| Solución propuesta | 1) Pasar la copia local a IndexedDB (cupo de cientos de MB). 2) Mientras tanto: si `put(LS_CACHE)` falla, no guardar `seq` (o guardar `seq="0"`) y mostrar un aviso. 3) Guardar copia y `seq` juntos, en una sola clave o en una sola transacción de IndexedDB. 4) Al arrancar, si hay `seq` pero no hay copia, leer desde 0. |
-| Complejidad | Media: 6 a 10 h (IndexedDB). El parche mínimo, 1 h. |
-| Verificación de la corrección | Repetir `t10_quota.js` con más de 6 MB de datos: después de recargar, `S.mov.length` tiene que ser igual a `count(*)`. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
+| Gravedad | P1 alto |
+| Probabilidad | Baja (solo si alguna vez se restaura). Ese día, alta. |
+| Descripción | Dos problemas. **(a)** `LEEME.md` indica restaurar sobre la base de Render con `--clean` y no dice que hay que parar la app. Con la app encendida, lo que se guarda mientras corre la restauración se borra, aunque el celular ya recibió "guardado" y lo sacó de su cola. **(b)** El servidor detecta la restauración solo si el celular pide un número de secuencia mayor al actual. Si después de restaurar se cargan más registros que los que se perdieron, un celular que estuvo apagado ya no recibe el aviso: no ve los registros nuevos que cayeron en los números "repetidos" y sigue mostrando los que ya no existen. |
+| Evidencia concreta | `12_restaurar_encima.txt`: `respuestas que recibió el celular …: 59 200, 1 401` · `de los 60 escritos durante la restauración quedaron 50`. `11_…txt` §6: `celular al día (since=4251, la base restaurada va por 4151): {"reset":true…} ← BIEN` y luego `reset: false · recibe 50 de los 150 nuevos → NO VE 100 y conserva en pantalla los 100 registros posteriores a la copia`. |
+| Archivo y ubicación | `server.js:347-351` (`seqAtras`), `:412`; `scripts/backup-mac/LEEME.md:22-28`; `README.md:70-72`. |
+| Pasos para reproducir | `./t11_backup_restauracion.sh` (sección 6) y `./t12_restaurar_encima.sh`. |
+| Resultado esperado | Después de restaurar, todos los celulares releen todo, vuelvan cuando vuelvan. Ninguna escritura confirmada se pierde en silencio. |
+| Resultado observado | 10 escrituras confirmadas perdidas; un celular con 100 registros de menos y 100 fantasmas, sin aviso. |
+| Impacto operativo | Después de un desastre, cada celular puede mostrar stock, caja y cuentas distintos. Ese celular puede además escribir sobre registros que no existen. |
+| Impacto económico | Saldos de médicos y de proveedores distintos según quién mire, justo después de una recuperación. |
+| Solución propuesta | 1) Guardar un identificador de "época" de la base (una fila en `ajustes`, que cambia en cada restauración) y devolverlo en `/api/docs`; si no coincide con el del celular, releer todo. 2) En el instructivo: suspender el servicio en Render, restaurar, ejecutar `SELECT setval('doc_seq', (SELECT max(seq) FROM docs) + 1000000)`, cambiar la época, reanudar. 3) Usar `--clean --if-exists`. |
+| Complejidad (horas) | 3 a 4 h |
+| Verificación de la corrección | `t11` §6 debe dar `reset: true` en el segundo caso; `t12` con el servicio parado debe dar 0 respuestas 200 perdidas. |
+| Estado vs auditoría anterior | Sigue (DAT-07, parcial). La parte (a) es nueva. |
 
-### DAT-02 — No hay ninguna copia de seguridad automática probada en main; `/api/backup` es incompleto y no tiene cómo restaurarse
+### DAT2-03 — La validación del servidor viene apagada: guardó los 62 registros inválidos y el stock sigue quedando en "NaN"
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Backups |
-| Tipo | Riesgo potencial (las carencias del JSON están comprobadas) |
-| Gravedad | P0 Crítico |
-| Probabilidad | Baja para un desastre total; Media para necesitar volver atrás un cambio masivo o un error. |
-| Descripción | En main, el único respaldo es `GET /api/backup`. Exporta `docs` (y `dir_log` solo con la cookie de Dirección). **No incluye** `blobs` (fotos y PDF de facturas y documentos de médicos), `doc_history`, `medicos` ni la secuencia. No tiene botón en la app: solo figura en el README (l. 8). Nadie lo descarga en forma automática y el proyecto no tiene una herramienta de restauración. No pude verificar desde acá qué backups da el plan de Render (`render.yaml`: `plan: 0.1c-256mb`, `diskSizeGB: 1`). |
-| Evidencia | `backup_con_dir.json`, claves `['exportado','docs','dir']`, 4.038 docs. Restaurado con `restaurar_json.js` (resultado en DAT-05): `docs 4038 · doc_history 0 · dir_log 1 · medicos 0 · blobs 0 · doc_seq 4038`, contra el origen `docs 4038 · doc_history 4085 · dir_log 1 · medicos 1 · blobs 1 · doc_seq 4134`. Contenido de `docs`: md5 igual. |
-| Archivo y ubicación | `server.js:404-410`. `README.md:8`. `app.html`: 0 apariciones de `api/backup` ni de "backup". |
-| Pasos para reproducir | `curl -H "cookie: fq=..." :4009/api/backup` → `restaurar_json.js` → comparar conteos. |
-| Resultado esperado | Copia diaria automática, completa, fuera de Render, cifrada y con restauración probada. |
-| Resultado observado | Copia manual, parcial, sin restaurador y sin prueba. |
-| Impacto operativo | Si se pierde o se corrompe la base, se pierden las fotos de comprobantes, el historial de auditoría y los códigos de médicos (hay que regenerar y repartir todos). Volver atrás un error masivo depende de lo que tenga Render. |
-| Impacto económico | Pérdida de la contabilidad de caja, de las cuentas corrientes de médicos y de los comprobantes que respaldan pagos. Muy alto. |
-| Solución propuesta | Mergear el PR #38 con los ajustes de DAT-08 y sumar una copia fuera de la Mac (sección Recomendaciones, estrategia 3-2-1). Confirmar en el panel de Render si hay PITR o backups y por cuántos días. Dejar `/api/backup` como exportación de lectura (o restringirlo a Dirección, ver DAT-16), no como backup. |
-| Complejidad | Baja: 3 a 5 h (mergear el PR #38, el job a la nube y una prueba mensual). |
-| Verificación de la corrección | Restaurar el último backup en una base de prueba una vez por mes y comparar conteos de las 5 tablas y `last_value` de `doc_seq` (procedimiento de esta auditoría). |
-| Estado vs auditoría previa / PR abierto | Nuevo. Lo mitiga el PR #38 (sin mergear). |
-
-### DAT-03 — Lectura incremental por `seq`: un celular puede no recibir nunca un registro si dos escrituras confirman fuera de orden
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Sincronización (`/api/docs`, `/m/api/docs`) |
+| Identificador | DAT2-03 |
+| Agente | Integridad de datos (9) |
+| Módulo | `validar.js`, `/api/write`, stock |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Baja a Media: hace falta que dos escrituras coincidan en milisegundos con una lectura en el medio. Hay polling cada 5 s en cada celular. |
-| Descripción | El número `seq` se asigna con `nextval` al insertar, pero se vuelve visible recién en el COMMIT. Si la transacción A toma seq 28 y la B toma seq 29 y confirma antes, un celular que lee en ese momento recibe 29 y guarda `seq=29`. Cuando A confirma, ese celular ya no la pide nunca (`seq > 29`). Como `seq` se guarda en `localStorage`, el faltante es permanente hasta que alguien modifique ese registro o se borren los datos del navegador. |
-| Evidencia | `t3_seq.js`: `poll 1 (since=27) -> ['dat-seq-RAPIDA'] nuevo seq 29` / `poll 2 tras confirmar la lenta (since=29) -> []`; en la base, `dat-seq-LENTA|28`. Solo con tráfico de la app (`t4_seq_api.js`, 3 celulares, uno con lotes de 50): `escritos 2800 en base 2800 ... NUNCA vistos 974`. Con escrituras de 1 registro (`t4b`): `escritos 1200 ... NUNCA vistos 2`. |
-| Archivo y ubicación | `server.js:261-264` y `:279-283` (`seq = nextval` dentro de la transacción). `server.js:440-445` (portal). `shim.js:43-48`. |
-| Pasos para reproducir | `node t3_seq.js` (determinístico) o `node t4b_seq_api_simple.js`. |
-| Resultado esperado | Todo registro confirmado llega a todos los celulares. |
-| Resultado observado | Un celular se queda sin el registro para siempre, sin aviso. |
-| Impacto operativo | Una cirugía, un ingreso o un pago que se ve en un celular y no en otro. Stock y caja distintos según quién mire. |
-| Impacto económico | Diferencias de caja o de cuentas de médicos difíciles de rastrear. |
-| Solución propuesta | Serializar la asignación de `seq` con `SELECT pg_advisory_xact_lock(42)` al inicio de cada transacción de escritura (`/api/write`, `/m/api/write`, alta de médico), para que el orden de `seq` sea el orden de COMMIT. Con este tráfico, el costo es despreciable. Como red de seguridad, una relectura completa (`since=0`) una vez por día o al abrir la app. Alternativa: leer con un margen (`since = seq - N`) y deduplicar. |
-| Complejidad | Baja: 2 a 3 h. |
-| Verificación de la corrección | `t4_seq_api.js` y `t3_seq.js` tienen que dar "NUNCA vistos 0". |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
+| Gravedad | P1 alto |
+| Probabilidad | Media: una versión vieja de la app abierta en un celular, un error de programación futuro, o cualquier persona con sesión usando la API. |
+| Descripción | `validar.js` trabaja por defecto en modo "registrar": guarda igual y anota el problema en `doc_history` (col `validacion`). `render.yaml` no define la variable `VALIDACION`, así que producción está en ese modo salvo que se haya cargado a mano. Los avisos no se ven en ninguna pantalla ni reporte. Un ingreso sin cantidad sigue rompiendo el stock del producto. |
+| Evidencia concreta | `02_validacion_registrar.txt`: `ACEPTADOS: 62 RECHAZADOS: 0 de 62` · `avisos de validación anotados en doc_history: 18`. `06_celular.txt` §6: `stock del producto 1 en la app: NaN (Abbocath Jelco Nº 14)`. `grep -c "doc_history" public/app.html` → 0. |
+| Archivo y ubicación | `validar.js:44`; `server.js:485-491`; `render.yaml:10-28` (sin `VALIDACION`); `public/app.html:386` y `:981` (`st[m.prod]+=m.cant`). |
+| Pasos para reproducir | `./up.sh a2_dat && node t02_validacion.js registrar`; `node t06_celular.js` con `SOLO=6`. |
+| Resultado esperado | El registro inválido se rechaza con el motivo, o como mínimo alguien revisa los avisos cada día. |
+| Resultado observado | Se guarda todo. Stock "NaN": ese producto deja de aparecer en las alertas de faltante. |
+| Impacto operativo | Faltantes que no se piden; fechas imposibles que caen fuera de todos los listados; totales que no cierran. |
+| Impacto económico | Quiebre de stock de insumos de quirófano; cajas y liquidaciones con montos de texto o negativos. |
+| Solución propuesta | 1) Revisar hoy la tabla: `SELECT at, id, body FROM doc_history WHERE col='validacion' ORDER BY hid DESC`. 2) Si los avisos son pocos, poner `VALIDACION=rechazar` en `render.yaml`. 3) Mientras tanto, mostrar los avisos en Más › Usuarios y permisos. 4) En la app, usar `(+m.cant||0)` en el cálculo de stock para que un dato malo no contamine el resto. |
+| Complejidad (horas) | 1 h encender; 3 h la pantalla de avisos. |
+| Verificación de la corrección | `t02_validacion.js` debe rechazar al menos los 18 casos con regla; `t06` §6 debe dar un número. |
+| Estado vs auditoría anterior | Sigue (DAT-05, parcial). |
 
-### DAT-04 — Un rechazo (400) dentro de un lote descarta un registro válido; cerrar el aviso borra los rechazados para siempre
+### DAT2-04 — Con dos pestañas abiertas sin conexión, una pisa la cola de la otra y un registro se pierde sin aviso
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Cola sin conexión (`shim.js`) |
+| Identificador | DAT2-04 |
+| Agente | Integridad de datos (9) |
+| Módulo | Cola sin conexión (`public/shim.js`) |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Baja hoy, porque el servidor casi no valida. **Alta en cuanto se agregue validación** (DAT-05). |
-| Descripción | `flush()` manda hasta 50 registros juntos. El servidor procesa el lote en una transacción: si uno es inválido, hace ROLLBACK de todos y responde 400 (eso está bien). Pero el shim supone que el culpable es siempre `pend[0]`: lo mueve a "rechazados" y reintenta. Así va descartando, uno por uno, todos los registros válidos que estaban antes del inválido. Además, el segundo toque en la franja roja hace `rech = []` y los rechazados se pierden sin que quede copia en ningún lado. |
-| Evidencia | `t5_lote.js`: lote A(ok)·B(op inválida)·C(ok) → `400`, `en base: 0` (el rollback funciona). `t6_shim_lote.js`: pendientes `['dat-shim-1','dat shim 2 invalido','dat-shim-3']` → rechazados `['dat-shim-1','dat shim 2 invalido']`, en el servidor solo `dat-shim-3`. El válido `dat-shim-1` quedó como "No se guardó". Después del segundo toque: `rech tras 2º toque: []`. |
-| Archivo y ubicación | `shim.js:58` (lote de 50), `:67` (`rech.push(pend[0]); pend.shift()`), `:113` (`rech = []`). `server.js:276-277`, `:289`. |
-| Pasos para reproducir | `node t6_shim_lote.js`. |
-| Resultado esperado | Rechazar solo el registro inválido; guardar los demás; conservar los rechazados hasta que se recarguen. |
-| Resultado observado | Se rechaza un registro válido y el aviso se puede cerrar perdiendo el dato. |
-| Impacto operativo | Una cirugía o un pago "no guardado" que la circulante tiene que volver a cargar de memoria, o que se pierde si cierra el aviso. |
-| Impacto económico | Consumos o pagos que no se registran. |
-| Solución propuesta | Servidor: devolver `{error, k}` con el registro culpable (o validar todo antes del BEGIN y devolver la lista de inválidos). Shim: sacar a rechazados solo ese `k`; si no viene `k`, reintentar de a uno. No borrar rechazados al tocar: moverlos a una lista "vistos" que se pueda exportar o mandar a Juan. **Hacer esto antes de agregar validación en el servidor.** |
-| Complejidad | Baja: 2 a 4 h. |
-| Verificación de la corrección | `t6_shim_lote.js`: en el servidor tienen que quedar `dat-shim-1` y `dat-shim-3`, y en rechazados solo el inválido. |
-| Estado vs auditoría previa / PR abierto | Ya reportado (P05/B9: "descarta en silencio"). Se corrigió en parte: ahora avisa. **Sigue** el descarte del registro equivocado y el borrado al cerrar el aviso. |
+| Gravedad | P1 alto |
+| Probabilidad | Baja a media: hace falta estar sin wifi y tener la app abierta dos veces en el mismo equipo (dos pestañas en la computadora de administración, o la app instalada y además el navegador en un celular). |
+| Descripción | Cada pestaña lee la cola pendiente una sola vez, al abrir, y después la guarda entera cada vez que agrega algo. La segunda pestaña no sabe lo que agregó la primera y lo pisa. Si las dos se cierran antes de que vuelva la conexión, lo de la primera desaparece. La app había dicho "guardado en este celular". |
+| Evidencia concreta | `06_celular.txt` §3: `pestaña 1 cargó t1, pestaña 2 cargó t2 → cola guardada en el celular: ["set:t2"]` · `se cierran las dos y se vuelve a abrir con wifi → en el servidor: t2 → la cirugía t1 SE PERDIÓ sin aviso`. |
+| Archivo y ubicación | `public/shim.js:59` (lee una vez), `:150-151` (`pend.push(o); put(LS_PEND, pend)`), `:107`, `:133`. |
+| Pasos para reproducir | `./up.sh --nueva a2_dat_cel && SOLO=3 DB=a2_dat_cel node t06_celular.js` |
+| Resultado esperado | Las dos pestañas comparten la misma cola; no se pierde nada. |
+| Resultado observado | Se pierde la carga de una pestaña. |
+| Impacto operativo | Una cirugía, un ingreso o un pago cargados sin conexión que nunca llegan. |
+| Impacto económico | Consumos no facturados al médico o pagos no registrados. |
+| Solución propuesta | Antes de cada guardado, volver a leer la cola del almacenamiento y unir por la clave `k`; o mejor, mover la cola a IndexedDB con una fila por registro; y escuchar el evento `storage` para refrescar la cola en memoria. Alternativa simple: usar `navigator.locks` para que solo una pestaña escriba. |
+| Complejidad (horas) | 3 a 5 h |
+| Verificación de la corrección | `t06` §3 debe terminar con `t1,t2` en el servidor. |
+| Estado vs auditoría anterior | Nuevo (el defecto existía; no se había probado). |
 
-### DAT-05 — El servidor no valida el contenido: acepta registros sin cantidad, con cantidad de texto o fechas imposibles, y eso rompe el stock
+### DAT2-05 — Si se pierde una respuesta del servidor, el celular dice "No se guardó" de una cirugía que sí se guardó
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | `/api/write`; stock, caja y liquidaciones |
+| Identificador | DAT2-05 |
+| Agente | Integridad de datos (9) |
+| Módulo | Cola sin conexión (`shim.js`) y `/api/write` |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media: por la API con la clave común, por un error de la app, por importaciones o por versiones viejas en caché. |
-| Descripción | Solo se valida `col`, el formato del `id` y que `data` sea un objeto. No se controlan tipo `t`, campos obligatorios, números, fechas, producto existente, usuario (`por`) ni hora (`ts`, que la pone el celular). Un ingreso sin `cant` hace `st[prod] += undefined` y deja el stock en NaN. Como `NaN < mínimo` da falso, el producto **desaparece de las alertas de faltante**. |
-| Evidencia | `t1_validacion.js`: respuesta 200 para `ing sin cantidad`, `ing cantidad texto` ("muchas"), `cantidad negativa -500`, `cx fecha 2026-13-45` con items `[[1,"x"]]`, `pago sin monto ni factura`, `producto 999999`, `t:"zzz"`, `por:"Hacker", ts:1999`. `t2_ui.js`: `{"n1":"Abbocath Jelco Nº 14","st1":"NaN","t1":"number","st2":19}` sin errores de JS (falla en silencio). |
-| Archivo y ubicación | `server.js:276`. `app.html:381` y `:915` (`st[m.prod]+=m.cant`). `app.html:341` (`por`/`ts` del cliente). |
-| Pasos para reproducir | `node t1_validacion.js && node t2_ui.js`. |
-| Resultado esperado | 400 para el registro inválido, con el motivo. |
-| Resultado observado | 200 y un stock NaN. |
-| Impacto operativo | Stock ilegible de un producto, faltantes que no se piden, fechas que caen en meses equivocados. |
-| Impacto económico | Quiebres de stock de insumos de quirófano. Totales de caja o liquidación con NaN o $ 0. |
-| Solución propuesta | Validación mínima en el servidor, por tipo (`t`): una tabla de reglas en unas 80 líneas, sin librerías (cant numérica finita > 0, `fecha` AAAA-MM-DD válida, `prod` dentro del catálogo, monto ≥ 0, `t` dentro de la lista). Guardar la hora del servidor (`srv_ts`) y no confiar en `ts`. En el cliente, `+m.cant||0` en los cálculos para que un dato malo no contamine todo. **Antes, corregir DAT-04.** |
-| Complejidad | Media: 6 a 8 h. |
-| Verificación de la corrección | `t1_validacion.js`: todos los casos inválidos tienen que responder 400; `t2_ui.js`: `st1` numérico. |
-| Estado vs auditoría previa / PR abierto | Nuevo (la auditoría previa vio solo la validación del lado del cliente). |
+| Gravedad | P2 medio |
+| Probabilidad | Media con wifi inestable: basta crear un registro y cambiarlo antes de que salga (por ejemplo cargar la cirugía y enseguida lo usado, sin conexión) y que se corte la respuesta. |
+| Descripción | El servidor ahora rechaza un `set` sobre un registro existente si no es idéntico (409). Cuando el celular manda [alta, cambio] y no recibe la respuesta, reenvía. El alta ya no es idéntica a lo guardado (porque el cambio se aplicó) y da 409. El celular aparta el alta como "No se guardó: una cirugía… otra persona lo cambió antes… Cargalo de nuevo si hace falta". El registro está guardado y completo. Quien siga la indicación lo carga dos veces. |
+| Evidencia concreta | `06_celular.txt` §2: `en el servidor: {"t": "cx", … "items": [[1, 2]], "estado": "consumo…` · `apartados como 'no se guardó': ["409 set:r1"]` · `al tocar: No se guardó: una cirugía del 10/12/2026 (otra persona lo cambió antes: revisalo). Cargalo de nuevo si hace falta…`. `03_relaciones.txt` §12: `1er envío: 200 2º envío idéntico: 409`. |
+| Archivo y ubicación | `server.js:460-464`; `public/shim.js:124`, `:104-109`. |
+| Pasos para reproducir | `SOLO=2 DB=a2_dat_cel node t06_celular.js` |
+| Resultado esperado | El reenvío de algo ya guardado se reconoce y no genera aviso. |
+| Resultado observado | Aviso falso de pérdida. |
+| Impacto operativo | Cirugías o ingresos duplicados; desconfianza en los avisos. |
+| Impacto económico | Consumo y cobro al médico duplicados si nadie lo nota. |
+| Solución propuesta | Guardar en el servidor la clave `k` de cada operación aplicada (una tabla chica o una columna en `doc_history`) y responder "hecho" si llega de nuevo. Alternativa: en un `set` con 409, comparar contra la primera versión del historial (`op` set/create) y, si es igual, darlo por hecho. |
+| Complejidad (horas) | 3 a 4 h |
+| Verificación de la corrección | `t06` §2 debe terminar con `apartados: []`. |
+| Estado vs auditoría anterior | Regresión (aparece con la regla "set sobre existente = 409" del PR 47). |
 
-### DAT-06 — "Nada se borra" no está protegido: `set` reemplaza registros enteros, `update` puede sacar la anulación y el historial no guarda el valor anterior ni quién hizo el cambio
+### DAT2-06 — Aun con la validación en "rechazar", pasan 44 de 62 registros inválidos
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Modelo de datos, `/api/write`, `doc_history` |
-| Tipo | Error comprobado (la semántica); el escenario del faltante automático es inferido |
-| Gravedad | P1 Alto |
+| Identificador | DAT2-06 |
+| Agente | Integridad de datos (9) |
+| Módulo | `validar.js` |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
 | Probabilidad | Media |
-| Descripción | `set` sobre un id existente reemplaza todo el documento. `set {}` lo deja vacío. `update {anul:null}` "desanula" (para la app `!null` es vigente). Dos ediciones simultáneas: gana la última, y las listas como `camb` (historia de cambios) se pisan. `doc_history` guarda solo el cuerpo de la operación (el valor nuevo), sin el valor anterior, sin usuario del servidor, sin IP y sin `seq`, y no está en el backup JSON. Caso real en el código: los faltantes automáticos usan `set` con id fijo (`auto-<prod>-i<n>`). Un celular atrasado o sin conexión que lo vuelva a crear pisa el `estado:"pedido", oc:...` que ya le había puesto otro, y el faltante vuelve a "pendiente" sin OC. |
-| Evidencia | `t8_update.js`: después de `update {anul:null, monto:1}` → `"anul": null, "monto": 1`. `set {}` → `{}`. `doc_history`: `set|{...}`, `update|{"anul":…}`, `update|{"anul":null,"monto":1}`, `set|{}`. Dos ediciones de `camb` simultáneas → queda solo `[{"por":"Johana"…}]`. `t7_interrumpido.js` [auto]: antes `pedido|dat-int-oc` → después del `set` atrasado `pendiente|(sin oc)`. |
-| Archivo y ubicación | `server.js:278-285`. `app.html:433-434` (`set` del faltante automático). `app.html` (actualización de `camb` con `[...(m.camb\|\|[]),…]`). |
-| Pasos para reproducir | `node t8_update.js`, `node t7_interrumpido.js`. |
-| Resultado esperado | Registros de solo agregar: `set` solo crea (`ON CONFLICT DO NOTHING` o 409); `update` con lista blanca de campos y sin poder sacar `anul`; historial con el valor anterior. |
-| Resultado observado | Cualquier escritura con la clave común puede reescribir o vaciar cualquier registro. |
-| Impacto operativo | Una OC que pierde sus faltantes, una anulación que se revierte o un registro vaciado, sin forma fácil de verlo. |
-| Impacto económico | Pagos o egresos anulados que vuelven a contar; pedidos duplicados. |
-| Solución propuesta | 1) `set` → `INSERT … ON CONFLICT DO NOTHING` (el faltante automático ya maneja el caso "ya existe"). 2) `update`: rechazar `anul` null o falso, y sacar `t` y `por` de los campos editables. 3) `doc_history`: agregar las columnas `before jsonb`, `ip`, `ua` y `usuario declarado`, con un índice por `(col,id)`. 4) Listas como `camb`: guardar cada cambio como un registro nuevo, o hacer el append en el servidor (`jsonb_insert`). |
-| Complejidad | Media: 5 a 8 h. |
-| Verificación de la corrección | Repetir `t8_update.js`: `set` sobre un id existente → 409; `anul:null` → 400; `doc_history.before` con el valor previo. |
-| Estado vs auditoría previa / PR abierto | Nuevo. El id fijo del faltante automático vino de la corrección de P07. |
+| Descripción | Las reglas cubren 13 tipos y solo formato básico. No tienen reglas: `cierre`, `prov`, `oc`, `cxc`, `sueliq`, `modpr`, `libro` (psicotrópicos), `min`, `vencd`, `mficha`, `malias`, la colección `kits`, ni los registros sin tipo o con tipo desconocido. No se controla que exista el producto, la factura o el médico. No hay topes: acepta cantidad 1e300 y monto 1e18. Acepta la fecha 2026-02-31 y los años 1900 y 2999. Un `update` sobre un id que no existe crea un registro y saltea los campos obligatorios. |
+| Evidencia concreta | `02_validacion_rechazar.txt`: `ACEPTADOS: 44 RECHAZADOS: 18 de 62`. Guardados, entre otros: `cx fecha 2026-02-31 (no existe)`, `ing cantidad 1e300`, `ing producto inexistente 999999`, `pago de factura inexistente`, `pago monto 1e18`, `cierre con totales basura`, `prov CUIT inválido`, `libro (psicotrópicos) vacío`, `modpr precio negativo`, `tipo desconocido 'zzz'`, `update sobre id inexistente (crea a medias)` · `registros t=ing sin cantidad numérica guardados: 1`. |
+| Archivo y ubicación | `validar.js:12` (`fecha`), `:15-29` (tabla `R`), `:34` (`if (!reglas) return []`), `:37` (`!completo`); `server.js:486`, `:504-506`. |
+| Pasos para reproducir | `./up.sh --nueva a2_dat_rech VALIDACION=rechazar && DB=a2_dat_rech node t02_validacion.js rechazar` |
+| Resultado esperado | Lista cerrada de tipos; reglas para todos los que mueven plata, stock o medicamentos controlados; referencias que existan; topes razonables; `update` solo sobre registros existentes. |
+| Resultado observado | 44 inválidos guardados. |
+| Impacto operativo | Cierres, padrón, precios de módulos y libro de psicotrópicos pueden recibir cualquier contenido. |
+| Impacto económico | Un precio de módulo negativo o un cierre con totales de texto alteran liquidaciones. |
+| Solución propuesta | 1) `update` sobre id inexistente → 404. 2) Rechazar tipo ausente o fuera de lista. 3) Agregar reglas a los tipos faltantes (CUIT con dígito verificador, período del cierre, precios > 0). 4) Fecha real (comparar ida y vuelta) y dentro de un rango (2024 a hoy + 1 año). 5) Topes de cantidad y monto. 6) Validar referencias dentro de la misma transacción. |
+| Complejidad (horas) | 8 a 12 h |
+| Verificación de la corrección | `t02_validacion.js rechazar` debe rechazar los 62. |
+| Estado vs auditoría anterior | Sigue (DAT-05 y DAT-15). |
 
-### DAT-07 — Restaurar una copia deja a los celulares "ciegos": la secuencia retrocede y no ven lo nuevo
+### DAT2-07 — Con `update` se puede reescribir cualquier campo de cualquier registro, incluso el autor, la hora y los registros anulados
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Restauración, sincronización |
-| Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Alta si alguna vez se restaura (es justo cuando más importa). |
-| Descripción | Cada celular recuerda el último `seq` leído. Al restaurar un `pg_dump` anterior, `doc_seq` vuelve a su valor viejo. Con el JSON vuelve a empezar desde 1. Los registros nuevos reciben números que los celulares "ya vieron", así que nunca se los piden. Además, los celulares siguen mostrando registros que en la base restaurada no existen. Ni el LEEME del PR #38 ni el README lo mencionan. |
-| Evidencia | `t9_seq_restore.js` sobre `audit_datos_restore_json`: `seq máx 4038` → nueva escritura 200 → `celular que ya iba por seq 4134 pide since=4134 -> recibe 0 docs`. Con `pg_restore`, `doc_seq` se restaura igual al momento del dump (4134 = origen). |
-| Archivo y ubicación | `shim.js:14`, `:43`. `server.js:261-262`. PR #38 `scripts/backup-mac/LEEME.md:22-28`. |
-| Pasos para reproducir | Restaurar una copia → escribir → leer con un `since` mayor al `seq` restaurado. |
-| Resultado esperado | Después de una restauración, todos los celulares releen desde cero. |
-| Resultado observado | Los celulares no ven ningún registro nuevo hasta que la secuencia supera su `seq` viejo, y conservan datos fantasma. |
-| Impacto operativo | Después de un desastre, el equipo sigue trabajando con vistas distintas y nadie lo nota. |
-| Impacto económico | El mismo que DAT-01 y DAT-03, pero en todos los celulares a la vez. |
-| Solución propuesta | 1) Procedimiento de restauración: `SELECT setval('doc_seq', (SELECT max(seq) FROM docs) + 10000000)`. 2) Agregar una "época" de la base (una fila en una tabla `meta`, devuelta por `/api/docs`): si cambia, el shim borra su copia y relee desde 0. Las colas pendientes se conservan y se reenvían, y así recuperan lo cargado después del backup. 3) Documentarlo en el LEEME del PR #38. |
-| Complejidad | Baja: 2 a 3 h. |
-| Verificación de la corrección | Repetir `t9_seq_restore.js` después del cambio: el celular tiene que recibir el registro nuevo. |
-| Estado vs auditoría previa / PR abierto | Nuevo. Afecta al PR #38. |
-
-### DAT-08 — Backup a la Mac (PR #38): completo y restaurable, pero una sola copia, sin cifrar, con credencial de escritura y sin prueba de restauración
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Backups (PR #38) |
-| Tipo | Recomendación de mejora |
-| Gravedad | P1 Alto |
-| Probabilidad | Media |
-| Descripción | **Lo bueno, comprobado:** `pg_dump -Fc` trae las 5 tablas y la secuencia; el control `pg_restore --list \| grep "TABLE DATA public docs"` pasa; `pg_restore` en una base nueva da conteos y md5 idénticos, y la app levanta y lee los 4.038 docs. **Lo que falta (lectura del PR):** (a) una sola copia, en el disco de la Mac de Juan (mismo lugar físico que los equipos de la clínica, si está ahí); (b) dumps sin cifrar con datos de pacientes y de cuentas, y si `DESTINO` es Dropbox o Drive, quedan en texto plano en la nube; (c) usa la External Database URL del dueño (permiso de escritura total): si alguien obtiene el Llavero de esa Mac, puede borrar producción; (d) el control solo mira el índice del archivo, no restaura ni cuenta filas; (e) avisa solo con una notificación en pantalla: si la Mac está apagada o en viaje varios días, nadie se entera; (f) guarda 30 copias diarias y nada más viejo: un error detectado al mes ya no tiene copia anterior; (g) `pg_dump` de Postgres.app tiene que ser de una versión mayor o igual a la de Render; (h) el LEEME no cubre DAT-07; (i) `config` se ejecuta con `.` (es código, no configuración). |
-| Evidencia | Mi prueba: `pg_restore --list dump_datos.dump \| grep -c "TABLE DATA"` → 5, "control del PR #38: OK". Conteos origen y restaurada: `docs 4038 · doc_history 4085 · dir_log 1 · medicos 1 · blobs 1 · doc_seq 4134`, md5 IGUAL en las 5 tablas. La app sobre la base restaurada: "docs leídos 4038 … seq 4134". Dump de 185 KB en 0,37 s; restauración en 0,5 s. |
-| Archivo y ubicación | PR #38: `scripts/backup-mac/backup.sh:53-57`, `:60-71`, `config:6-8`, `instalar.command:17`, `LEEME.md:22-28` |
-| Pasos para reproducir | Ver "Alcance y método" (comandos `pg_dump` y `pg_restore` idénticos a `backup.sh`). |
-| Resultado esperado | 3-2-1: 3 copias, 2 medios, 1 fuera del sitio; cifrado; credencial de solo lectura; restauración probada y alerta si falta la copia del día. |
-| Resultado observado | 1 copia, 1 medio, sin cifrar, con credencial de dueño, sin prueba automática. |
-| Impacto operativo | El backup puede dejar de funcionar sin que nadie lo sepa. |
-| Impacto económico | Medio a alto (el mismo que DAT-02 si falla justo cuando se necesita). |
-| Solución propuesta | Mergear el PR #38 con estos ajustes: rol `backup_ro` solo con SELECT; cifrar con `age` o `gpg` (o `rclone crypt`) antes de mover; segunda copia fuera de la Mac (ver 3-2-1); retención 7 diarias + 4 semanales + 12 mensuales; restauración mensual automática en una base temporal con conteos; aviso por mail o ping si pasan más de 36 h sin copia; sumar DAT-07 al LEEME. |
-| Complejidad | Baja: 3 a 4 h. |
-| Verificación de la corrección | Que la restauración mensual deje un renglón "OK conteos" en `backup.log`; que el `.dump` no se pueda abrir sin la clave. |
-| Estado vs auditoría previa / PR abierto | PR #38 abierto. |
-
-### DAT-09 — Si una cola tiene un registro que da error 500 o 413, se traba entera y la app dice "Sin conexión"
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Cola sin conexión (`shim.js`), `/api/write` |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja (texto pegado con el carácter NUL, un lote de más de 2 MB, JSON dañado) |
-| Descripción | El shim solo saca de la cola los 400. Un registro que siempre da 500 (Postgres rechaza `\u0000` en jsonb) o que corta la conexión (más de 2 MB → `req.destroy()` → ECONNRESET) queda primero en la cola para siempre y bloquea todos los que vienen detrás. La franja dice "Sin conexión · se envían solos al volver el wifi" aunque haya conexión. Un body que no es JSON también da 500, no 400. |
-| Evidencia | `t1_validacion.js`: `texto con NUL 500`, `body no JSON 500`. `t5_lote.js`: `lote > 2 MB: conexión cortada: ECONNRESET`. `t13_veneno.js`: después de 12 s, `pendientes ['dat-ven-1','dat-ven-2']`, `en el servidor: 0`, encabezado "Sin conexión · 2 sin enviar"; 4 errores "unsupported Unicode escape" en el log. |
-| Archivo y ubicación | `shim.js:65-67`. `server.js:166`, `:269`, `:484`. |
-| Pasos para reproducir | `node t13_veneno.js`. |
-| Resultado esperado | El registro problemático va a rechazados y los demás se envían. |
-| Resultado observado | La cola queda trabada y el mensaje es engañoso. |
-| Impacto operativo | Un celular que no sube nada en todo el día "por falta de wifi". |
-| Impacto económico | Bajo a medio. |
-| Solución propuesta | Servidor: limpiar `\u0000` (o responder 400), responder 400 si el JSON está mal y 413 con un cuerpo. Shim: tratar 413 y 4xx como rechazo; después de N fallas 5xx seguidas con el mismo primer registro, probarlo solo y, si falla, apartarlo; distinguir "sin conexión" de "error del servidor". |
-| Complejidad | Baja: 2 h. |
-| Verificación de la corrección | `t13_veneno.js`: `dat-ven-2` en el servidor y `dat-ven-1` en rechazados. |
-| Estado vs auditoría previa / PR abierto | Relacionado con B9 (que hablaba solo del 400). Nuevo. |
-
-### DAT-10 — Los flujos de varias escrituras no son atómicos (armar OC, recibir mercadería, anular OC)
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Compras (OC y faltantes), recepción |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media (wifi del quirófano, celulares que se bloquean) |
-| Descripción | "Armar OC" hace un `set` de la OC y después un `update` por cada faltante, como operaciones separadas en la cola. Si se corta la red en el medio, el servidor queda con la OC creada y los faltantes todavía "pendiente", y los demás celulares lo ven así (pueden meterlos en otra OC). Se completa solo si el **mismo** celular vuelve a abrir la app con su `localStorage` intacto. Si se borran los datos del navegador, se cambia de equipo o iOS borra el almacenamiento de una web que no se usa (inferido), queda inconsistente para siempre. Anular una OC devuelve los faltantes con N updates sueltos. Lo bueno, comprobado: con el servidor caído no se perdió nada, y al reiniciar la cola completó el flujo; con la respuesta perdida, el reenvío no duplicó el registro (mismo id). |
-| Evidencia | `t7_interrumpido.js`: `[corte de red] servidor: ped1..3=pendiente, dat-int-oc=OC-9001`, `pendientes en el celular: 3`. `[servidor caído] pendientes: 3`. `[reinicio] pendientes: 0`, ped1..3 = pedido. `[respuesta perdida] intentos: 2 docs con ese id: 1 filas en doc_history: 2`. |
-| Archivo y ubicación | `app.html:1838-1840` (armar OC). `app.html:1886-1893` (anular OC → updates). `shim.js:54-64`. |
-| Pasos para reproducir | `node t7_interrumpido.js`. |
-| Resultado esperado | La OC y sus faltantes se guardan juntos o no se guarda nada. |
-| Resultado observado | Estado intermedio visible y dependiente de un solo celular. |
-| Impacto operativo | Faltantes pedidos dos veces o que quedan colgados. |
-| Impacto económico | Compras duplicadas (bajo a medio). |
-| Solución propuesta | Encolar el flujo como **una** entrada con varias operaciones (el server ya hace una transacción por lote): `queueMany([...])` en el shim. O guardar la relación solo en la OC (`lines` con los ids de los faltantes) y calcular el estado del faltante a partir de ahí. |
-| Complejidad | Baja a media: 3 a 4 h. |
-| Verificación de la corrección | `t7_interrumpido.js` con el corte: o la OC y los 3 updates, o nada. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
-
-### DAT-11 — Relaciones por nombre de texto: un cargo con el nombre del médico mal escrito no le aparece en el portal; alias con reglas distintas en servidor y app
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Cuentas de médicos, portal `/medico`, liquidaciones |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta (texto libre) |
-| Descripción | Las cirugías (`cirujano`, `cobra`), los cargos y cobros (`med`), las fichas y `medicos.nombre` se unen por el nombre exacto. No hay claves foráneas ni catálogo en el servidor. Con "Dr Prueba A" en vez de "Dr. Prueba A", el cargo no aparece en el portal ni en la cuenta. `malias` lo resuelve, pero (a) depende de que Juan lo note; (b) si alguien pone `anul:null`, el servidor lo trata como anulado (`data->'anul' IS NULL` es falso) y la app como vigente: Juan y el médico ven saldos distintos; (c) dos alias con el mismo `de` o un ciclo A→B→A dan resultados que dependen del orden (inferido de `canon()`, que corta a los 6 saltos). |
-| Evidencia | `t12_nombres.js`: el portal de "Dr. Prueba A" ve `['dat-nom-cx:cx']` (sin el cargo); con alias, `[cx, mcargo, malias]`; con `anul:null`, vuelve a `[cx, malias]` (el portal deja de ver el cargo, la app lo sigue sumando). |
-| Archivo y ubicación | `server.js:436-443`, `:303`. `app.html:526-528` (`aliasMap`, `canon`). |
-| Pasos para reproducir | `node t12_nombres.js` (usa el código de médico generado en la prueba). |
-| Resultado esperado | Médico identificado con un id estable, elegido de una lista. |
-| Resultado observado | Unión por texto, con alias como parche. |
-| Impacto operativo | Saldos partidos; el médico ve una cuenta distinta a la de administración. |
-| Impacto económico | Liquidaciones incompletas (la auditoría previa encontró $ 89 M contra $ 9 M en dos grafías del mismo médico). |
-| Solución propuesta | Corto plazo: en el servidor, rechazar `mcargo`/`mcobro` con un `med` que no exista como médico conocido (lista de `medicos` + alias), y usar `COALESCE(data->'anul','null') = 'null'` en los dos lados. Mediano plazo: `medId` estable en los registros nuevos y el nombre solo para mostrar. |
-| Complejidad | Media: 4 a 6 h. |
-| Verificación de la corrección | `t12_nombres.js`: el cargo con un nombre desconocido → 400; el portal y la app con el mismo saldo. |
-| Estado vs auditoría previa / PR abierto | Ya reportado (P06/K7). Mitigado con `malias` (PR #30). Sigue la causa de fondo. |
-
-### DAT-12 — Número de OC calculado en el celular; la renumeración depende de que vuelva a entrar quien la creó, aunque la OC ya se haya mandado
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Compras › Órdenes |
-| Tipo | Riesgo potencial (leído en el código, no lo reproduje con dos celulares) |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | `ocSigNro()` = mayor número visto + 1 en la copia local. Dos celulares, o uno sin conexión o con datos parciales (DAT-01/03), generan el mismo número. `fixRepetidos()` renumera la OC más nueva (por `ts` del reloj del celular) solo en el celular de quien la creó (`o.por === S.user`) y sin mirar si ya se mandó al proveedor (`pedida`): el número cambia después de enviada, o no cambia nunca si esa usuaria no vuelve a entrar. |
-| Evidencia | `app.html:418-424`: `if(o.por!==S.user)continue; const n=ocSigNro(); await updDoc("mov",o.id,{nro:n,renum:{…}})`. No hay control de `pedida`. |
-| Archivo y ubicación | `app.html:418-424` |
-| Pasos para reproducir | Dos sesiones sin conexión arman una OC cada una → reconectar → ambas con el mismo `OC-000N`. |
-| Resultado esperado | Número único asignado por el servidor e inmutable una vez emitida. |
-| Resultado observado | Número del cliente, corregido después. |
-| Impacto operativo | Proveedor con dos OC del mismo número, o factura que menciona un número que cambió. |
-| Impacto económico | Bajo a medio (confusión en la conciliación). |
-| Solución propuesta | Secuencia `oc_nro` en Postgres: en el alta (`t:"oc"`), el servidor completa `nro` si no viene o si choca, y lo devuelve. Para las OC hechas sin conexión, número provisorio "OC-?" hasta sincronizar. |
-| Complejidad | Media: 3 a 4 h. |
-| Verificación de la corrección | Dos escrituras concurrentes de OC → números distintos. |
-| Estado vs auditoría previa / PR abierto | Ya reportado (P04/K6/B2, X6). Corregido en parte: queda la "Etapa 2" pendiente. |
-
-### DAT-13 — Fotos y PDF dentro de Postgres en un disco de 1 GB, sin control de huérfanos ni de espacio
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | `blobs`, Facturas, ficha de médicos |
-| Tipo | Riesgo potencial |
-| Gravedad | P2 Medio |
-| Probabilidad | Media (a mediano plazo) |
-| Descripción | Cada foto o PDF (hasta 8 MB; las imágenes se reducen a 2000 px JPEG en el cliente) se guarda como `bytea` en la misma base de 1 GB. El archivo se sube **antes** de guardar la factura: si se cancela, queda un blob huérfano. No hay referencia entre `docs` y `blobs`, ni límite, ni monitoreo de espacio. Si el disco se llena, se frena **toda** la app, no solo las fotos. Los blobs no están en `/api/backup`. |
-| Evidencia | `render.yaml:33` `diskSizeGB: 1`. `server.js:331-338` (8 MB, sin referencia). `app.html:834-837` (2000 px), `:1861` (`assetsApi.upload` antes de guardar). |
-| Archivo y ubicación | idem |
-| Pasos para reproducir | Leer una factura y cancelar → `SELECT count(*) FROM blobs b WHERE NOT EXISTS (SELECT 1 FROM docs d WHERE d.data::text LIKE '%'\|\|b.id\|\|'%')`. |
-| Resultado esperado | Archivos fuera de la base (o con cupo y monitoreo) y limpieza de huérfanos. |
-| Resultado observado | Crecimiento sin control. |
-| Impacto operativo | Caída de escrituras cuando se llena el disco. |
-| Impacto económico | Bajo (ampliar el disco cuesta poco), pero la caída no avisa. |
-| Solución propuesta | Alerta de espacio (`pg_database_size` en `/healthz` o en un job); limpieza mensual de blobs huérfanos de más de 7 días; a mediano plazo, mover los archivos a almacenamiento de objetos (por ejemplo R2 o B2) y dejar en la base solo la clave. |
-| Complejidad | Baja (alerta y limpieza: 2 h) / Media (mover a objetos: 6 h). |
-| Verificación de la corrección | Consulta de huérfanos = 0 después de la limpieza; alerta a partir del 70 %. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
-
-### DAT-14 — Registros que quedan colgados: factura anulada con pagos, OC anulada con ingresos, productos y proveedores solo en el código
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Compras, Facturas, catálogo |
-| Tipo | Riesgo potencial (leído en el código) |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | `anular()` no revisa dependencias (salvo el canasto con cirugías): se puede anular una factura con pagos (`pago.fac`) o una OC con ingresos recibidos (`ing.oc`) sin aviso. El pago sigue apuntando a una factura anulada. El catálogo de productos (`PROD_RAW`, 362) y de proveedores (`PROVS`) está fijo en `app.html`: si un deploy quita o reordena un id, los movimientos de ese producto se ignoran en silencio (`if(st[m.prod]==null)continue`). No hay producto ni proveedor "anulable" desde la app. |
-| Evidencia | `app.html:1886-1893` (solo controla `cxc` con hijas). `app.html:381` y `:915` (`continue` si el producto no existe). `app.html:187` (`PROVS`). `t1_validacion.js`: `producto inexistente` (prod 999999) aceptado. |
-| Archivo y ubicación | idem |
-| Pasos para reproducir | Factura + pago → anular la factura → el pago sigue en la caja con "factura" sin número. |
-| Resultado esperado | Aviso o bloqueo: "esta factura tiene pagos por $ X: anulalos primero". |
-| Resultado observado | Se anula sin control. |
-| Impacto operativo | Pagos sin respaldo; stock que ignora movimientos. |
-| Impacto económico | Medio (conciliación con proveedores). |
-| Solución propuesta | Controlar dependencias en `anular()` y en el servidor; catálogo con ids estables, sin reutilizar ni borrar (marcar "discontinuado"); reporte nocturno de huérfanos (consultas en Recomendaciones). |
-| Complejidad | Baja: 3 h. |
-| Verificación de la corrección | Intentar anular una factura con pagos → bloqueo. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
-
-### DAT-15 — Un `update` sobre un id inexistente crea un registro a medias
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
+| Identificador | DAT2-07 |
+| Agente | Integridad de datos (9) |
 | Módulo | `/api/write` |
 | Tipo | Error comprobado |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja (por ejemplo, la cola de un celular reenviando después de una restauración) |
-| Descripción | `update` hace un upsert: si el id no existe, crea un documento solo con el parche (sin `t`). En la lista de movimientos aparece como "?". |
-| Evidencia | `t1_validacion.js`: `dat-no-existe\|{"anul": {"por": "X"}}`. `app.html:649` (`return ["?","",""]`). |
-| Archivo y ubicación | `server.js:281-283` |
-| Pasos para reproducir | `node t1_validacion.js`. |
-| Resultado esperado | 404 o 409 para un `update` de algo que no existe. |
-| Resultado observado | Crea un registro huérfano. |
-| Impacto operativo | Ruido en las listas. |
-| Impacto económico | Nulo o bajo. |
-| Solución propuesta | `UPDATE … WHERE col=$1 AND id=$2`; si `rowCount=0`, rechazar ese registro (con el `k`, ver DAT-04). |
-| Complejidad | Baja: 1 h. |
-| Verificación de la corrección | El mismo caso → 409. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
-
-### DAT-16 — Hora y autor los pone el celular; el servidor no expone su propia hora; `/api/backup` lo descarga cualquiera con la clave común
-| Campo | Valor |
-|---|---|
-| Agente | Datos (9) |
-| Módulo | Auditoría de cambios |
-| Tipo | Riesgo potencial |
-| Gravedad | P3 Bajo |
+| Gravedad | P2 medio |
 | Probabilidad | Media |
-| Descripción | `por` y `ts` los arma el cliente (usuario elegido sin clave, reloj del celular). Con eso se ordenan las OC, los faltantes y el "último ingreso". `created_at`/`updated_at` existen en `docs` pero no se mandan a la app, y `doc_history` no guarda quién. `/api/backup` (todos los docs, cuentas de médicos y caja) lo puede bajar cualquiera con la cookie común. |
-| Evidencia | `app.html:341`. `server.js:264` (solo manda `col,id,data`), `:285`, `:405-409`. `t1_validacion.js`: `por:"Hacker", ts:"1999-01-01"` aceptado. |
-| Archivo y ubicación | idem |
-| Pasos para reproducir | Ver `t1_validacion.js`. |
-| Resultado esperado | Hora del servidor en cada registro y en el historial. |
-| Resultado observado | Solo la hora del cliente. |
-| Impacto operativo | No se puede reconstruir con certeza quién hizo qué y cuándo. |
-| Impacto económico | Bajo (trazabilidad ante una diferencia de caja). |
-| Solución propuesta | Agregar `srv_ts` en el servidor al guardar (dentro de `data` o devolver `updated_at`); historial con IP y UA. Restringir `/api/backup` a Dirección (lo debería ver el agente de seguridad). |
-| Complejidad | Baja: 2 h. |
-| Verificación de la corrección | Cada doc nuevo con `srv_ts`; `/api/backup` sin cookie de Dirección → 403. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
+| Descripción | El servidor ya no deja reemplazar un registro con `set`, pero `update` permite cambiar todos sus campos uno por uno: monto, fecha, destinatario, `por` (autor) y `ts` (hora). También permite cambiar el monto de un registro ya anulado y modificar una cirugía cargada por otra persona. La firma `por` solo se corrige en `set`: con `create` o `update` una circulante puede firmar como "Juan". Atenuante: el historial guarda el usuario real, la IP y el valor anterior. |
+| Evidencia concreta | `03_relaciones.txt` §10: `update de TODOS los campos …: 200 → {"t": "egr", "ts": "2020-01-01T00:00:00Z", "por": "Fantasma", "fecha": "2020-01-01", "medio": "Otro", "monto": 9, "aquien": "Yo"}` · `circulante cambia una cirugía cargada por OTRA persona (jefa): 200 → 200`. §9: `cambiar el MONTO de un registro ya anulado: 200`. `07_historial_lotes.txt` §B: `alta con op 'create' firmada como 'Juan' por una circulante → 'por' guardado: Juan`. |
+| Archivo y ubicación | `server.js:440` (firma solo en `set`), `:465-471` (solo mira `anul`), `:504-506`. |
+| Pasos para reproducir | `node t03_relaciones.js` (secciones 9 y 10); `node t07_historial_lotes.js` (sección B). |
+| Resultado esperado | Campos de identidad (`t`, `por`, `ts`) inmutables; registros anulados congelados; cambios de plata solo por quien tiene permiso y con motivo. |
+| Resultado observado | Todo es editable por `update`. |
+| Impacto operativo | En pantalla un registro puede mostrar un autor y una fecha que no son los reales. Hay que ir al historial (que no tiene pantalla) para saberlo. |
+| Impacto económico | Un egreso o un cobro pueden cambiar de monto y de fecha sin dejar marca visible. |
+| Solución propuesta | En el servidor: forzar `por` en `create` y quitarlo de los `update`; rechazar `update` sobre registros anulados (salvo campos técnicos); lista de campos editables por tipo; guardar `srv_ts` (hora del servidor) en cada registro. |
+| Complejidad (horas) | 5 a 8 h |
+| Verificación de la corrección | `t03` §9 y §10 deben dar 403 o 409. |
+| Estado vs auditoría anterior | Sigue (DAT-06, parcial). |
 
-### DAT-17 — Migraciones sin versionar (`CREATE … IF NOT EXISTS`)
+### DAT2-08 — El servidor acepta registros huérfanos y duplicados de negocio; las relaciones siguen siendo por nombre
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Esquema |
-| Tipo | Recomendación de mejora |
-| Gravedad | P3 Bajo |
-| Probabilidad | Media (en el próximo cambio de esquema) |
-| Descripción | `migrate()` solo crea lo que falta. Cualquier cambio futuro (una columna en `doc_history`, un índice nuevo) no se aplica sobre una base existente, y no hay registro de qué versión de esquema tiene cada base (producción, restauraciones, pruebas). No hay índices sobre `data->>'t'` ni sobre `doc_history(col,id)`. |
-| Evidencia | `server.js:32-52`. `pg_indexes`: solo `docs_pkey, docs_seq, doc_history_pkey, dir_log_pkey, medicos_pkey, blobs_pkey`. |
-| Archivo y ubicación | `server.js:32-52` |
-| Pasos para reproducir | Agregar una columna en el DDL y reiniciar sobre una base existente: no se crea. |
-| Resultado esperado | Tabla `schema_version` y migraciones numeradas e idempotentes. |
-| Resultado observado | Solo `IF NOT EXISTS`. |
-| Impacto operativo | Bases con esquemas distintos sin que nadie lo note. |
+| Identificador | DAT2-08 |
+| Agente | Integridad de datos (9) |
+| Módulo | Proveedores, compras, médicos |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media (una versión vieja de la app, dos celulares a la vez, o la API). |
+| Descripción | Los controles agregados ("no se anula una factura con pagos", "factura repetida pide confirmar", "pago mayor pide confirmar") están solo en la pantalla. El servidor acepta: anular una factura que tiene un pago; un pago de una factura que no existe; tres pagos de $ 5.000,00 sobre una factura de $ 5.000,00; la misma factura dos veces; un ingreso contra una orden anulada y marcar "recibida" esa orden; anular un proveedor del padrón con facturas vivas; tres proveedores con el mismo CUIT; alias de médicos circulares (A→B, B→A, A→A); un cargo a "dr. prueba  a" (nombre mal escrito); la misma cirugía dos veces. |
+| Evidencia concreta | `03_relaciones.txt`: §1 `ANULAR la factura que ya tiene un pago: 200` · `pagos vivos que apuntan a facturas anuladas o inexistentes: 1`; §3 `200 / 200`; §4 `pago 1 200, pago 2 200, pago 3 200`; §5 `marcar recibida la OC anulada: 200`; §6 `dos proveedores con el mismo CUIT: 200 / 200`; §7 `A→B: 200 B→A: 200 A→A: 200`; §13 `200 / 200`; §14 `200`. |
+| Archivo y ubicación | `server.js:451-510` (ninguna consulta de referencias); `validar.js` (sin reglas de relación); `server.js:755-757` (alias: 6 vueltas fijas, no detecta ciclos). |
+| Pasos para reproducir | `node t03_relaciones.js` |
+| Resultado esperado | El servidor rechaza lo que rompe una relación, o lo deja pasar solo con una confirmación explícita registrada. |
+| Resultado observado | Todo aceptado. |
+| Impacto operativo | Deudas con proveedores y saldos de médicos que dependen de registros colgados. Un alias circular hace que dos médicos vean la cuenta del otro en el portal. |
+| Impacto económico | Pagos duplicados a proveedores; facturas contadas dos veces; cargos que no llegan al médico. |
+| Solución propuesta | En la misma transacción de escritura: verificar que la factura del pago exista y esté viva; impedir anular una factura con pagos vivos; unicidad de (proveedor, número) y de CUIT en el padrón (índices únicos parciales sobre `data`); rechazar alias que formen ciclo; referenciar médico y proveedor por id. Reporte nocturno de huérfanos (las consultas están en `t03` y `t05`). |
+| Complejidad (horas) | 10 a 14 h |
+| Verificación de la corrección | `t03` §1 a §7 deben dar 409. |
+| Estado vs auditoría anterior | Sigue (DAT-11 y DAT-14). |
+
+### DAT2-09 — Cierres de semana: pueden quedar dos cierres vivos del mismo período y un cierre guardado se puede modificar
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-09 |
+| Agente | Integridad de datos (9) |
+| Módulo | Liquidación a médicos (`t:"cierre"`) |
+| Tipo | Error comprobado (por API); el efecto en pantalla es deducido del código |
+| Gravedad | P2 medio |
+| Probabilidad | Baja hoy (Administración es una sola persona). Media si cierran dos personas o si la misma persona toca desde dos equipos. |
+| Descripción | Cada cierre se guarda con un identificador al azar. Nada impide dos cierres del mismo período. La app muestra el más nuevo según la hora del celular (`cierreDe`). Si se "reabre", se anula ese y el otro queda vivo: la semana sigue cerrada, con otros totales. Además, un cierre ya guardado admite `update` de sus totales, y `cierre` no tiene reglas de validación. Una cirugía de una semana cerrada se puede cambiar en el servidor (la app lo presenta después como "ajuste": eso es por diseño). |
+| Evidencia concreta | `04_concurrencia.txt` §6: `respuestas: { '200': 2 } | cierres vivos de la semana 2026-11-30: 2`. `03_relaciones.txt` §8: `SEGUNDO cierre de la misma semana …: 200` · `modificar el cierre ya guardado (update de totales): 200 → {… "tot": {"Dr. Prueba A": 1} …}`. |
+| Archivo y ubicación | `public/app.html:1974` (`addDoc("mov",{t:"cierre",…})`), `:1097-1098` (`cierres`, `cierreDe`), `:337-338` (`newId`); `validar.js` (sin regla `cierre`). |
+| Pasos para reproducir | `node t04_concurrencia.js` (sección 6); `node t03_relaciones.js` (sección 8). |
+| Resultado esperado | Un solo cierre vivo por período; un cierre guardado no cambia (solo se anula con motivo). |
+| Resultado observado | Dos cierres vivos; totales editables. |
+| Impacto operativo | Liquidaciones que cambian según qué cierre tome la pantalla; "reabrir" que no reabre. |
+| Impacto económico | Se le puede informar a un médico un total y después otro para la misma semana. |
+| Solución propuesta | Identificador fijo `cierre-<tipo>-<período>-<n>` con op `create`, o un índice único parcial en la base: `CREATE UNIQUE INDEX ON docs ((data->>'tipo'),(data->>'per')) WHERE data->>'t'='cierre' AND data->'anul' IS NULL`. Rechazar `update` sobre un cierre salvo la anulación. |
+| Complejidad (horas) | 2 a 3 h |
+| Verificación de la corrección | `t04` §6 debe dar un 200 y un 409, y "cierres vivos: 1". |
+| Estado vs auditoría anterior | Nuevo (función del PR 52). |
+
+### DAT2-10 — El control de escrituras simultáneas depende de lo que declare el celular; y dos cargas distintas de una lista vacía se suman
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-10 |
+| Agente | Integridad de datos (9) |
+| Módulo | `/api/write` (campo `prev`) |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Baja a media |
+| Descripción | El servidor compara lo que el celular dice que veía (`prev`) con lo guardado. Si el pedido no trae `prev` (una versión vieja de la app que quedó abierta, o la API), el último pisa al anterior sin aviso. No hay número de versión por registro. Aparte, cuando una lista empieza vacía (`[]`) y dos celulares la cargan con contenido distinto, el servidor lo interpreta como dos "agregados" y los une: el insumo queda dos veces. Lo que funciona bien: dos celulares que cierran la misma cirugía con devoluciones distintas (uno recibe 409) y dos agregados al historial `camb` (quedan los dos). |
+| Evidencia concreta | `04_concurrencia.txt` §1: `respuestas: { '200': 2 } → queda [[2,9]] (uno de los dos se perdió sin aviso)`. §2b: `respuestas: { '200': 2 } → queda [[1,5],[1,4],[2,1]] (el insumo 1 queda consumido 9 veces: 5 + 4)`. §2: `{ '200': 1, '409': 1 } | Otra persona cambió este registro antes (dev)`. §3: `queda [{"n":0},{"n":"A"},{"n":"B"}]`. |
+| Archivo y ubicación | `server.js:472-483` (solo si viene `o.prev`; regla del prefijo en `:479-480`). |
+| Pasos para reproducir | `node t04_concurrencia.js` (secciones 1 a 4). |
+| Resultado esperado | Todo `update` se controla contra una versión del registro que pone el servidor. |
+| Resultado observado | Sin `prev` no hay control; con lista vacía, suma. |
+| Impacto operativo | Lo usado en una cirugía puede quedar duplicado o perder la carga de una circulante. |
+| Impacto económico | Stock descontado de más y cargos al médico de más, o de menos. |
+| Solución propuesta | Devolver `seq` de cada registro en `/api/docs` y exigir en cada `update` el `seq` que vio el celular (409 si cambió). Limitar la unión automática de listas a los campos de historial (`camb`, `comp`), no a `items`, `ent` ni `dev`. Rechazar `update` sin control cuando la clave común esté apagada. |
+| Complejidad (horas) | 4 a 6 h |
+| Verificación de la corrección | `t04` §1 y §2b deben dar un 200 y un 409. |
+| Estado vs auditoría anterior | Nuevo (mecanismo del PR 48). El pisado sin aviso viene de DAT-06. |
+
+### DAT2-11 — "Enviar a Xubio" puede mandar dos veces la misma factura, lo puede usar cualquier perfil y no deja registro de quién fue
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-11 |
+| Agente | Integridad de datos (9) |
+| Módulo | `/api/xubio/factura` |
+| Tipo | Error comprobado (contra un Xubio falso local) |
+| Gravedad | P2 medio |
+| Probabilidad | Media: doble toque con red lenta (la llamada a Xubio tarda), o dos personas a la vez. |
+| Descripción | El servidor mira si la factura ya se mandó, llama a Xubio y recién después guarda la marca. Entre el control y la marca no hay candado: dos pedidos casi simultáneos pasan los dos. Si el servidor se cae después de que Xubio aceptó y antes de guardar la marca, tampoco queda registro y un reintento duplica. Además: no hay control de perfil (un usuario "circ2", que solo carga cirugías, pudo enviar), el nombre de quien envía (`por`) lo manda el navegador, y la fila del historial queda sin usuario ni IP. Anular la factura después no avisa nada a Xubio. No pude verificar si el Xubio real rechaza el repetido. |
+| Evidencia concreta | `08_xubio_doble.txt`: `respuestas: 200 y 200 | comprobantes que recibió Xubio (falso): 2 [ 'fq-x…', 'fq-x…' ] | registros t:xubio vivos: 2` · `envío hecho por un usuario de perfil circ2 … declarando por=Juan: 200 … → registro: por=Juan | historial: usuario=(vacío) ip=(vacío)`. |
+| Archivo y ubicación | `server.js:574-593` (control en `:581`, envío en `:584`, guardado en `:587-590`, historial sin usuario en `:591`, `por` del cuerpo en `:576`). |
+| Pasos para reproducir | `node t08_xubio_doble.js` (levanta solo el Xubio falso y la app). |
+| Resultado esperado | Una factura se manda una sola vez; queda quién la mandó según la sesión. |
+| Resultado observado | Dos comprobantes; autor declarado por el navegador. |
+| Impacto operativo | Comprobantes duplicados en la contabilidad, que alguien tiene que detectar y anular a mano. |
+| Impacto económico | Compras e IVA crédito fiscal duplicados en Xubio hasta que se corrija. |
+| Solución propuesta | Antes de llamar a Xubio, reservar el envío en la base dentro de una transacción con el candado (`t:"xubio"`, `estado:"enviando"`, id fijo `xubio-<factura>` con `INSERT … ON CONFLICT DO NOTHING`); si no se pudo reservar, 409. Al volver, completar con el número. Exigir permiso `admin` o `caja`. Tomar `por` de la sesión. Guardar usuario e IP en el historial. |
+| Complejidad (horas) | 3 a 4 h |
+| Verificación de la corrección | `t08` debe dar "200 y 409" y un solo comprobante. |
+| Estado vs auditoría anterior | Nuevo (función del PR 46). |
+
+### DAT2-12 — Los flujos de varias escrituras no viajan juntos: un corte deja la operación a medias
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-12 |
+| Agente | Integridad de datos (9) |
+| Módulo | Cola (`shim.js`), compras |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Baja a media (wifi inestable del quirófano). |
+| Descripción | Cada lote que llega al servidor es todo o nada, y eso funciona: lo comprobé incluso matando el servidor en medio de un lote. Pero la app encola cada escritura por separado y el primer registro sale solo, de inmediato. Una operación de varios registros (armar una orden con sus faltantes, recibir mercadería) llega en dos o más pedidos. Si la conexión se corta entre ellos, el servidor queda con una parte. El resto espera en ese celular: si ese celular no vuelve, queda a medias para siempre. |
+| Evidencia concreta | `06_celular.txt` §1: `4 escrituras del mismo toque → pedidos al servidor: 2 con [1,3] registros` · `se corta el wifi después del primer pedido → en el servidor: g1 | en la cola del celular: set:g2, set:g3`. En cambio `05_interrumpido.txt`: 4 `kill -9` a los 30, 120, 300 y 700 ms de un lote de 3.000 → `en docs: 0 | en historial: 0 | todo o nada: OK`. |
+| Archivo y ubicación | `public/shim.js:150-153` (`pend.push(o); … flush()` por cada escritura), `:118`. |
+| Pasos para reproducir | `SOLO=1 DB=a2_dat_cel node t06_celular.js` |
+| Resultado esperado | Las escrituras de una misma acción viajan en un solo lote. |
+| Resultado observado | Viajan separadas. |
+| Impacto operativo | Órdenes sin renglones o faltantes que siguen "pendientes" aunque ya se pidieron. |
+| Impacto económico | Pedidos duplicados a proveedores. |
+| Solución propuesta | Demorar el envío al próximo ciclo (`setTimeout(flush, 0)` o `queueMicrotask`) para que todo lo encolado en un mismo toque salga junto; o agregar `db.batch()` y marcar el grupo para que el servidor lo trate como unidad. |
+| Complejidad (horas) | 2 a 4 h |
+| Verificación de la corrección | `t06` §1 debe mostrar `1 pedido con [4]`. |
+| Estado vs auditoría anterior | Sigue (DAT-10). |
+
+### DAT2-13 — Historial de cambios: mejoró mucho, pero tiene huecos, no tiene pantalla, crece sin límite y cualquiera puede llenarlo
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-13 |
+| Agente | Integridad de datos (9) |
+| Módulo | `doc_history` |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media |
+| Descripción | **Lo que funciona:** cada escritura de `/api/write` deja usuario real, IP, hora del servidor, lo enviado y el valor anterior, en la misma transacción. Pude reconstruir un registro a una fecha solo con el historial. **Lo que falta:** (a) el envío a Xubio, el alta y la baja de accesos de médicos quedan sin usuario ni IP, y los cambios de usuarios sin IP; (b) el tablero de Dirección (`dir_log`) no guarda quién; (c) los intentos rechazados por el servidor (409, 403) no se anotan, salvo que el celular los informe después; (d) no hay pantalla ni exportación: solo se consulta con SQL; (e) no hay índice por registro ni por fecha; (f) crece sin límite y sin política de archivo: cada cambio guarda el registro entero dos veces; (g) `/api/rechazo` acepta de cualquier sesión hasta 90 KB por pedido, sin tope de cantidad; (h) el historial y las sesiones abiertas sobreviven a una restauración, pero el historial no está en la copia JSON. |
+| Evidencia concreta | `07_historial_lotes.txt`: §B filas `create | usuario | ip | antes: NO`, `update | … | antes: sí`; §C `estado al momento T (esperado monto 2000, Efectivo): {"t": "egr", … "monto": 2000}`; §D `nuevo-codigo usuario=(vacío) ip=(vacío)` · `columnas de dir_log: id,k,v,at`; §B `intentos rechazados … anotados: 0`; §E `60 avisos de 88 KB: aceptados 60 en 314 ms | historial creció 5.5 MB`; §F `cirugía de 15 insumos con 20 cambios chicos → bytes en docs: 1396 | bytes en historial: 29786` · `índices de doc_history: doc_history_pkey`. |
+| Archivo y ubicación | `server.js:508` (bien), `:591`, `:657`, `:662`, `:687` (sin usuario o IP), `:518-525` (`/api/rechazo`), `:631-643` (`dir_log`), `:65-67`. |
+| Pasos para reproducir | `node t07_historial_lotes.js` |
+| Resultado esperado | Toda modificación con autor, origen, antes y después; consultable por Dirección; con tamaño controlado. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | Ante una duda ("¿quién cambió este pago?") hay que pedirle a un técnico una consulta SQL. La base de 1 GB se puede llenar. |
+| Impacto económico | Si el disco se llena, la app deja de guardar. Costo de un plan de base mayor. |
+| Solución propuesta | Completar usuario e IP en las 4 inserciones que faltan; agregar quién en `dir_log`; anotar los rechazos en el servidor; índice `(col, id, hid)`; pantalla "Historial de este registro" para Dirección; tope de 20 avisos por hora en `/api/rechazo`; medir el tamaño cada mes y definir archivo a los 24 meses (respetando los plazos legales de conservación). |
+| Complejidad (horas) | 8 a 12 h |
+| Verificación de la corrección | `t07` §D sin "(vacío)"; §E con 429 después del tope. |
+| Estado vs auditoría anterior | Sigue (DAT-06 y DAT-18, parciales). `/api/rechazo` es nuevo. |
+
+### DAT2-14 — La "copia de seguridad completa en JSON" no es completa y no tiene cómo restaurarse
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-14 |
+| Agente | Integridad de datos (9) |
+| Módulo | `/api/backup` |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media (si alguien confía en ella como único respaldo). |
+| Descripción | El `README.md` la presenta como "copia de seguridad completa". Trae solo los registros y el tablero de Dirección. Faltan archivos, historial, usuarios y claves, sesiones, accesos de médicos, ajustes y secuencias. No hay botón en la app ni herramienta de restauración en el proyecto. Carga todo en memoria en una sola consulta. |
+| Evidencia concreta | `11_backup_restauracion.txt` §7: `claves del JSON: exportado, docs, dir` · `herramienta de restauración del JSON en el proyecto: 0 archivos` · restaurada: `doc_history: (vacío)`, `blobs: (vacío)`, `usuarios: 7 · con clave 0`, `medicos: 0`, `doc_seq 4011` (origen 4251) · `facturas que apuntan a un archivo que ya no existe: 600 de 600` · `contenido de docs igual: SI`. |
+| Archivo y ubicación | `server.js:720-727`; `README.md:9`. |
+| Pasos para reproducir | `./t11_backup_restauracion.sh` (sección 7). |
+| Resultado esperado | O es completa y restaurable, o se llama "exportación de registros". |
+| Resultado observado | Parcial, sin restaurador, con nombre engañoso. |
+| Impacto operativo | Quien restaure desde el JSON pierde comprobantes, historial y todos los accesos. |
+| Impacto económico | El de perder los comprobantes que respaldan pagos. |
+| Solución propuesta | Renombrarla "exportación de registros" en el README y en el nombre del archivo. Dejar `pg_dump` como único respaldo. Si se quiere mantener, incluir historial y un script de restauración probado. |
+| Complejidad (horas) | 1 h (renombrar); 6 h (completarla). |
+| Verificación de la corrección | El README ya no dice "completa"; o `t11` §7 da huellas iguales. |
+| Estado vs auditoría anterior | Sigue (DAT-02, la parte del JSON). El acceso quedó corregido (pide Dirección). |
+
+### DAT2-15 — La fecha y la hora de cada registro las pone el celular; el servidor no las controla ni muestra la suya
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-15 |
+| Agente | Integridad de datos (9) |
+| Módulo | Todos (`ts`, `fecha`) |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Baja a media (un celular con la fecha mal, o después de quedarse sin batería). |
+| Descripción | La app arma `fecha` (día de la operación) y `ts` (hora) con el reloj del celular. El servidor los guarda tal cual. Su propia hora (`created_at`) existe en la base pero no viaja a la app. El orden de los cierres, de los alias y de varias pantallas depende de `ts`. Un registro con fecha de 2031 queda fuera de la caja del día y de la semana a liquidar. |
+| Evidencia concreta | `06_celular.txt` §7: `fecha que puso la app: 2031-05-05 → guardado en el servidor: 2031-05-05 ts=2031-05-05 | hora real del servidor (created_at)=2026-12-14` · `avisos de validación por esa fecha: 0`. `02_validacion_rechazar.txt`: `200 GUARDADO hora 1999 y autor inventado`. |
+| Archivo y ubicación | `public/app.html:338` (`ts:new Date().toISOString()`); `server.js:412-424` (no envía `created_at`); `validar.js:12`. |
+| Pasos para reproducir | `SOLO=7 DB=a2_dat_cel node t06_celular.js` |
+| Resultado esperado | El servidor agrega su hora a cada registro y avisa o rechaza si la del celular difiere en más de un día (salvo cargas atrasadas declaradas). |
+| Resultado observado | Se guarda lo que diga el celular. |
+| Impacto operativo | Movimientos de caja que "desaparecen" del día; cirugías que caen en otra semana de liquidación. |
+| Impacto económico | Arqueos que no cierran; cobros a médicos que se demoran. |
+| Solución propuesta | Agregar `srv` (hora del servidor) dentro de `data` al crear. Aviso de validación si `|ts − ahora| > 24 h` y el registro no es una carga atrasada. La app muestra un cartel si su reloj difiere del servidor (encabezado `Date` de cualquier respuesta). |
+| Complejidad (horas) | 3 a 4 h |
+| Verificación de la corrección | `t06` §7 debe mostrar un aviso de validación o un rechazo. |
+| Estado vs auditoría anterior | Sigue (DAT-16, parcial). |
+
+### DAT2-16 — Archivos (fotos y PDF): quedan huérfanos, los registros pueden apuntar a archivos que no existen y todo vive en un disco de 1 GB
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-16 |
+| Agente | Integridad de datos (9) |
+| Módulo | `blobs`, `/api/blob` |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media (cada foto que se saca y cuyo formulario no se guarda deja un huérfano). |
+| Descripción | La subida de un archivo es una sola operación y no queda a medias (lo comprobé con `kill -9`). Pero el archivo se sube antes de guardar el registro: si el registro nunca llega, el archivo queda sin dueño para siempre. No hay proceso que los detecte. A la inversa, el servidor acepta un registro que nombra un archivo inexistente. No hay clave foránea posible porque la referencia está dentro del JSON. La cuota nueva es por día y por persona (150 archivos o 300 MB), mientras el disco total es de 1 GB: tres días de cuota de una persona lo llenan. |
+| Evidencia concreta | `05_interrumpido.txt`: §2 `archivos antes: 0 después: 0 (no queda medio archivo)`; §3 `registro que apunta a un archivo que NO existe: 200` · `archivos sin ningún registro que los nombre (huérfanos): 1 de 1` · `grep 'DELETE FROM blobs' → 0`. |
+| Archivo y ubicación | `server.js:595-603`; `:240` (cuota); `render.yaml:35` (`diskSizeGB: 1`). |
+| Pasos para reproducir | `node t05_interrumpido.js` |
+| Resultado esperado | Reporte de huérfanos y de referencias rotas; alerta de espacio. |
+| Resultado observado | Sin control. |
+| Impacto operativo | Disco que se llena sin aviso; facturas cuya foto "no existe". |
+| Impacto económico | Si el disco se llena, la base deja de aceptar escrituras: quirófano y caja sin sistema. |
+| Solución propuesta | Reporte semanal con la consulta de `t05` (huérfanos de más de 7 días) y con `pg_database_size`; aviso al 70 % del disco; validar en `/api/write` que el archivo nombrado exista; a mediano plazo, mover los archivos a un almacenamiento de objetos. |
+| Complejidad (horas) | 3 a 5 h (reporte y validación). |
+| Verificación de la corrección | `t05` §3: el registro con archivo inexistente da 400. |
+| Estado vs auditoría anterior | Sigue (DAT-13, parcial: se agregó la cuota). |
+
+### DAT2-17 — Todos los saldos se calculan en cada navegador y no hay control de versión de la app
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-17 |
+| Agente | Integridad de datos (9) |
+| Módulo | Cálculos derivados (stock, caja, cuentas, liquidaciones) |
+| Tipo | Riesgo potencial (lectura de código; no reproducido con dos versiones reales) |
+| Gravedad | P2 medio |
+| Probabilidad | Media: cada despliegue cambia fórmulas, y una pestaña abierta no se actualiza sola. |
+| Descripción | El servidor guarda hechos, no saldos. Stock, caja, deuda con proveedores, cuenta de cada médico y liquidaciones se recalculan en cada navegador con el código que ese navegador tenga cargado. El servicio en segundo plano trae la versión nueva solo al recargar. No hay número de versión en los pedidos ni aviso de "hay una versión nueva". Dos equipos con versiones distintas pueden mostrar saldos distintos con los mismos datos, y el más viejo puede escribir registros con el formato anterior (sin `prev`, por ejemplo: ver DAT2-10). Lo único "congelado" es el cierre de semana, y ese se puede editar (DAT2-09). |
+| Evidencia concreta | Búsqueda en `public/app.html` de `SW_VER`, `controllerchange`, `updatefound`, "nueva versión": 0 resultados. `public/sw.js:17-31`: primero red, sin aviso de cambio. `server.js:341`: la versión solo se usa para el nombre de la caché. |
+| Archivo y ubicación | `public/sw.js:9-31`; `server.js:341-342`; `public/app.html:2954`. |
+| Pasos para reproducir | Abrir la app, desplegar una versión nueva, no recargar: la pestaña sigue con el código viejo sin aviso. |
+| Resultado esperado | El servidor informa su versión en cada respuesta; la app avisa y se recarga cuando no tiene nada pendiente; el servidor puede rechazar escrituras de versiones demasiado viejas. |
+| Resultado observado | Sin control de versión. |
+| Impacto operativo | "A mí me da otro número" entre Administración y Dirección después de un despliegue. |
+| Impacto económico | Liquidaciones emitidas con una fórmula vieja. |
+| Solución propuesta | Encabezado `X-App-Version` en `/api/docs`; la app compara con la suya y muestra "Hay una versión nueva: tocá para actualizar" (o recarga sola si la cola está vacía). Enviar la versión en `/api/write` y anotarla en el historial. A mediano plazo, calcular en el servidor los saldos que se informan a terceros (liquidación, deuda). |
+| Complejidad (horas) | 3 a 4 h (versión y aviso). |
+| Verificación de la corrección | Prueba con Playwright: cambiar la versión del servidor y comprobar que la pestaña abierta avisa. |
+| Estado vs auditoría anterior | Nuevo en este informe. |
+
+### DAT2-18 — Si el almacenamiento chico del celular está lleno, la cola sin conexión no se guarda y la app dice que sí
+| Campo | Valor |
+|---|---|
+| Identificador | DAT2-18 |
+| Agente | Integridad de datos (9) |
+| Módulo | Cola (`shim.js`) |
+| Tipo | Error comprobado (en una condición forzada) |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja: la copia grande ya no vive ahí; haría falta una cola de varios MB o que otro dato llene esos 5 MB. |
+| Descripción | La copia de datos pasó a IndexedDB, pero la cola pendiente y los apartados siguen en `localStorage`. Si la escritura falla, nadie mira el resultado. La app muestra "guardados en este celular" y el registro vive solo en memoria: al cerrar se pierde. Detalle aparte: al abrir sin conexión con datos en la copia, el encabezado queda en "Conectando…" en vez de "Sin conexión · mostrando lo último". Riesgo no reproducido: iOS puede borrar los datos de un sitio no instalado que pasa días sin uso, y con ellos la cola. |
+| Evidencia concreta | `06_celular.txt` §4: `franja: Sin conexión · 1 registro(s) guardados en este celular. Se envían solos al volver el wifi. | cola guardada en el celular: []` · `se cierra y se reabre con wifi → en el servidor: 0`. §5: `"Conectando…"`. |
+| Archivo y ubicación | `public/shim.js:11` (`put` devuelve falso), `:151` (no se mira), `:186` (texto del encabezado). |
+| Pasos para reproducir | `SOLO=4 DB=a2_dat_cel node t06_celular.js` |
+| Resultado esperado | Si no se pudo guardar la cola, aviso rojo: "No cierres la app hasta tener wifi". |
+| Resultado observado | Mensaje tranquilizador y pérdida al cerrar. |
+| Impacto operativo | Una carga sin conexión que se pierde. |
 | Impacto económico | Bajo. |
-| Solución propuesta | Arreglo `MIGS=[sql1, sql2…]` + tabla `schema_version`; aplicar en orden dentro de una transacción con `pg_advisory_lock`. |
-| Complejidad | Baja: 2 h. |
-| Verificación de la corrección | Una base vieja queda en la última versión después de reiniciar. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
+| Solución propuesta | Mover cola y apartados a IndexedDB (ya está el código para la copia). Revisar el resultado de cada guardado y avisar. Pedir almacenamiento persistente con `navigator.storage.persist()`. |
+| Complejidad (horas) | 2 a 3 h |
+| Verificación de la corrección | `t06` §4 debe terminar con 1 en el servidor o con un aviso visible. |
+| Estado vs auditoría anterior | Sigue (resto de DAT-01). |
 
-### DAT-18 — Accesos de médicos: `DELETE` físico y sin autor (excepción a "nada se borra")
+### DAT2-19 — La base no tiene ninguna restricción propia, las migraciones no llevan versión y volver a una versión vieja del servidor desarma las protecciones
 | Campo | Valor |
 |---|---|
-| Agente | Datos (9) |
-| Módulo | Dirección › Accesos de médicos |
-| Tipo | Recomendación de mejora |
-| Gravedad | P3 Bajo |
+| Identificador | DAT2-19 |
+| Agente | Integridad de datos (9) |
+| Módulo | Esquema de Postgres, migraciones |
+| Tipo | Recomendación de mejora (la marcha atrás está comprobada) |
+| Gravedad | P3 bajo |
 | Probabilidad | Baja |
-| Descripción | "Quitar acceso" hace `DELETE FROM medicos` y deja en `doc_history` solo `quitar-acceso` con `{}` (sin quién ni por qué). Borrar la huella del código está bien (es una credencial), pero se pierde cuándo se dio el acceso. `medicos` no está en el backup JSON. |
-| Evidencia | `server.js:390-397` |
-| Archivo y ubicación | `server.js:390-397` |
-| Pasos para reproducir | `POST /api/dir/medico {"nombre":"…","quitar":true}`. |
-| Resultado esperado | Baja lógica (`revocado_at`) o historial con fecha de alta, baja y autor. |
-| Resultado observado | Borrado físico. |
-| Impacto operativo | Bajo. |
-| Impacto económico | Nulo. |
-| Solución propuesta | Columna `revocado_at` y `code_hash` vacío; historial con `{at_alta, ip}`. |
-| Complejidad | Baja: 1 h. |
-| Verificación de la corrección | Después de quitar el acceso, el médico sigue en la tabla con `revocado_at`, y el login con el código viejo falla. |
-| Estado vs auditoría previa / PR abierto | Nuevo. |
+| Descripción | Las 10 tablas tienen solo clave primaria: 0 claves foráneas, 0 restricciones de valor, 0 índices únicos de negocio, 0 disparadores. `sesiones.nombre` no referencia a `usuarios`. `docs` no tiene índice por tipo (`data->>'t'`), que usan el portal, Xubio y el mail. Toda la integridad depende del código de `server.js`. Las migraciones al arrancar son idempotentes y no dañan datos (bien), pero no hay número de versión del esquema ni revisión de los datos viejos: los registros inválidos anteriores siguen vivos. Si por un problema se vuelve a desplegar una versión anterior del servidor, esa versión arranca sin quejarse y no aplica ninguna protección. Detalles menores: un lote rechazado quema un número de orden de compra (quedan huecos); el borrado de accesos de médicos y de sesiones es físico. |
+| Evidencia concreta | `01_esquema.txt`: solo `*_pkey`; consulta de restricciones `c`, `f`, `u` en el esquema `public` → 0. `09_migraciones.txt`: `datos previos intactos (md5 de docs igual): SI` · `contador de OC tras migrar (esperado 57…): 57|t` · `esquema idéntico tras 2 arranques más: SI` · `registros viejos inválidos que siguen vivos …: 2` · `¿Hay tabla o número de versión del esquema?: 0` · `escritura con el servidor viejo sobre el esquema nuevo: 200 → viejo-oc1 queda: {}`. `04_concurrencia.txt` §5: `contador de OC antes 66 después 67 (el número se quemó…)`. |
+| Archivo y ubicación | `server.js:54-93` (`migrate`), `:23` (`sigOc`), `:656`. |
+| Pasos para reproducir | `./t09_migraciones.sh` |
+| Resultado esperado | Las reglas más importantes viven también en la base; el esquema tiene versión; un servidor viejo se niega a arrancar sobre un esquema más nuevo. |
+| Resultado observado | Sin restricciones ni versión. |
+| Impacto operativo | Un arreglo manual por SQL o una marcha atrás pueden romper datos sin que nada lo frene. |
+| Impacto económico | Indirecto. |
+| Solución propuesta | Tabla `ajustes` con `esquema = N`; el servidor se niega a arrancar si N es mayor que el que conoce. Índices únicos parciales (cierre vivo por período, CUIT del padrón, proveedor + número de factura). `CHECK (jsonb_typeof(data) = 'object')`. Índice `((data->>'t'))`. Clave foránea `sesiones.nombre → usuarios.nombre`. Reporte único de datos viejos inválidos antes de encender `VALIDACION=rechazar`. |
+| Complejidad (horas) | 4 a 6 h |
+| Verificación de la corrección | `t09` §6: el servidor viejo debe negarse a arrancar. |
+| Estado vs auditoría anterior | Sigue (DAT-17 y DAT-18). |
 
 ## Otras verificaciones (sin hallazgo)
 
-- **Ids generados en el cliente** (`newId()`, `app.html:287`): `"m"` + milisegundos + 5 caracteres al azar en base 36 (~60 millones de combinaciones por milisegundo). El riesgo de choque es despreciable; si chocaran, `set` pisaría (ver DAT-06).
-- **Reenvío de la cola después de un timeout o de una respuesta perdida**: idempotente para `set` y `update` con el mismo id; solo duplica renglones de `doc_history` (comprobado en DAT-10).
-- **Rollback de lote**: correcto en el servidor (comprobado en DAT-04).
-- **Paginación de 5.000**: con 5.539 docs, el bucle del shim leyó todo en 2 páginas (comprobado). El problema es el orden de confirmación (DAT-03), no el LIMIT.
-- **Servidor caído durante el flujo**: la cola conserva todo y lo envía al reiniciar (comprobado en DAT-10).
+- **Lote todo o nada.** Un registro malo en un lote de `/api/write` o de `/m/api/write` anula todo el lote y no deja historial (`07_…txt` §A). Detalle: la respuesta de error no dice cuál registro falló; el celular lo averigua reenviando de a uno.
+- **Operación interrumpida.** Cuatro `kill -9` dentro de un lote de 3.000 registros: siempre 0 guardados, 0 en historial y 0 candados colgados (`05_…txt`).
+- **Candado de escritura.** Serializa todas las escrituras de la app (`/api/write`, portal del médico y Xubio). Con 40 lotes simultáneos, la secuencia quedó en 40 bloques contiguos. Costo: 318 ms para 1.000 registros.
+- **Numeración de órdenes.** Siempre única, aunque 30 celulares pidan el mismo número.
+- **Anulación irreversible.** Quitar una anulación da 409; `set` sobre un registro existente da 409; `create` sobre un id existente no pisa.
+- **Portal del médico.** El servidor pone autor y hora, y rechaza el lote si un renglón es de otro médico.
+- **Migraciones.** De la versión del 12/12 a la actual sin pérdida; el archivo SVG viejo sigue en la base pero ya se sirve como descarga.
+- **Identificadores del celular.** `newId()` combina milisegundos y 5 caracteres al azar (60 millones de combinaciones por milisegundo). Si hubiera choque, el servidor contesta 409 y no pisa.
 
-## Recomendaciones
+## Nota propuesta para la dimensión "Integridad de datos": **8 / 15**
 
-### Orden sugerido (unas 30 h en total)
-1. **Esta semana (unas 6 h):** mergear el PR #38 con un rol de solo lectura y cifrado; confirmar en Render si hay PITR; primera restauración de prueba (DAT-02, DAT-08). Parche mínimo de DAT-01 (no guardar `seq` si la copia no entra). Advisory lock en `/api/write` (DAT-03).
-2. **Después (unas 10 h):** corregir el manejo de rechazos del shim (DAT-04, DAT-09) → recién entonces agregar validación en el servidor (DAT-05) y `set` solo para crear (DAT-06). "Época" de la base y procedimiento de restauración (DAT-07).
-3. **Luego (unas 14 h):** IndexedDB (DAT-01), lotes atómicos (DAT-10), número de OC del servidor (DAT-12), médico por id (DAT-11), blobs (DAT-13), migraciones (DAT-17).
-
-### Controles automáticos (un reporte nocturno en SQL, que avise por mail a Juan si algo da distinto de 0)
-```sql
--- cantidades no numéricas o faltantes (rompen el stock)
-SELECT id FROM docs WHERE data->>'t' IN ('ing','aj') AND jsonb_typeof(data->'cant') IS DISTINCT FROM 'number';
--- registros sin tipo (update huérfano)
-SELECT id FROM docs WHERE col='mov' AND NOT (data ? 't');
--- faltantes "pedido" cuya OC no existe o está anulada
-SELECT p.id FROM docs p LEFT JOIN docs o ON o.col='mov' AND o.id=p.data->>'oc'
- WHERE p.data->>'t'='ped' AND p.data->>'estado'='pedido' AND (o.id IS NULL OR o.data ? 'anul');
--- pagos de facturas anuladas o inexistentes
-SELECT p.id FROM docs p LEFT JOIN docs f ON f.col='mov' AND f.id=p.data->>'fac'
- WHERE p.data->>'t'='pago' AND p.data->'anul' IS NULL AND (f.id IS NULL OR f.data ? 'anul');
--- números de OC repetidos
-SELECT data->>'nro', count(*) FROM docs WHERE data->>'t'='oc' AND data->'anul' IS NULL GROUP BY 1 HAVING count(*)>1;
--- fechas inválidas
-SELECT id FROM docs WHERE data ? 'fecha' AND data->>'fecha' !~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$';
--- blobs huérfanos de más de 7 días
-SELECT id FROM blobs b WHERE created_at < now()-interval '7 days' AND NOT EXISTS (SELECT 1 FROM docs d WHERE d.data::text LIKE '%'||b.id||'%');
-```
-Además: un contador en la app (Más › Estado) con "registros en este celular / registros en el servidor" (el servidor devuelve `count(*)`), para detectar DAT-01 y DAT-03 a simple vista.
-
-### Estrategia de respaldo 3-2-1 barata
-| Copia | Dónde | Cómo | Costo |
+| Aspecto | Peso | Nota | Motivo |
 |---|---|---|---|
-| 1 (producción) | Render Postgres | Confirmar y activar PITR o backups del plan (a verificar en el panel). | Incluido o pocos US$ |
-| 2 (otro medio, local) | Mac de Juan (PR #38) + Time Machine en un disco externo | `pg_dump -Fc` diario con un rol `backup_ro`, cifrado con `age` (clave pública en la Mac, clave privada impresa en la caja fuerte y en el gestor de contraseñas de Juan). FileVault activo. | Disco de ~US$ 60 una sola vez |
-| 3 (fuera del sitio, independiente de la Mac) | Backblaze B2 o Cloudflare R2 con **bloqueo de objeto o versionado** (no se puede borrar aunque roben la credencial) | Workflow programado de GitHub Actions (gratis) o un cron job de Render: `pg_dump` → `age` → `rclone` o `aws s3 cp`. Secretos en el repo: `DATABASE_URL_RO`, clave pública y token del bucket. | < US$ 1 por mes (la base pesa MB) |
+| Durabilidad y transacciones en el servidor | 3 | 3 | Lotes todo o nada, candado, secuencia sin huecos, resistencia a `kill -9`: todo comprobado. |
+| Sincronización y copia local del celular | 3 | 2 | Los dos P0 anteriores están corregidos. Quedan la cola en `localStorage`, las dos pestañas y el aviso falso. |
+| Validación y relaciones | 3 | 1 | La validación existe pero no rechaza; sin referencias; huérfanos y duplicados aceptados. |
+| Historial y trazabilidad | 2 | 1,5 | Usuario, IP y valor anterior en la vía principal. Faltan vías secundarias, pantalla y control de tamaño. |
+| Backups y restauración | 3 | 1 | El mecanismo funciona (probado acá). Sin evidencia en producción, una copia, sin cifrar, sin alerta, instructivo incompleto. |
+| Esquema y migraciones | 1 | 0,5 | Migraciones idempotentes; sin restricciones ni versión. |
+| **Total** | **15** | **9 → 8** | Bajo un punto porque el respaldo de producción, que era bloqueante, sigue sin poder demostrarse. |
 
-- Retención: 7 diarias, 4 semanales y 12 mensuales (además de PITR).
-- **Prueba de restauración automática mensual:** el mismo workflow restaura el último dump en un Postgres efímero (servicio `postgres:16` de GitHub Actions), compara los conteos de las 5 tablas con producción y `max(seq) ≤ last_value`, y falla con mail si algo no cierra.
-- Alerta si pasan más de 36 h sin una copia nueva en el bucket.
-- Procedimiento escrito de restauración, que incluya `setval('doc_seq', …+10000000)` y el cambio de "época" (DAT-07), y quién lo ejecuta.
-- `/api/backup`: dejarlo como exportación legible para Dirección (con blobs como lista de ids), no como backup.
+La auditoría anterior dio 38/100 a esta dimensión (equivale a 5,7 sobre 15). La mejora es real y medible.
 
-## Puntaje propuesto para la dimensión "Integridad de datos": **38 / 100**
+## Bloqueos para salir a producción
 
-Justificación:
-- **Suma:** escrituras transaccionales por lote; registros que en la práctica son de solo agregar, con anulación con motivo; historial de cada operación; cola sin conexión idempotente que sobrevivió a la caída del server; `pg_dump` completo y restaurable (PR #38).
-- **Resta:**
-  - dos fallas comprobadas que hacen que un celular deje de ver datos en silencio (DAT-01, que es seguro que pase con el volumen; DAT-03, por concurrencia);
-  - ningún backup automático en main y un backup JSON incompleto, sin restauración probada ni herramienta (DAT-02);
-  - ninguna validación en el servidor, con un efecto comprobado en el stock (DAT-05);
-  - "nada se borra" sin protección del servidor (DAT-06);
-  - el shim descarta el registro equivocado (DAT-04);
-  - restaurar deja a los celulares ciegos (DAT-07).
-- Con los puntos 1 y 2 del orden sugerido (unas 16 h), el puntaje subiría a unos 65.
+- **No hay ningún P0 reproducido en mi área.** Los dos anteriores (DAT-01 y DAT-02) ya no se reproducen como pérdida de datos.
+- **DAT2-01 BLOQUEA como condición de proceso**, no de código: hasta que alguien restaure una copia real de producción y lo deje escrito, el bloqueante C-04 ("sin backup probado") no se puede dar por cerrado. Es 1 a 2 horas de trabajo.
+- **Recomiendo no salir sin DAT2-02 documentado** (parar la app al restaurar): es media hora de escribir el instructivo y evita perder datos el peor día.
+- **DAT2-03** no bloquea, pero mientras la validación esté en "registrar" y la clave común encendida, el servidor acepta cualquier dato. Encenderla es una variable de entorno, después de revisar los avisos acumulados.
 
-## Pedidos de revisión cruzada
-- **Seguridad:** DAT-06 y DAT-16. Cualquiera con la clave común puede vaciar o desanular registros por `/api/write` y bajar `/api/backup` completo; `por` no está autenticado. DAT-08: credencial de dueño en el Llavero de la Mac y dumps sin cifrar con datos de salud.
-- **Rendimiento / infraestructura:** DAT-01 (copia en `localStorage` completa en cada cambio, IndexedDB); DAT-13 (blobs en un disco de 1 GB, alertas de espacio); sin índices por `data->>'t'` (DAT-17); `/api/backup` arma el JSON entero en memoria (40 MB en mi prueba).
-- **Sin conexión / PWA:** DAT-09 y DAT-10 (cola trabada, flujos no atómicos, borrado del almacenamiento en iOS); en mi prueba, la recarga sin conexión no mostró la app (`t10_quota.js`, "sin app"), conviene confirmarlo.
-- **Negocio / finanzas:** DAT-11 (médicos por nombre, alias), DAT-12 (número de OC), DAT-14 (factura anulada con pagos).
-- **QA:** usar los scripts de `/home/user/audit/work/datos/` como pruebas de regresión de cada corrección.
+## Recomendaciones (en orden)
+
+1. **Esta semana (unas 8 h):** prueba real de restauración (DAT2-01); instructivo de restauración con parada de la app y salto de secuencia (DAT2-02); revisar los avisos de validación y encender `VALIDACION=rechazar` (DAT2-03); renombrar la copia JSON (DAT2-14).
+2. **Antes de apagar la clave común (unas 20 h):** cola compartida entre pestañas y en IndexedDB (DAT2-04, DAT2-18); reconocimiento de reenvíos por clave `k` (DAT2-05); envío en un solo lote (DAT2-12); reserva previa en Xubio (DAT2-11); cierre único por período (DAT2-09).
+3. **Etapa siguiente (unas 40 h):** reglas para todos los tipos y referencias (DAT2-06, DAT2-08); campos inmutables y versión por registro (DAT2-07, DAT2-10); hora del servidor (DAT2-15); historial completo con pantalla (DAT2-13); control de archivos y de espacio (DAT2-16); versión de la app (DAT2-17); restricciones en la base (DAT2-19).
+4. **Control nocturno automático** (un reporte por mail a Dirección si algo da distinto de cero): pagos sin factura viva, facturas repetidas, cierres dobles, ingresos sin cantidad numérica, archivos huérfanos, tamaño de la base, avisos de validación del día, edad de la última copia. Las consultas ya están escritas en `t03_relaciones.js`, `t05_interrumpido.js` y `huella.sh`.
+
+## Para la revisión cruzada (visto al pasar, de otras especialidades)
+
+- **Seguridad:** `/api/xubio/factura` no controla el perfil (un "circ2" envió una factura) y toma el autor del navegador (`08_xubio_doble.txt`). `/api/rechazo` no tiene tope. La firma `por` no se fuerza en `create` ni en `update`.
+- **Seguridad / datos personales:** `server.js:50` tiene nombres y apellidos reales del personal dentro del código. Las copias `.dump` sin cifrar contienen datos de pacientes (Ley 25.326).
+- **Integraciones / finanzas:** `xubio.js:107` manda `cotizacion: 1` siempre, también para facturas en dólares.
+- **UX:** al abrir sin conexión el encabezado dice "Conectando…" indefinidamente. No existe pantalla para ver los registros apartados ni los avisos de validación.
+- **Rendimiento:** la copia local se reescribe entera en IndexedDB en cada cambio (62 MB en la prueba). El candado serializa todas las escrituras: un lote lento frena a todos.
+- **Testing:** la batería `pruebas/` no cubre backup ni restauración, dos pestañas, ni respuesta perdida.
