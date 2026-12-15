@@ -1,0 +1,15 @@
+== escala (3 años)
+{"tLoadMs":858,"apiDocsBytes":6451104,"pedidosDocs":7,"mov":30058,"compute":44,"render_inicio":109,"render_stock":52,"render_pedidos":310,"render_caja":420,"render_mas_cta":78,"render_mas_liq":68,"render_mas_control":198,"render_mas_mov":77}
+== recarga (3 años)
+1ª apertura: {"mov":30058,"ocSig":"OC-0610","stock5":900,"ls":"fq_user:6"} {"registrosEnCopia":30063,"charsCopia":6840140,"seq":"30065"}
+ms para reescribir la copia local completa (1 vez por cada cambio recibido): 60
+después de recargar: {"mov":30058,"synced":true,"ocSig":"OC-0610","stock5":900,"modo":"● En línea · todo guardado"} msHastaVerDatos: 595 bytes /api/docs en la recarga: 54
+== cambio (3 años)
+{"computes":4,"renders":2,"msTotal":327,"mov":30059}
+== CPUx4
+{"tLoadMs":2337,"apiDocsBytes":7505710,"pedidosDocs":7,"mov":30059,"compute":220,"render_inicio":323,"render_stock":170,"render_pedidos":1195,"render_caja":1551,"render_mas_cta":286,"render_mas_liq":353,"render_mas_control":753,"render_mas_mov":369}
+{"computes":4,"renders":2,"msTotal":1270,"mov":30060}
+1ª apertura: {"mov":30060,"ocSig":"OC-0610","stock5":898,"ls":"fq_user:6"} {"registrosEnCopia":30065,"charsCopia":6840428,"seq":"30067"}
+ms para reescribir la copia local completa (1 vez por cada cambio recibido): 269
+después de recargar: {"mov":30060,"synced":true,"ocSig":"OC-0610","stock5":898,"modo":"● En línea · todo guardado"} msHastaVerDatos: 2595 bytes /api/docs en la recarga: 162
+descarga completa sin compresión: 7505876 bytes

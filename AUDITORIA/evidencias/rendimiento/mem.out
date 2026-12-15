@@ -1,0 +1,9 @@
+## base 5 años, cgroup 0,5 CPU / 512 MB
+{"K":10,"BK":0,"rss_ini_MB":67,"frio_ms":[9909,9910,10042,9909,9967,9968,9914,10040,10027,10046],"rss_max_MB":221,"sondeo_ms":{"n":22,"p50":386.6,"p95":530.4,"p99":537.2,"max":537.2},"sondeo_fallos":0,"servidor_vivo":true}
+{"K":0,"BK":1,"rss_ini_MB":67,"backup":[{"status":200,"MB":42.3,"ms":2356}],"rss_max_MB":285,"sondeo_ms":{"n":5,"p50":476.3,"p95":630.2,"p99":630.2,"max":630.2},"sondeo_fallos":0,"servidor_vivo":true}
+{"K":0,"BK":2,"rss_ini_MB":67,"backup":[{"status":200,"MB":42.3,"ms":3821},{"status":200,"MB":42.3,"ms":3895}],"rss_max_MB":504,"sondeo_ms":{"n":6,"p50":554.6,"p95":1493.1,"p99":1493.1,"max":1493.1},"sondeo_fallos":0,"servidor_vivo":true}
+{"K":0,"BK":4,"rss_ini_MB":67,"backup":[{"error":"UND_ERR_SOCKET"},{"error":"UND_ERR_SOCKET"},{"error":"UND_ERR_SOCKET"},{"error":"UND_ERR_SOCKET"}],"rss_max_MB":536,"sondeo_ms":{"n":4,"p50":1040,"p95":1120.5,"p99":1120.5,"max":1120.5},"sondeo_fallos":1,"servidor_vivo":true}
+## retoma: 4 copias /api/backup a la vez, base 5 años, cgroup 512 MB (mem.js BK=4). OJO: "servidor_vivo" del script da true por una carrera; el proceso SÍ murió:
+{"K":0,"BK":4,"backup":[{"error":"UND_ERR_SOCKET"},{"error":"UND_ERR_SOCKET"},{"error":"UND_ERR_SOCKET"},{"error":"UND_ERR_SOCKET"}],"rss_max_MB":536}
+después: curl /healthz -> 000 (sin respuesta)
+dmesg: oom-kill:constraint=CONSTRAINT_MEMCG,oom_memcg=/a2perf,task=node  |  Memory cgroup out of memory: Killed process (node) anon-rss:514872kB

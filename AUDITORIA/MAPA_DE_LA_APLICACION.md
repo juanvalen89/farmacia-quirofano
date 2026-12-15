@@ -1,17 +1,18 @@
-# Mapa de la aplicación · Farmacia de Quirófano (Clínica del Golf)
+# Mapa de la aplicación · Farmacia de Quirófano (segunda auditoría)
 
-Agente 3 · Arquitectura · Auditoría integral 2026-12-12 · Repo `/home/user/farmacia-quirofano`, rama `main`, commit `297cc43`.
+Agente 3 · Arquitecto de software · 2026-12-14 · Repo `/home/user/farmacia-quirofano`, rama `claude/auditoria-2` (igual a `main` con los PR 41 a 53, último commit de código `0b425e4`).
+Mapa anterior: `AUDITORIA/anterior-2026-12-12/MAPA_DE_LA_APLICACION.md` (commit `297cc43`).
 
-> Convención: **[C]** = comprobado ejecutando o leyendo código con cita exacta. **[I]** = inferido leyendo el código (no lo ejecuté de punta a punta). Todos los datos de ejemplo son sintéticos.
+> Convención: **[E]** = verificado **ejecutando** (servidor local en `127.0.0.1:4103`, base `a2_arq`, datos sintéticos; la salida está en `AUDITORIA/evidencias/arquitectura/`). **[C]** = verificado **leyendo el código**, con archivo y línea. **[I]** = inferido (no lo ejecuté de punta a punta).
 
 ## Resumen para directores
 
-- La aplicación es **una sola página web** (`public/app.html`, 430 KB) que se abre en el celular o la PC. **Todas las reglas del negocio** (stock, módulos, cobro a médicos, caja, permisos) **corren dentro del celular**, no en el servidor.
-- El **servidor** (`server.js`, 488 líneas) hace poco: pide la clave común, guarda y devuelve "fichas" (registros JSON) en una base Postgres, guarda fotos, manda un mail y lee facturas con IA si está configurada.
-- Todo lo que se carga (cirugías, ingresos, órdenes, facturas, pagos, caja, cuentas de médicos) va a **una misma tabla** como registros de **31 tipos** distintos, diferenciados por una etiqueta (`t`). Los vínculos entre registros (qué factura paga un pago, de qué médico es un cargo) se hacen por número interno o **por el nombre escrito**.
-- Hay **7 usuarios fijos** que se eligen de una lista **sin clave**; lo que cada uno puede hacer lo decide la propia página (función `can()`), no el servidor.
-- Los médicos tienen un **portal propio** (`/medico`) con código personal, y Juan una **sección Dirección** con clave aparte.
-- **Terminado**: farmacia (cirugías, stock, compras, facturas de proveedores), caja, cuentas de médicos con PDF y mail, Dirección. **Pendiente**: facturación electrónica (Xubio/ARCA, sin una sola línea de código), integración con Treelan (hoy son números copiados a mano), claves por persona.
+- La aplicación sigue siendo **una sola página web** (`public/app.html`, ahora 469 KB) que corre en el celular o la PC. **Las cuentas del negocio** (stock, módulos, liquidación a médicos, caja, tablero de Dirección) **se siguen haciendo dentro de cada celular**.
+- El **servidor** creció de 488 a 822 líneas y ahora hace cosas que antes no hacía: conoce a cada persona (usuario y clave propios), filtra lo que cada perfil recibe, frena lo que cada perfil puede guardar en los registros de plata, numera las órdenes de compra, avisa si dos personas cambian lo mismo, manda mails con registro, envía facturas de compra a Xubio y lee la agenda de Treelan.
+- Todo se sigue guardando en **una sola tabla** como fichas de **36 tipos** distintos (antes 31). Los vínculos entre fichas siguen siendo por número interno o **por el nombre escrito** (médico, proveedor, empleado).
+- Hay **6 perfiles** y **22 permisos**. La tabla de permisos está escrita **dos veces** (en la página y en el servidor); hoy coinciden [E]. El servidor aplica 9 de los 22; los otros 13 (cirugías, stock, compras, libro) siguen siendo solo de pantalla [E].
+- **Importante**: mientras la **clave común** del equipo siga encendida (es como viene), el servidor no restringe nada a quien entra con ella [E].
+- **Nuevo y terminado**: usuarios y claves, permisos de plata en el servidor, pruebas automáticas, copia local grande (IndexedDB), cierre de semanas y meses, padrón de proveedores, notas de crédito, facturas en dólares, cheques por acreditar, envío de facturas de compra a Xubio, lectura de Treelan. **Pendiente**: facturación electrónica de ventas (ARCA), alta de productos desde la app, decisiones de directores (IVA de plástica, reparto de aportes, precio del módulo de oftalmología).
 
 ---
 
@@ -19,67 +20,78 @@ Agente 3 · Arquitectura · Auditoría integral 2026-12-12 · Repo `/home/user/f
 
 | Pieza | Versión | Para qué | Fuente |
 |---|---|---|---|
-| Node.js | `>=20` pedido; 22.23.5 en el entorno de auditoría | Servidor HTTP propio, sin framework (`http.createServer`) | `package.json`, `server.js:478` [C] |
-| `pg` | `^8.13.1` declarado, 8.23.1 instalado | Conexión a Postgres (pool de 5) | `package.json`, `server.js:25-30` [C] |
-| `@anthropic-ai/sdk` | `^1.20.0` (1.20.0) | Lectura de facturas con IA (opcional, `ANTHROPIC_API_KEY`) | `server.js:104-156` [C] |
-| `jsqr` | `^1.4.0` (1.4.0) | Lee el QR de AFIP/ARCA de una factura sin IA (se sirve al navegador en `/jsqr.js`) | `server.js:315` [C] |
-| PostgreSQL | Render plan `0.1c-256mb`, 1 GB de disco | Base de datos | `render.yaml` [C] |
-| Hosting | Render, plan `starter`, región Virginia, deploy automático | Web + base | `render.yaml` [C] |
-| Navegador | HTML + CSS + JavaScript "a mano", sin librerías ni compilación | Toda la lógica | `public/app.html` [C] |
-| Tipografía | Raleway (woff2, 48 KB, SIL OFL) | Marca | `public/raleway.woff2` |
+| Node.js | `>=20` pedido en `package.json`; 22 en CI | Servidor HTTP propio, sin framework (`http.createServer`) | `package.json`, `server.js:814` [C] |
+| `pg` | `^8.13.1` | Conexión a Postgres. Pool de 5 conexiones con tiempos máximos (10 s para conectar, 60 s por consulta) | `server.js:35-47` [C] |
+| `@anthropic-ai/sdk` | `^1.20.0` | Lectura de facturas con IA (opcional, `ANTHROPIC_API_KEY`; modelo por defecto `claude-opus-5-5`, se cambia con `FACTURA_MODELO`) | `server.js:175-228` [C] |
+| `jsqr` | `^1.4.0` | Lee el QR de ARCA de una factura; se sirve al navegador en `/jsqr.js` | `server.js:555` [C] |
+| PostgreSQL | Render plan `0.1c-256mb`, **1 GB de disco** | Base de datos (incluye las fotos y PDF) | `render.yaml` [C] |
+| Hosting | Render, plan `starter`, región Virginia, `healthCheckPath: /healthz` | Web + base | `render.yaml` [C] |
+| Navegador | HTML + CSS + JavaScript "a mano", sin librerías ni compilación | Toda la lógica de negocio | `public/app.html` [C] |
+| Playwright + Chromium | solo para pruebas (no es dependencia de la app) | Pruebas de navegador | `.github/workflows/pruebas.yml` [C] |
+| SMTP (Gmail por defecto) | cliente propio sobre `tls` | Mail de liquidación | `server.js:263-294` [C] |
+| Xubio API 1.1 | `fetch` nativo | Envío de facturas de compra | `xubio.js` [C] |
+| Treelan | `http`/`https` nativos, lectura de HTML | Agenda de quirófanos (una vez por día) | `treelan.js` [C] |
 
-No hay: framework, compilación (build), tests automáticos, linter, tipado, migraciones versionadas, monitoreo. [C] (`ls test tests` → no existen; `package.json` solo tiene `start`).
+Hay ahora: batería de pruebas (`pruebas/`, 135 casos `test(` en 17 archivos [C]) y CI en GitHub en cada PR y cada push a `main`. Sigue sin haber: framework, compilación, linter, tipado, migraciones versionadas, monitoreo, ambiente de ensayo (staging).
 
-## 2. Estructura de archivos
+## 2. Estructura del repositorio
 
 ```
 farmacia-quirofano/
-├── server.js            488 líneas · 33.514 bytes · servidor, login, API, mail, IA de facturas, portal médico
-├── package.json         3 dependencias, script "start"
-├── render.yaml          infraestructura en Render (web + Postgres + variables)
-├── README.md            38 líneas
-└── public/
-    ├── app.html         2.731 líneas · 430.919 bytes · TODA la app (CSS + HTML + JS + datos maestros)
-    ├── shim.js          130 líneas · capa de datos: lee cada 5 s, cola sin conexión en localStorage
-    ├── sw.js            31 líneas · service worker (abre la app sin wifi)
-    ├── login.html       pantalla de clave (también se reusa para /medico)
-    ├── icon.svg, raleway.woff2
+├── server.js        822 líneas · 61 KB · login, sesiones, API, permisos, mail, IA de facturas, portal médico, backup JSON
+├── permisos.js       63 líneas · tabla PERM del servidor + grupos de tipos con plata (lectura/escritura/anulación)
+├── validar.js        46 líneas · reglas por tipo de registro (13 tipos); modo registrar o rechazar
+├── xubio.js         128 líneas · envío de una factura de compra a Xubio
+├── treelan.js       157 líneas · lectura diaria de la agenda de quirófanos + 2 tablas propias
+├── package.json     3 dependencias; scripts start y test
+├── render.yaml      web + Postgres + 9 variables
+├── README.md
+├── public/
+│   ├── app.html   2.956 líneas · 469.018 bytes (146 KB con gzip) · TODA la app (CSS + HTML + JS + datos maestros)
+│   ├── shim.js      209 líneas · capa de datos: sondeo cada 5 s, cola sin conexión, copia local en IndexedDB
+│   ├── sw.js         31 líneas · service worker (abre la app sin wifi)
+│   ├── login.html   pantalla de usuario y clave (se reusa para /medico)
+│   └── icon.svg, raleway.woff2
+├── pruebas/         unit (27), api (56), permisos (14), concurrencia (14), e2e (24) · run.sh · lib/h.js
+├── scripts/backup-mac/   copia diaria con pg_dump a la computadora de Juan
+├── .github/workflows/pruebas.yml
+└── AUDITORIA/       informes (esta auditoría y la anterior)
 ```
 
-Composición de `app.html` (medido con `awk`) [C]:
+Composición de `app.html` [C, medido con `awk`/`node`]:
 
-| Bloque | Líneas | Tamaño aprox. |
-|---|---|---|
-| `<head>` | 1-5 | 0,8 KB |
-| CSS | 6-172 | 16 KB |
-| Esqueleto HTML | 173-183 | 2,5 KB |
-| JavaScript | 184-2730 (2.549 líneas) | 411 KB |
-| …de eso, datos maestros embebidos (productos, mínimos, listas de precios, datos de Dirección) | 185-187, 197, 245-247, 2344-2352 | ≈ 29 KB |
+| Bloque | Líneas |
+|---|---|
+| `<head>` | 1-5 |
+| CSS | 6-172 |
+| Esqueleto HTML | 173-183 |
+| JavaScript | 184-2955 (2.770 líneas; 628 líneas de más de 200 caracteres; la más larga 20.017) |
 
-Dentro del JavaScript hay **330 funciones globales** y **un objeto `A` con al menos 141 acciones** (un botón con `data-a="x"` llama a `A.x`), definido en `app.html:1580` y ampliado en 2045, 2222 y 2690. Hay **136 acciones distintas** referenciadas desde botones. [C]
+Dentro del JavaScript: **365 funciones** (364 globales), **115 variables globales**, un objeto `A` con **148 acciones** (146 `data-a` distintos en botones), **60 vistas** (`v…`) y **23 hojas** (`sh…`) [E: `evidencias/arquitectura/duplicados.json`].
 
-Mapa del JS por zonas (líneas aproximadas) [C]:
+Zonas del JS (líneas) [C]:
 
 | Líneas | Zona |
 |---|---|
-| 185-274 | Datos maestros: 361 productos (`PROD_RAW`, id, rubro, nombre, costo, stock inicial al 26/11, consumo diario), mínimos sugeridos, proveedores, módulos y precios (`MODS`), tarifario de plástica, `calcMod` (qué entra en el módulo y qué se cobra aparte) |
-| 275-320 | Utilidades (`esc`, `money`, `today`, `newId`), estado global `S`, formulario de cirugía |
-| 322-346 | Conexión con datos: `init`, `addDoc`, `updDoc` |
-| 348-447 | Motor de cálculo: `compute()` (stock, costo vigente, lotes, controlados, mínimos, precios de módulos), faltantes automáticos, numeración de OC |
-| 449-473 | Usuarios, roles y permisos (`USERS`, `PERM`, `can`, `NEED`) |
-| 475-514 | `render()` y pestañas |
-| 515-1270 | Pantallas: Inicio, Cirugía, Stock, Compras (lista, órdenes, facturas), Más (ingreso, movimientos, liquidación, cuenta de médicos, PDF), portal médico |
-| 1270-1416 | Farmacia: consumo y cobro, reportes, conteo, control de stock, mínimos, libro de controlados, kits |
-| 1417-1578 | Hojas (ventanas inferiores) de producto, cirugía, canasto, OC, factura, usuario |
-| 1580-1907 | Acciones (`A`): guardar cirugía, ingresos, órdenes, pagos, cargos, importación de historial, códigos de médicos |
-| 1908-2337 | Caja: salidas, entradas, pagar facturas, sueldos, adelantos, cuentas y arqueos, importar Excel/CSV, comprobantes |
-| 2338-2713 | Dirección: break-even, semáforo, aportes, costo por hora, simulador, tiempos, insumos |
+| 185-283 | Datos maestros escritos en el código: 361 productos (`PROD_RAW`), mínimos sugeridos (`MIN_SUG`), proveedores de siempre (`PROVS0`), módulos y precios (`MODS`), tarifario de plástica, `calcMod` |
+| 284-345 | Utilidades (`esc`, `money`, `today`, `newId`, `pm`, `pq`), estado global `S`, `init`, `addDoc`, `updDoc` |
+| 346-458 | Motor de cálculo: `cxSale`, `compute()`/`computeRaw()` (stock, costo con historia `prH`, lotes, controlados, mínimos, precios de módulos), faltantes automáticos, número de OC |
+| 459-502 | Usuarios, roles y permisos (`USERS`, `PERM`, `can`, `NEED`), administración de usuarios |
+| 503-560 | `changed()`, `render()`, pestañas |
+| 561-1054 | Pantallas: Inicio, Cirugía, Stock, Compras (lista, órdenes, padrón y Xubio, facturas y notas de crédito), Más |
+| 1055-1140 | Liquidación a médicos (`T_EXC`, salto de módulo), **cierre de semanas y meses** (`cierres`, `liqTot`, `ajustesPend`) |
+| 1141-1375 | Cuenta de cada médico, cheques, alias de médicos, PDF de liquidación |
+| 1376-1519 | Farmacia consumo y cobro, reportes, conteo, control de stock, mínimos, libro, kits |
+| 1520-1651 | Hojas (ventanas inferiores) |
+| 1652-2097 | Acciones (`A`): cirugía, ingresos, órdenes, facturas, pagos, cargos, cierres, importación de historial |
+| 2098-2535 | Caja: salidas, entradas, pagar facturas, sueldos, cuentas y arqueos, conciliación, importar Excel/CSV |
+| 2536-2955 | Dirección: datos, semáforo, equilibrio, aportes, costo por hora, simulador, tiempos, insumos |
 
-## 3. Pantallas y quién ve cada una
+## 3. Módulos y pantallas
 
-Pestañas inferiores (`TABS`, `app.html:487`; regla `tabOk`, `app.html:488`) [C]:
+Pestañas (`TABS`, `app.html:515`; regla `tabOk`, `:516`) [C]:
 
-| Pestaña | Regla | Paula (jefa) | Johana / Brenda (circ) | Otra circulante (circ2) | Agustina (adm) | Juan (dir) | Directores (dirv) |
+| Pestaña | Regla | jefa | circ | circ2 | adm | dir | dirv |
 |---|---|---|---|---|---|---|---|
 | Inicio | `can("stock")` | Sí | Sí | — | Sí | Sí | — |
 | Cirugía | `can("cx")` | Sí | Sí | **Sí (única)** | — | Sí | — |
@@ -88,291 +100,281 @@ Pestañas inferiores (`TABS`, `app.html:487`; regla `tabOk`, `app.html:488`) [C]
 | Caja | `can("cajaver")` | — | — | — | Sí | Sí | **Sí (única)** |
 | Más | `can("stock")` | Sí | Sí | — | Sí | Sí | — |
 
-Subpantallas de **Compras** (`vPedidos`, `app.html:775`): Lista de faltantes (`ped`), Órdenes, Facturas y pagos (`admin`).
-Subpantallas de **Caja** (`vCaja`, `app.html:1927`): Cargar salida, Cargar entrada, Pagar facturas, Importar Excel (solo `caja`); Sueldos y aguinaldos, Movimientos del mes, Saldos y arqueo, Por categoría, Gastos fijos (todos los que ven Caja).
+- **Compras** (`vPedidos`): Lista de faltantes, Órdenes, Facturas y pagos (con notas de crédito, facturas en dólares, botón "Enviar a Xubio").
+- **Caja** (`vCaja` y `vCaja*`): Cargar salida, Cargar entrada, Pagar facturas, Importar Excel (solo `caja`); Sueldos, Movimientos del mes, Saldos y arqueo, Dólares, Impuestos, Por categoría, Gastos fijos; cheques por acreditar y conciliación de fin de mes.
+- **Más** (`app.html:960`) [C]:
 
-Ítems de **Más** (lista y filtro en `app.html:893`; despacho en `vMas`, `app.html:892`) [C]:
-
-| Ítem | Condición | Quiénes lo ven |
+| Ítem | Condición | Quiénes |
 |---|---|---|
-| Conteo del día | `can("aj")` y `CONTEO_CIEGO` (hoy `false`) | **Nadie** (apagado) |
-| Control de stock | `control` o `verctrl` | Paula, Agustina, Juan |
-| Stock mínimo | `stock` | Paula, Johana, Brenda, Agustina, Juan |
-| Ingreso de mercadería | `ing` | Paula, Johana, Brenda, Juan |
-| Stock para el balance | `admin` | Paula, Agustina, Juan |
-| Movimientos | siempre | todos los que ven Más |
-| Liquidación a médicos / Cuenta de cada médico | `fact` | Paula, Agustina, Juan |
-| Farmacia: consumo y cobro | `fact` y `precios` | Paula, Agustina, Juan |
-| Reportes | `rep` | Paula, Agustina, Juan |
-| Vencimientos | siempre | todos los que ven Más |
-| Libro de psicotrópicos | `libro` | Paula, Johana, Brenda, Juan |
-| Kits | `cx` o `kits` | Paula, Johana, Brenda, Juan |
-| Usuarios y permisos | `S.user==="Juan"` o rol jefa | Paula, Juan |
-| Montos para revisar | `admin` | Paula, Agustina, Juan |
-| Dirección del quirófano | `S.user==="Juan"` + clave `DIR_PASSWORD` en el servidor | Juan |
+| Conteo del día | `can("aj")` y `CONTEO_CIEGO` (sigue en `false`, `:1417`) | Nadie (apagado) |
+| Control de stock | `control` o `verctrl` | jefa, adm, dir |
+| Stock mínimo | `stock` | jefa, circ, adm, dir |
+| Ingreso de mercadería | `ing` | jefa, circ, dir |
+| Stock para el balance | `admin` | jefa, adm, dir |
+| Movimientos, Vencimientos | siempre | todos los que ven Más |
+| Liquidación a médicos (con **cerrar/reabrir** semana o mes) / Cuenta de cada médico | `fact` | jefa, adm, dir |
+| Farmacia: consumo y cobro | `fact` y `precios` | jefa, adm, dir |
+| Reportes | `rep` | jefa, adm, dir |
+| Libro de psicotrópicos | `libro` | jefa, circ, dir |
+| Kits | `cx` o `kits` | jefa, circ, dir |
+| **Proveedores (padrón, nuevo)** | `admin` o `compra` | jefa, adm, dir |
+| Usuarios y permisos | **`S.user==="Juan"`** o rol jefa | Paula y **solo el usuario llamado "Juan"** |
+| Montos para revisar | `admin` | jefa, adm, dir |
+| Dirección del quirófano | **`S.user==="Juan"`** + clave de Dirección | **solo el usuario llamado "Juan"** |
 
-Portal del médico (`/medico`): la misma `app.html` con `window.FQ_MED`; `render()` muestra solo `vMedico()` (`app.html:493`, `1270`): su cuenta semanal, detalle de medicación, ficha (matrícula, título, seguro). [C]
+  Hay **21 controles por nombre** `S.user==="Juan"` en la página [C]. Un segundo usuario con perfil `dir` y otro nombre tiene los 22 permisos y el servidor le deja cambiar precios de módulos (HTTP 200), pero la pantalla **no** le muestra Dirección ni Usuarios [E: `dir2_y_cierre.txt`].
+- **Dirección** (`vDir*`): Semáforo, Equilibrio, Módulos, Datos, Aportes, Costo por hora, Simulador, Tiempos, Insumos; lectura de Treelan.
+- **Portal del médico** (`/medico`): la misma `app.html` con `window.FQ_MED`; muestra solo `vMedico()` (su cuenta y su ficha) [C `server.js:315`].
+- **Ingreso**: `/login` con usuario y clave propios (cookie `fqu`, sesión de 60 días en tabla `sesiones`) o, si la clave común está encendida, clave del equipo (cookie `fq`, 180 días) y se elige el nombre de una lista [C `server.js:368-396`].
 
-## 4. Roles y permisos (matriz usuario × acción)
+## 4. Roles y permisos
 
-Generada ejecutando las constantes reales `USERS`, `PERM_TXT` y `PERM` (`app.html:450-456`) con `node /home/user/audit/work/arquitectura/perm.js` [C]:
+### 4.1 Tabla `PERM` (pantalla) contra `permisos.js` (servidor)
 
-| Permiso | Paula (jefa) | Johana (circ) | Brenda (circ) | Otra circulante (circ2) | Agustina Piccoli (adm) | Juan (dir) | Directores (solo ver) (dirv) |
+Comparadas ejecutando las dos tablas reales (`scripts/arquitectura/perm_compara.js`): **iguales para los 6 perfiles; 22 permisos definidos; 0 diferencias** [E: `perm_compara.txt`]. No hay nada que las mantenga iguales: son dos copias a mano (`app.html:466` y `permisos.js:8-15`; el propio archivo lo advierte en su línea 4).
+
+| Permiso | circ | circ2 | adm | jefa | dirv | dir | ¿Lo usa el servidor? |
 |---|---|---|---|---|---|---|---|
-| `cx` Registrar cirugías y consumo | Sí | Sí | Sí | Sí | — | Sí | — |
-| `farm` Entregar canastos y cerrar cirugías con la devolución | Sí | Sí | Sí | — | — | Sí | — |
-| `stock` Ver stock, vencimientos y movimientos | Sí | Sí | Sí | — | Sí | Sí | — |
-| `ing` Recibir mercadería e ingresarla al stock | Sí | Sí | Sí | — | — | Sí | — |
-| `aj` Conteos, bajas y roturas | Sí | Sí | Sí | — | — | Sí | — |
-| `ped` Anotar faltantes en la lista | Sí | Sí | Sí | — | — | Sí | — |
-| `armaoc` Armar órdenes de compra | — | Sí | Sí | — | — | Sí | — |
-| `pedir` Llamar al proveedor y marcar la orden como pedida | Sí | — | — | — | — | Sí | — |
-| `compra` Autorizar insumos especiales y anular cualquier orden | Sí | — | — | — | — | Sí | — |
-| `admin` Facturas, pagos y saldo con proveedores | Sí | — | — | — | Sí | Sí | — |
-| `fact` Ver lo que se factura al médico | Sí | — | — | — | Sí | Sí | — |
-| `rep` Reportes de costos | Sí | — | — | — | Sí | Sí | — |
-| `kits` Crear y quitar kits | Sí | Sí | Sí | — | — | Sí | — |
-| `precios` Ver precios de costo | Sí | Sí | Sí | — | Sí | Sí | — |
-| `libro` Libro de psicotrópicos y estupefacientes | Sí | Sí | Sí | — | — | Sí | — |
-| `ctrl` Marcar qué productos son controlados | Sí | — | — | — | — | Sí | — |
-| `control` Revisar diferencias de conteo y control de stock | Sí | — | — | — | — | Sí | — |
-| `verctrl` Ver control de stock y diferencias al cerrar cirugías | Sí | — | — | — | Sí | Sí | — |
-| `min` Aprobar y cambiar el stock mínimo | Sí | — | — | — | — | Sí | — |
-| `anultodo` Anular registros de otra persona | Sí | — | — | — | — | Sí | — |
-| `caja` Cargar la plata que entra y sale, con comprobante | — | — | — | — | Sí | Sí | — |
-| `cajaver` Ver la plata que entra y sale | — | — | — | — | Sí | Sí | Sí |
+| `cx` Registrar cirugías y consumo | sí | sí | · | sí | · | sí | no |
+| `farm` Entregar canastos y cerrar cirugías | sí | · | · | sí | · | sí | no |
+| `stock` Ver stock y movimientos | sí | · | sí | sí | · | sí | no |
+| `ing` Recibir mercadería | sí | · | · | sí | · | sí | no |
+| `aj` Conteos, bajas y roturas | sí | · | · | sí | · | sí | no |
+| `ped` Anotar faltantes | sí | · | · | sí | · | sí | solo para anular `ped`/`oc` |
+| `armaoc` Armar órdenes | sí | · | · | · | · | sí | solo para anular `ped`/`oc` |
+| `pedir` Marcar orden pedida | · | · | · | sí | · | sí | solo para anular `ped`/`oc` |
+| `compra` Autorizar especiales, padrón | · | · | · | sí | · | sí | sí (padrón) |
+| `admin` Facturas, pagos, proveedores | · | · | sí | sí | · | sí | sí |
+| `fact` Ver lo que se factura al médico | · | · | sí | sí | · | sí | sí (lectura, mail) |
+| `rep`, `kits`, `precios`, `libro`, `ctrl`, `control`, `verctrl`, `min` | varios | · | varios | sí | · | sí | **no** |
+| `anultodo` Anular registros de otra persona | · | · | · | sí | · | sí | sí |
+| `caja` Cargar caja | · | · | sí | · | · | sí | sí |
+| `cajaver` Ver caja | · | · | sí | · | sí | sí | sí |
 
-Además hay **8 controles por nombre** (`S.user==="Juan"`: Dirección, códigos de médicos, importar historial, unir cuentas) y 2 por rol jefa (`app.html:893`). Uso de `can()` en el código: 142 llamadas con permiso literal sobre 22 permisos (la más usada `admin`, 25 veces). El despachador de clics bloquea 45 acciones según `NEED` (`app.html:463`, `2307`). [C]
+### 4.2 Qué aplica el servidor, por tipo de registro (con usuario personal)
 
-**Importante**: todo esto es solo de pantalla. El servidor **no sabe qué usuario está usando la app**: cualquiera con la clave común puede leer todos los datos y escribir cualquier registro (ver AUDITORIA_ARQUITECTURA.md, ARQ-02). [C]
+Medido con un usuario real de cada perfil [E: `escritura_por_tipo.txt`]:
 
-Fuera de la app: portal médico (código personal → solo sus registros, solo escribe su ficha) y Dirección (`DIR_PASSWORD` → tabla `dir_log`, códigos de médicos, backup con datos de dirección). [C]
+| Grupo (`permisos.js:21-29`) | Tipos | Lo reciben en `/api/docs` | Lo pueden guardar |
+|---|---|---|---|
+| caja | `egr, ingr, transf, arqueo, sueliq` | adm, dirv, dir | adm, dir |
+| medicos | `mcargo, mcobro, mhist, mficha, mmail, cierre` | jefa, adm, dirv, dir | jefa, adm, dir |
+| proveedores | `fac, pago, xubio` | jefa, adm, dirv, dir | jefa, adm, dir |
+| precios | `modpr, ivapl, fuspr, saltomg` | todos | solo dir |
+| vencidos | `vencd` | todos | jefa, adm, dir |
+| padrón | `prov` | todos | jefa, adm, dir |
+| unir médicos | `malias` | todos (no está en ningún grupo de lectura) [C] | solo con la clave de Dirección puesta (`server.js:442`); en la prueba dio 403 a los 6 perfiles sin esa clave [E] |
+| **todo lo demás** | `cx, cxc, farm, compra, ing, aj, cnt, cod, iva, ctrl, libro, min, repo, ped, oc`, colección `kits` y **cualquier tipo inventado** | todos | **todos menos dirv** (incluida "Otra circulante") |
 
-## 5. Tablas SQL (`server.js:32-52`) [C]
+Además [C/E]: `dirv` no guarda nada (403); `set` sobre un registro existente da 409; una anulación no se quita; anular lo ajeno pide `anultodo` (con excepciones); el servidor pone `por` en los `set` (no en `create` ni `update`); con **clave común** ninguna de estas reglas rige (`permisos.js:36, 49, 58`).
 
-| Tabla | Columnas | Qué guarda |
+### 4.3 Otras llaves
+
+- **Clave de Dirección** (`DIR_PASSWORD`, cookie `fqd`): abre `dir_log`, códigos de médicos, Treelan, backup y, junto con rol `dir` o clave común, la administración de usuarios (`server.js:677`).
+- **Código de médico** (tabla `medicos`, cookie `fqm`): solo `/medico` y `/m/…`.
+
+## 5. Modelo de datos real
+
+### 5.1 Tablas de Postgres [E: `information_schema` de la base recién creada por `migrate()`]
+
+| Tabla | Columnas | Índices | Qué guarda |
+|---|---|---|---|
+| `docs` | `col` text, `id` text, `data` jsonb, `seq` bigint (`doc_seq`), `created_at`, `updated_at` | PK (`col`,`id`); `docs_seq (seq)` | **Todos** los datos de la app. `col` = `mov` (36 tipos) o `kits` |
+| `doc_history` | `hid` bigserial, `col`, `id`, `op`, `body` jsonb, `at`, `usuario`, `ip`, `antes` jsonb | solo PK (`hid`) | Copia de cada escritura con el valor anterior; además seudo-colecciones `usuario`, `medico`, `validacion`, `rechazo`, `mail` |
+| `usuarios` (nueva) | `nombre` PK, `rol`, `clave_hash` (scrypt), `activo`, `at` | PK | Personas con clave |
+| `sesiones` (nueva) | `id` PK (hash del token), `nombre`, `vence`, `ip`, `at` | PK | Sesiones personales |
+| `ajustes` (nueva) | `k` PK, `v` jsonb | PK | Hoy una sola clave: `clave_comun` |
+| `dir_log` | `id` bigserial, `k`, `v` jsonb, `at` | PK | Valores de Dirección; vale el último por clave |
+| `medicos` | `nombre` PK, `code_hash`, `at` | PK | Código de acceso de cada médico |
+| `blobs` | `id` PK, `ctype`, `data` bytea, `created_at`, `dueno` | PK; `blobs_dueno_dia (dueno, created_at)` | Fotos y PDF, **dentro de la base** |
+| `treelan_dia` (nueva) | `fecha` PK, `turnos` jsonb, `leido` | PK | Agenda de quirófanos por día |
+| `treelan_lectura` (nueva) | `id`, `at`, `ok`, `dias`, `msg`, `origen` | PK | Bitácora de lecturas de Treelan |
+
+Secuencias: `doc_seq`, `oc_seq` (número de orden de compra, nueva). **Claves foráneas: 0. Restricciones CHECK o UNIQUE de negocio: 0. Índices sobre el contenido de `data`: 0** [E]. Las tablas se crean y alteran al arrancar el servidor (`migrate()`, `server.js:52-94`), sin número de versión.
+
+### 5.2 Tipos de registro de `mov` (36) y colección `kits`
+
+"Crea" y "lee" salen de recorrer el código real (`scripts/arquitectura/tipos.js` → `evidencias/arquitectura/tipos.txt`) [E para la lista; C para los campos]. Todos llevan `por` y `ts` (hora del celular) puestos en `addDoc` (`app.html:337`); anular = agregar `anul:{por,ts,motivo}`.
+
+| `t` | Qué es | Campos principales | Lo crea | Lo lee / usa |
+|---|---|---|---|---|
+| `cx` | Cirugía | `fecha, qx, esp, mod, modP, ivaPl, cirujano, proc, pac, equipo y matrículas, hIni, hFin, items:[[prod,cant,costo,nuevo,sobrante]], ent, dev, estado, inc, exc, fac, salto, cc, cobra, cierre, corr` | `A.cxsave` (permiso de pantalla `cx`/`farm`) | 29 funciones: stock, liquidación, cuenta, control, reportes, Dirección, portal |
+| `cxc` | Canasto compartido | `fecha, esp, nota, estado, ent, dev` | `A.cxsave` (`farm`) | stock, control, libro |
+| `ing` | Ingreso de mercadería | `prov, remito, prod, cant, lote, venc, precio, iva, est, oc` | `A.ingsave`, `A.ocrec` (`ing`) | stock, costo con historia, lotes, recepción |
+| `aj` | Ajuste de stock | `prod, delta, tipo, motivo` | `A.ajsave`, `A.cntaj` | stock, reportes |
+| `cnt` | Conteo del día | `prod, cont, sis, fecha` | `A.cntsave` (función apagada) | control |
+| `cod` | Código de barras | `prod, cod` | `A.codsave` | lector |
+| `iva` | IVA de un producto | `prod, v` | ficha del producto | costos |
+| `ctrl` | Producto controlado | `prod, v` | ficha del producto (`ctrl`) | libro |
+| `libro` | Marca "pasado al libro" | `prod, hasta` | `A.libromark` | libro |
+| `min` | Mínimos aprobados | `mins:{prod:valor}, motivo` | `A.minok/minauto/minall` | estado de stock, faltantes |
+| `repo` | Precio de reposición | `prod, precio, antes, fecha` | `A.reposave` | stock para el balance |
+| `ped` | Faltante | `prod, cant, prov, especial, estado, auto, motivo, vio` | `A.pedadd`, `A.pedsug`, **automático** (`autoFalt`, con `create`) | armado de OC |
+| `oc` | Orden de compra | `nro` (**lo pone el servidor**, `oc_seq`), `prov, especial, lines:[[prod,cant,costo]], paso, pedida, aut` | `A.ocnew` (`armaoc`) | recepción, facturas |
+| `prov` (nuevo) | Proveedor del padrón | `nombre, cuit, alias[]` (otros nombres) | `A.provsave` (`admin`/`compra`); el servidor exige `admin` o `compra` | `provsL()`, `provPorCuit()`, pantalla Xubio, facturas |
+| `fac` | Factura o **nota de crédito** de proveedor | `prov, nro, fecha, total, usd, tc, oc, foto, fotoTipo, leida, imp{cuit, letra, tipo, netos, IVA, percepciones, vencimiento}` | `A.facsave` (`admin`) | saldo con proveedores, `ncAplicadas`, Caja, Xubio |
+| `pago` | Pago a proveedor | `fac, prov, monto, fecha, medio, datos del cheque, grp` | `A.pagosave`, `A.cajapf` | saldo de la factura, Caja |
+| `xubio` (nuevo) | Constancia de envío a Xubio | `fac, prov, nro, tx, provNuevo, total, por, ts` | **solo el servidor** (`server.js:586`) | `xbDe`, Movimientos |
+| `egr` | Salida de caja | `fecha, monto, usd, tc, aquien, concepto, cat, medio, cheque, fact, fijo, foto, sue{…}` | `A.cajaegr`, `A.suesave`, importación (`caja`) | Caja, sueldos, dólares, impuestos |
+| `ingr` | Entrada de caja | `de, concepto, fecha, medio, fact, monto/usd/tc` | `A.cajaing`, importación | Caja |
+| `transf` | Pase entre cuentas | `de, a, monto, montoA, tc, fecha, nota` | `A.transf` | saldos |
+| `arqueo` | Arqueo o saldo inicial | `cta, mon, fecha, contado, esperado, dif, ini, nota` | `A.arqueo` | saldos |
+| `sueliq` | Planilla de sueldos importada | `periodo, persona, neto, sobre, total, det, archivo, hoja` | `A.liqok` | Sueldos |
+| `mcargo` | Cargo a un médico | `med, tipo, fecha, pac, monto, nota, origen` | `A.ctacargo`, `A.histimp` | cuenta del médico, portal |
+| `mcobro` | Pago de un médico | `med, fecha, monto, usd, tc, medio, cheque, fact, pac, nota` | `A.ctapago`, `A.cajaing`, importación | cuenta, Caja, portal |
+| `mhist` | Cirugía histórica importada | `med, fecha, pac, proc, esp, qx, hIni, hFin, mod, ext, ins, nota, cobra` | `A.histimp` (solo "Juan") | cuenta, portal |
+| `mficha` | Dato de la ficha del médico | `med, campo, v, blob, venc` | `A.fichasave` o el propio médico (`/m/api/write`) | mail de liquidación (servidor), avisos |
+| `malias` | Unir dos nombres de médico | `de, a, motivo` | `A.aliasok` (pide clave de Dirección en el servidor) | cuentas; el servidor lo usa en `/m/api/docs` |
+| `mmail` | Constancia de mail enviado | `med, sem, to, saldo` | `A.semmail` | cuenta |
+| `cierre` (nuevo) | **Cierre de una semana o mes de liquidación** | `tipo` (`sem`/`mes`), `per` (lunes o `AAAA-MM`), `tot:{médico: total}`, `c:{idCirugía: total}`, `n`, `aj:{…}` (ajustes absorbidos), `fecha` | `A.liqcerrar` (`app.html:1974`, permiso de pantalla `admin`); el servidor exige `admin` o `caja` y **no revisa el contenido** [E] | **una sola función**, `cierres()` (`:1097`), de la que cuelgan `cierreDe`, `ajustesPend`, la pantalla Liquidación. Reabrir = anular el cierre |
+| `modpr` | Precio vigente de un módulo | `esp, mod, precio, antes, motivo` | `A.modprsave` (servidor: solo rol dir) | precio de cirugías nuevas |
+| `ivapl`, `fuspr`, `saltomg` | % de IVA en plástica, precio Fusavi, margen de salto de módulo | `pct` / `precio` / `mg`, `antes`, `motivo` | Dirección (servidor: solo rol dir) | liquidación |
+| `vencd` | Días para "saldo vencido" | `dias, antes` | `A.vencdsave` | cuentas |
+| `farm`, `compra` | **No son tipos reales**: el recorrido automático los detecta en textos; ningún código los crea ni los lee | — | — | — |
+| (col `kits`) | Kit de insumos | `nombre, esp, items:[[prod,cant]], reemplaza, anul` | `A.kitsave` | formulario de cirugía |
+
+Datos que **no** están en la base sino escritos en el código [C]: catálogo de 361 productos con costo y stock inicial (`app.html:185`), proveedores de siempre (`:187`), módulos y precios (`:216`, repetidos para Dirección en `D_PM`, `:2543`), tiempo excedido `T_EXC=350000` (`:1056`), margen de salto (`:1062`), cuentas de caja `CTAS` (`:2246`), datos históricos de Treelan (`:2540-2542`), 7 usuarios iniciales (`app.html:460` y `server.js:49`).
+
+### 5.3 Relaciones (sin claves foráneas)
+
+| Relación | Cómo se vincula | Garantía |
 |---|---|---|
-| `docs` | `col` text, `id` text, `data` jsonb, `seq` bigint (secuencia `doc_seq`), `created_at`, `updated_at`; PK (`col`,`id`); índice en `seq` | **Todos** los datos de la app. `col` es `mov` (31 tipos de registro) o `kits` |
-| `doc_history` | `hid`, `col`, `id`, `op`, `body` jsonb, `at` | Copia de cada escritura (set/update) y altas/bajas de acceso de médicos |
-| `dir_log` | `id`, `k` text, `v` jsonb, `at` | Valores de Dirección como pares clave-valor; vale el último por clave |
-| `medicos` | `nombre` PK, `code_hash`, `at` | Huella del código de acceso de cada médico |
-| `blobs` | `id` (32 hex), `ctype`, `data` bytea, `created_at` | Fotos y PDF (comprobantes, facturas, ficha del médico) |
-
-No hay columnas por concepto de negocio, ni claves foráneas, ni restricciones de valores, ni índices sobre `data`. [C]
+| `cx.items`, `ing.prod`, `aj.prod`, `ped.prod`, `oc.lines` → producto | **número de fila** del catálogo escrito en el código | ninguna |
+| `cx.cc` → `cxc`; `ped.oc`, `ing.oc`, `fac.oc` → `oc`; `pago.fac` → `fac`; `xubio.fac` → `fac`; `cierre.c{id}` → `cx` | **id interno** | ninguna en la base (el servidor acepta huérfanos; ver DAT2-08) |
+| Médico: `cx.cirujano`, `cx.cobra`, `mcargo.med`, `mcobro.med`, `mhist.med`, `mficha.med`, `cierre.tot{nombre}`, tabla `medicos` | **nombre escrito**, unido por `malias` | ninguna |
+| Proveedor: `oc.prov`, `ing.prov`, `fac.prov`, `pago.prov` | **nombre escrito**; el padrón `prov` suma CUIT y otros nombres, pero las fichas siguen guardando el nombre | ninguna |
+| Empleado: `egr.aquien`, `sueliq.persona` | **nombre normalizado** | ninguna |
+| Usuario: `por`, `anul.por`; tabla `usuarios`/`sesiones` | **nombre** | `sesiones.nombre` sin FK |
+| Cuenta de caja: `arqueo.cta`, `transf.de/a`, medio de pago | clave de `CTAS` en el código | ninguna |
+| Archivo: `fac.foto`, `egr.foto`, `mficha.blob` → `blobs.id` | id de 32 hex | ninguna |
+| Lote → paciente | **no existe**: el lote está solo en `ing` | — |
 
 ## 6. Endpoints del servidor
 
-| Método y ruta | Acceso requerido | Qué hace | Línea |
+Método, ruta y código HTTP real por tipo de sesión [E: `scripts/arquitectura/endpoints.js` → `endpoints.txt`; 35 rutas × 11 sesiones]. "Dirección" = además la cookie `fqd`.
+
+| Método y ruta | Autenticación | Permiso que aplica el servidor | Línea |
 |---|---|---|---|
-| GET `/healthz` | público | `{ok:true}` | 225 |
-| GET `/raleway.woff2`, `/sw.js`, `/manifest.webmanifest`, `/icon.svg` | público | estáticos | 227-231 |
-| GET/POST `/login` | público (10 intentos/15 min por IP) | clave común `APP_PASSWORD` → cookie `fq` 180 días | 233-245 |
-| GET `/` | cookie `fq` | `app.html` con `shim.js` | 255 |
-| GET `/shim.js` | `fq` | capa de datos | 256 |
-| GET `/salir` | `fq` | borra cookie | 257 |
-| GET `/api/docs?since=N` | `fq` | **todos** los registros con `seq > N`, de a 5.000 | 260-265 |
-| POST `/api/write` | `fq` | lote de `set`/`update` sobre `mov` o `kits`, en transacción; valida solo forma del id y que `data` sea objeto | 268-292 |
-| GET `/api/mail/estado` | `fq` | ¿hay SMTP? | 296 |
-| POST `/api/mail/liq` | `fq` (60/15 min por IP) | manda PDF de liquidación al mail de la ficha del médico | 297-312 |
-| GET `/jsqr.js` | `fq` | lector de QR | 315 |
-| GET `/api/factura/estado` | `fq` | ¿hay IA? | 319 |
-| POST `/api/factura/leer` | `fq` (40/15 min por IP) | imagen/PDF → datos de la factura con Claude; no guarda | 320-329 |
-| POST `/api/blob` | `fq` | sube imagen o PDF (≤ 8 MB) | 331-338 |
-| GET `/_blob/:id` | `fq` | descarga foto/PDF | 339-345 |
-| POST `/api/dir/login` | `fq` + `DIR_PASSWORD` | cookie `fqd` | 348-356 |
-| GET `/api/dir` | `fq` (+`fqd` para datos) | historial `dir_log` | 357-362 |
-| POST `/api/dir/write` | `fq` + `fqd` | agrega renglones a `dir_log` | 364-378 |
-| GET `/api/dir/medicos` | `fq` + `fqd` | médicos con acceso | 380-384 |
-| POST `/api/dir/medico` | `fq` + `fqd` | genera o quita código de un médico | 385-399 |
-| POST `/api/dir/salir` | `fq` | borra `fqd` | 400-402 |
-| GET `/api/backup` | `fq` (`dir_log` solo con `fqd`) | todo en un JSON | 405-410 |
-| GET/POST `/medico` | público / código | login del médico (cookie `fqm`) o la app en modo médico | 416-428 |
-| GET `/m/salir`, `/m/shim.js` | `fqm` | salir / capa de datos | 429-431 |
-| GET `/m/api/docs` | `fqm` | solo `cx` donde es cirujano o "cobra", y sus `mcargo`, `mcobro`, `mficha`, `mhist`, `malias` | 434-445 |
-| POST `/m/api/write` | `fqm` | solo `set` de `mficha` propia, sin pisar | 447-458 |
-| POST `/m/api/blob`, GET `/m/_blob/:id` | `fqm` | sube y ve solo blobs de su ficha | 459-473 |
+| GET `/healthz` | pública | — (consulta la base, 5 s máximo) | 357 |
+| GET `/raleway.woff2`, `/sw.js`, `/manifest.webmanifest`, `/icon.svg` | pública | — | 362-366 |
+| GET/POST `/login` | pública (10 intentos/15 min por IP; 20 por usuario) | — | 368-396 |
+| GET `/salir` | — | borra sesión personal y cookies | 401 |
+| GET `/` , `/shim.js`, `/jsqr.js` | sesión (`fqu` o `fq`) | — | 412, 413, 555 |
+| GET `/api/docs?since=N&pv=…` | sesión | con usuario personal **filtra por perfil** (`permisos.ocultos`); de a 5.000 | 416-429 |
+| POST `/api/write` | sesión | `dirv` 403; grupos de plata por perfil; `malias` pide Dirección; `set` existente 409; anulación; `prev` 409; validación; número de OC | 432-515 |
+| POST `/api/rechazo` | sesión | ninguno (cualquiera anota en el historial) | 518 |
+| GET `/api/mail/estado` | sesión | ninguno | 529 |
+| POST `/api/mail/liq` | sesión | con usuario: `fact` o `admin` (403 a circ, circ2, dirv [E]); 60/15 min | 530-552 |
+| GET `/api/factura/estado` | sesión | ninguno | 559 |
+| POST `/api/factura/leer` | sesión | **ninguno** (cualquier perfil; 40/15 min) | 560-569 |
+| GET `/api/xubio/estado` | sesión | ninguno | 573 |
+| POST `/api/xubio/factura` | sesión | **ninguno**: responde igual a `dirv`, `circ2` y `circ` [E: `xubio_permisos.txt`] | 574-593 |
+| POST `/api/blob` | sesión | ninguno por perfil; solo fotos y PDF (SVG 415); cuota diaria | 595-603 |
+| GET `/_blob/:id` | sesión | ninguno por perfil | 604-610 |
+| POST `/api/dir/login` | sesión + `DIR_PASSWORD` | cualquier perfil que sepa la clave | 613 |
+| GET `/api/dir` | sesión (datos solo con `fqd`) | — | 622 |
+| POST `/api/dir/write`, GET `/api/dir/medicos`, POST `/api/dir/medico`, GET `/api/dir/treelan`, POST `/api/dir/treelan/leer` | sesión + `fqd` | solo la clave de Dirección (un `circ2` con la clave entra [E]) | 629-675 |
+| GET `/api/dir/usuarios`, POST `/api/dir/usuario` | sesión + `fqd` | además rol `dir` o clave común | 677-714 |
+| POST `/api/dir/salir` | sesión | — | 715 |
+| GET `/api/backup` | sesión + `fqd` | solo la clave de Dirección; exporta `docs` y `dir_log` (no usuarios, historial, archivos ni Treelan) | 720-727 |
+| GET/POST `/medico`, GET `/m/salir`, `/m/shim.js` | pública / código / `fqm` | — | 733-747 |
+| GET `/m/api/docs` | `fqm` | solo sus `cx`, `mcargo`, `mcobro`, `mficha`, `mhist` y `malias` hacia él | 750-764 |
+| POST `/m/api/write` | `fqm` | solo `set` de `mficha` propia, sin pisar | 766-793 |
+| POST `/m/api/blob`, GET `/m/_blob/:id` | `fqm` | solo archivos de su ficha; cuota 20/día | 794-811 |
 
-## 7. Modelo de datos (registros `data.t`)
+Ninguna respuesta va comprimida y la página se sirve con `Cache-Control: no-store` [E: `curl` con `Accept-Encoding: gzip` devuelve 469.051 bytes sin `Content-Encoding`]. La API no lleva número de versión y el celular no informa qué versión de la página tiene [E: `version_cliente.txt`].
 
-Todos los registros llevan `por` (nombre elegido en la app) y `ts` (fecha-hora ISO UTC del celular), agregados en `addDoc` (`app.html:336`). Anular = agregar `anul:{por,ts,motivo}` con `update`; nada se borra. Conteos de creación y lectura medidos con `grep -oE 't:"x"'` y `'\.t==="x"'` [C]. Columnas "crea / lee" según permisos del botón que lo genera [I donde se indica].
+## 7. Variables de entorno [C: `grep process.env`]
 
-### 7.1 Colección `mov` (31 tipos) y `kits`
+| Variable | Obligatoria | Para qué | ¿Está en `render.yaml`? |
+|---|---|---|---|
+| `DATABASE_URL` | sí | Postgres | sí |
+| `APP_PASSWORD` | sí (el servidor no arranca sin ella) | Clave común del equipo | sí |
+| `SESSION_SECRET` | recomendada (si falta se deriva de la clave común) | Firma de cookies | sí (generada) |
+| `DIR_PASSWORD` | no (sin ella Dirección queda apagada) | Clave de Dirección | sí |
+| `SMTP_USER`, `SMTP_PASS` | no | Mail de liquidación | sí |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_NAME` | no | Opciones de mail | no |
+| `ANTHROPIC_API_KEY` | no | Lectura de facturas con IA | sí |
+| `FACTURA_MODELO` | no | Modelo de IA | no |
+| `TREELAN_USER`, `TREELAN_PASS` (alias `TREELAN_USUARIO`, `TREELAN_PASSWORD`, `TREELAN_CLAVE`), `TREELAN_URL` | no | Agenda de Treelan | usuario y clave sí |
+| `XUBIO_CLIENT_ID`, `XUBIO_CLIENT_SECRET` | no (sin ellas el botón responde 422) | Envío a Xubio | **no** |
+| `XUBIO_URL`, `XUBIO_DEPOSITO`, `XUBIO_PROVINCIA`, `XUBIO_PRODUCTO_21/105/27/EXENTO`, `XUBIO_PERCEPCION_IVA/IIBB` | no | Códigos de la cuenta de Xubio | **no** |
+| `VALIDACION` | no (`registrar` por defecto; `rechazar`) | Modo de `validar.js` | **no** |
+| `CUOTA_ARCHIVOS`, `CUOTA_MB` | no (150 archivos / 300 MB por persona y día) | Cuota de archivos | no |
+| `RENDER`, `TRUST_PROXY` | automática / no | Cookie `Secure`, HSTS, IP real | — |
+| `PORT` | automática | Puerto | — |
 
-| `t` | Qué es | Campos principales | Quién lo crea | Quién lo lee / usa |
-|---|---|---|---|---|
-| `cx` | Cirugía (hoja de consumo) | `fecha, qx, esp, mod, modP, ivaPl, cirujano, proc, pac, cirMat, ayud(+Mat), anest(+Mat), instr(+Mat), circ, hIni, hFin, anestTipo, items:[[prodId,cant,costo,nuevo,sobrante]], ent:[[prodId,cant]], dev, estado (entregada/consumo/cerrada), inc, exc, fac, rev, salto, facS, cc, cobra, cons, cierre, corr` | `cx` (consumo) y `farm` (entregar canasto / cerrar) | stock (`compute`), liquidación, cuenta del médico, control, reportes, Dirección, portal médico |
-| `cxc` | Canasto compartido para varias cirugías | `fecha, esp, nota, estado, ent, dev` | `farm` | stock, control; las `cx` hijas lo referencian con `cc` |
-| `ing` | Ingreso de mercadería | `prov, remito, prod, cant, lote, venc, precio, oc, fecha` | `ing` | stock, costo vigente (`pr`), lotes y vencimientos, recepción de OC, control de factura |
-| `aj` | Ajuste de stock (conteo, rotura, baja) | `prod, delta, tipo, motivo` | `aj` / `control` | stock, control |
-| `cnt` | Conteo del día (ciego) | `prod, cont, sis, fecha, res` | `aj` (función apagada) | control |
-| `ped` | Faltante en la lista de compras | `prod, cant, prov, especial, estado (pendiente/pedido/duplicado), oc, auto, motivo, vio, camb` | `ped`, o **automático** por bajo mínimo (`por:"Automático"`) | armado de OC |
-| `oc` | Orden de compra | `nro (OC-0001), prov, especial, lines:[[prodId,cant,costo]], paso, pedida, aut, renum` | `armaoc`; `pedir` la marca; `compra` autoriza | recepción, control de factura |
-| `fac` | Factura de proveedor | `prov, nro, fecha, total, oc, foto, fotoTipo, leida, imp{cuit, netos, IVA, percepciones…}` | `admin` | pagos, saldo con proveedores, Caja |
-| `pago` | Pago a proveedor | `fac, prov, monto, fecha, medio, cheque…, grp` | `admin` (Compras) o `caja` (Pagar facturas) | factura (saldo), Caja, saldos de cuentas |
-| `egr` | Salida de caja | `fecha, monto, usd, tc, aquien, concepto, cat, medio, cta, fact (A/B), fijo, finFijo, foto, sue{tipo,periodo,cuotas,descAdel}` | `caja` | Caja, gastos fijos, sueldos y adelantos, saldos |
-| `ingr` | Entrada de caja (no médicos) | `de, concepto, fecha, medio, fact, monto/usd, cta, foto` | `caja` | Caja, saldos |
-| `transf` | Pase entre cuentas | `de, a, monto, montoA, tc, fecha, nota` | `caja` | saldos de cuentas |
-| `arqueo` | Arqueo / saldo inicial de una cuenta | `cta, mon, fecha, contado, esperado, dif, ini, nota` | `caja` | saldos |
-| `sueliq` | Liquidación de sueldo importada | `periodo, persona, neto, sobre, total, det, archivo, hoja` | `caja` (importa Excel) | Sueldos |
-| `mcargo` | Cargo a un médico (ECG, cafetería, medicación, saldo anterior, otro) | `med, tipo, fecha, pac, monto, nota, det, rec, parte, origen` | `fact`/`caja` [I]; importación de historial (Juan) | cuenta del médico, portal |
-| `mcobro` | Pago de un médico | `med, fecha, monto, usd, tc, medio, fact, pac, nota, origen, foto` | `caja` o desde la cuenta del médico | cuenta del médico, Caja, saldos, portal |
-| `mhist` | Cirugía histórica importada (antes de la app) | `med, fecha, pac, proc, esp, qx, hIni, hFin, mod, ext, ins, nota, origen, cobra` | Juan (importar historial JSON, `app.html:1747`) | cuenta del médico, portal |
-| `mficha` | Dato de la ficha del médico (mail, matrícula, seguro…) | `med, campo, v, blob, venc` | equipo o el propio médico (`/m/api/write`) | mail de liquidación (servidor), avisos de seguro |
-| `malias` | Unir dos nombres del mismo médico | `de, a, motivo` | Juan | cuentas, portal (el servidor lo usa en `/m/api/docs`) |
-| `mmail` | Constancia de mail enviado | `med, sem, to, saldo` | quien aprieta "PDF y mail" | cuenta del médico |
-| `min` | Stock mínimo aprobado | `mins:{prodId:valor}, motivo` | `min` | estado de stock, faltantes automáticos |
-| `repo` | Precio de reposición | `prod, precio, antes, fecha` | `admin` | Stock para el balance |
-| `modpr` | Valor vigente de un módulo | `esp, mod, precio, antes, motivo` | Juan/`fact` [I] | precio de cirugías nuevas |
-| `ivapl` | % del IVA que se cobra en plástica | `pct, antes, motivo` | Juan [I] | precio de módulo de plástica |
-| `iva` | IVA de un producto | `prod, v` | `admin` | costos con IVA |
-| `vencd` | Días para considerar vencido un saldo | `dias, antes` | Juan/`fact` [I] | saldos vencidos |
-| `saltomg` | Margen para pasar de módulo por tiempo | `mg, antes` | Juan [I] | liquidación de plástica |
-| `fuspr` | Precio de Fusavi | `precio, antes, motivo` | Juan/`fact` [I] | cargos de medicación |
-| `libro` | Marca de "pasado al libro" de controlados | `prod, hasta` | `libro` | libro |
-| `ctrl` | Producto controlado (E/P) | `prod, v` | `ctrl` | libro, obligación de paciente |
-| `cod` | Código de barras de un producto | `prod, cod` | `ing` | lector de códigos |
-| (col `kits`) | Kit de insumos por especialidad | `nombre, esp, items:[[prodId,cant]], reemplaza, anul` | `kits` | formulario de cirugía |
-
-Datos que **no** están en la base sino escritos en el código: catálogo de 361 productos con costo y stock inicial al 26/11 (`app.html:185`), 10 proveedores (`187`), módulos y precios (`216-226`, repetidos en Dirección `2350`), lista de precios de plástica (`245-247`), tiempo excedido `T_EXC=350000`, cuentas de caja (`CTAS`), datos de Treelan para Dirección (`2347-2349`). [C]
-
-### 7.2 Relaciones implícitas (sin claves foráneas)
-
-```mermaid
-erDiagram
-  PRODUCTO_en_codigo ||--o{ CX_items : "prodId (número de fila de PROD_RAW)"
-  PRODUCTO_en_codigo ||--o{ ING : prod
-  PRODUCTO_en_codigo ||--o{ AJ : prod
-  PRODUCTO_en_codigo ||--o{ PED : prod
-  PRODUCTO_en_codigo ||--o{ OC_lines : prodId
-  CXC ||--o{ CX : "cc = id del canasto"
-  PED }o--|| OC : "oc = id de la orden"
-  OC ||--o{ ING : "oc = id de la orden"
-  OC ||--o{ FAC : "oc = id de la orden"
-  FAC ||--o{ PAGO : "fac = id de la factura"
-  MEDICO_por_nombre ||--o{ CX : "cirujano / cobra (texto)"
-  MEDICO_por_nombre ||--o{ MCARGO : "med (texto)"
-  MEDICO_por_nombre ||--o{ MCOBRO : "med (texto)"
-  MEDICO_por_nombre ||--o{ MFICHA : "med (texto)"
-  MEDICO_por_nombre ||--o{ MALIAS : "de / a (texto)"
-  MEDICO_por_nombre ||--|| medicos_SQL : "nombre (texto)"
-  PERSONA_por_nombre ||--o{ EGR : "aquien (texto normalizado)"
-  PERSONA_por_nombre ||--o{ SUELIQ : "persona (texto)"
-  CUENTA_en_codigo ||--o{ ARQUEO : cta
-  CUENTA_en_codigo ||--o{ TRANSF : "de / a"
-  BLOB ||--o{ FAC : foto
-  BLOB ||--o{ EGR : foto
-  BLOB ||--o{ MFICHA : blob
-```
-
-- **Cirugía → productos → lotes**: `cx.items` guarda `[prodId, cantidad, costo del momento, …]`. El lote **no** se guarda en la cirugía; los lotes existen solo en `ing` (`lote`, `venc`) y `compute()` los asocia al producto (`C.lots`), no a cada consumo. Trazabilidad lote→paciente: **no existe** [C, `app.html:380`].
-- **OC → ingreso → factura → pago**: `ped.oc`, `ing.oc`, `fac.oc` y `pago.fac` guardan el `id` interno; el estado de la OC ("Recibida parcial/completa") se **calcula** sumando ingresos (`ocEstado`, `app.html:742`); el control de factura compara `fac.total` con lo recibido valorizado (`facControl`, `770`).
-- **Médico**: se identifica **por el nombre escrito** en `cx.cirujano`; `malias` une variantes ("Dr. X" / "Dr X"). El portal y el servidor dependen de que el nombre sea idéntico (README).
-- **Personal**: sueldos y adelantos se agrupan por `norm(aquien)` (texto sin tildes ni mayúsculas) (`adelDe`, `app.html:2005`).
-
-## 8. Flujos principales
-
-### 8.1 Compra (faltante → OC → recepción → factura → pago)
+## 8. Flujos principales (sin cambios de forma respecto del mapa anterior, salvo lo marcado)
 
 ```mermaid
 flowchart TD
-  A[Producto baja del mínimo<br/>compute] -->|automático| P[ped pendiente<br/>por: Automático]
-  U[Circulante anota faltante] --> P
-  P --> R[Johana/Brenda revisan por proveedor<br/>armaoc]
-  R --> OC[oc paso armada<br/>nro = mayor + 1 en el celular]
-  OC -->|especial| AU[Paula/Juan autorizan<br/>compra]
-  OC --> PD[Paula llama y marca pedida<br/>pedir]
-  AU --> PD
-  PD --> RC[Llega mercadería: Recibir<br/>ing con oc, lote, venc, precio]
-  RC -->|suma stock y fija costo| ST[(Stock calculado<br/>en cada celular)]
-  RC --> FA[Agustina carga factura fac<br/>foto, QR o IA]
-  FA --> CTL{Total vs recibido<br/>facControl}
-  FA --> PG[pago por factura<br/>Compras o Caja]
-  PG --> CJ[Caja y saldo de cuenta]
+  subgraph Celular["Celular o PC (app.html + shim.js)"]
+    UI[Pantallas y botones] --> CALC[compute: stock, costos, liquidación, caja]
+    CALC --> UI
+    UI -->|addDoc / updDoc| COLA[Cola de envío en localStorage]
+    COPIA[(Copia local IndexedDB: TODOS los registros que su perfil puede ver)] --> CALC
+  end
+  COLA -->|POST /api/write con prev| SRV
+  SRV -->|GET /api/docs cada 5 s| COPIA
+  subgraph Servidor["server.js"]
+    SRV[Sesión → perfil] --> PERMS[permisos.js: grupos de plata]
+    PERMS --> VAL[validar.js: 13 tipos, modo registrar]
+    VAL --> OCN[Número de OC, candado, 409]
+  end
+  OCN --> DB[(Postgres: docs jsonb + doc_history)]
+  SRV -.-> X[Xubio] & M[SMTP] & T[Treelan] & IA[Claude]
 ```
 
-### 8.2 Cirugía (canasto → consumo → cierre)
-
-```mermaid
-flowchart TD
-  S1[Elegir especialidad, módulo, cirujano, paciente, kit] --> D{¿Farmacia entrega canasto?}
-  D -->|No: carga directa cx| C1[cx con items<br/>calcMod: incluido / excedente / a cobrar]
-  D -->|Sí: farm| E[cx estado entregada<br/>ent = lo entregado]
-  D -->|Canasto para varias| CC[cxc entregada]
-  CC --> H[cada cirugía: cx con cc]
-  E --> CO[Circulante carga lo usado<br/>estado consumo]
-  CO --> CI[Farmacia cierra con devolución<br/>estado cerrada, dev]
-  H --> CCC[Cierre del canasto<br/>diferencia = Falta en control]
-  C1 --> STK[(compute: descuenta stock)]
-  CI --> STK
-  CCC --> STK
-  CI --> LQ[Liquidación y cuenta del médico<br/>módulo + tiempo excedido + medicación fuera]
-  C1 --> LQ
-```
-
-### 8.3 Caja
-
-```mermaid
-flowchart LR
-  AG[Agustina: caja] --> EG[egr salida<br/>categoría, medio, cuenta, foto, fijo]
-  AG --> IN[ingr entrada]
-  AG --> MC[mcobro pago de médico]
-  AG --> PF[Pagar facturas → pago]
-  AG --> TR[transf pase entre cuentas]
-  AG --> AQ[arqueo / saldo inicial]
-  AG --> SU[sueliq importado de Excel<br/>+ egr Sueldos/Adelantos]
-  EG & IN & MC & PF & TR --> SAL[(Saldo por cuenta = último arqueo + movimientos<br/>ctaSaldo, calculado en el celular)]
-  AQ --> SAL
-  SAL --> V[Juan y Directores ven<br/>cajaver]
-```
-
-### 8.4 Cobro a médicos
-
-```mermaid
-flowchart TD
-  CX[cx cerradas o directas<br/>+ mhist importadas] --> LQ[liqCx: módulo vigente, tiempo excedido,<br/>salto de módulo, medicación fuera]
-  MCA[mcargo: ECG, cafetería, medicación, saldo anterior] --> CTA
-  LQ --> CTA[Cuenta del médico por semana<br/>ctaLineas, saldo acumulado]
-  MCO[mcobro: pagos del médico] --> CTA
-  AL[malias une nombres] --> CTA
-  CTA --> PDF[PDF semanal en el celular]
-  PDF --> ML[POST /api/mail/liq<br/>al mail de la ficha mficha]
-  ML --> MM[mmail constancia]
-  CTA --> PO[Portal /medico<br/>el médico ve su cuenta]
-  PO --> FI[El médico carga su ficha<br/>mficha + blob]
-```
-
-### 8.5 Dirección
-
-```mermaid
-flowchart TD
-  J[Juan elige su usuario] --> K[Más › Dirección<br/>pide DIR_PASSWORD]
-  K -->|POST /api/dir/login| CK[cookie fqd]
-  CK --> LG[GET /api/dir: dir_log completo]
-  LG --> CFG[Valores = último por clave<br/>o valor por defecto del código dDef]
-  CX[(cx de la app)] --> CALC
-  CFG --> CALC[Semáforo, equilibrio, aportes, costo por hora,<br/>simulador, tiempos, insumos]
-  CALC --> W[Cambios → POST /api/dir/write<br/>nuevo renglón, nunca pisa]
-  K --> MED[Códigos de médicos<br/>/api/dir/medico]
-```
+- **Compra**: faltante (manual o automático con `create`) → OC (número del servidor) → recepción (`ing`) → factura o nota de crédito (`fac`, pesos o dólares) → pago (`pago`, con cheque) → **botón Enviar a Xubio** (nuevo).
+- **Cirugía**: canasto → consumo → cierre con devolución → descuenta stock en cada celular.
+- **Cobro a médicos**: `cx` + `mhist` + `mcargo` − `mcobro` → cuenta semanal → PDF armado en el celular → mail → **cierre de semana o mes** (nuevo): el celular calcula el total por médico y lo guarda en `t:"cierre"`; si después el cálculo da distinto (por un cambio de datos **o de código**), aparece un "ajuste" en la siguiente liquidación abierta [E: `nav_regla.txt`].
+- **Caja**: salidas, entradas, pases, arqueos, cheques por acreditar, conciliación; saldos calculados en el celular.
+- **Dirección**: valores en `dir_log` + cirugías de la app + agenda de Treelan leída por el servidor.
 
 ## 9. Funcionalidades terminadas y pendientes
 
 | Área | Estado | Evidencia |
 |---|---|---|
-| Cirugía, canasto, canasto compartido, cierre con devolución | Terminado | `A.cxsave` (`app.html:1641-1665`), `cxSale`, `cxDif` |
-| Stock, lotes, vencimientos, mínimos, faltantes automáticos | Terminado (calculado en el celular) | `compute`, `autoFalt` |
-| Conteo ciego del día | **Apagado** (`CONTEO_CIEGO=false`) | `app.html` const |
-| Compras: lista, OC, autorización, recepción | Terminado | `vPedidos`, `ocEstado` |
-| Facturas de proveedores con foto, QR AFIP y lectura IA | Terminado; IA opcional (requiere `ANTHROPIC_API_KEY`) | `server.js:319-329`, commit `f268a47` |
-| Caja, cuentas, arqueos, sueldos, adelantos, importación Excel/CSV | Terminado (PR #36) | `app.html:1908-2337` |
-| Cuenta corriente de médicos, liquidación semanal, PDF | Terminado | `ctaLineas`, `semPdf` |
-| Mail de liquidación | Terminado en código; funciona solo con `SMTP_USER`/`SMTP_PASS` (estado en producción no verificado) | `server.js:171-203`, `296-312` |
-| Portal del médico | Terminado | `server.js:416-474` |
-| Dirección (break-even, simulador) | Terminado; muchos valores por defecto escritos en el código | `dDef`, `app.html:2353` |
-| Módulos "Cirugía menor" e "Implante capilar" | **Pendiente**: insumos incluidos sin relevar (`incPend:1`), no calcula excedente | `app.html:224-226` |
-| Precio de cobro de insumos en plástica | **Provisorio** ("a revisar con los directores") | `app.html:244-251` |
-| Facturación electrónica / Xubio | **Pendiente total**: 0 menciones de "xubio" en el repo; no hay emisión de comprobantes ni CAE | `grep -ic xubio` = 0 |
-| Integración con Treelan | **Pendiente**: solo números copiados a mano en constantes (`D_TREELAN`, `D_EST`) y un campo manual de agenda | `app.html:2347-2359` |
-| Claves por persona | **Pendiente**: "Por ahora no pide clave; la clave se agrega antes de usarlo en serio" | `app.html:465, 469` |
-| Alta de productos o proveedores nuevos desde la app | **No existe** [I]: el catálogo está en el código; no hay tipo de registro de producto | `app.html:185-187, 272-273` |
-| Backup | JSON manual (`/api/backup`); backup diario a la Mac en **PR #38 abierto** (no mergeado) | `server.js:405`, PR #38 |
+| Cirugía, canastos, cierre con devolución | Terminado | pruebas E2E del repo; `A.cxsave` |
+| Stock, lotes, vencimientos, mínimos, faltantes automáticos | Terminado (calculado en el celular) | `computeRaw` |
+| Costo de insumos con historia (`costoAl`, `prH`) | Terminado (PR 50) | `app.html:386-389` |
+| Compras: lista, OC con número del servidor, recepción | Terminado | [E] `nav_provde.txt` (OC-0006 la numeró el servidor) |
+| Facturas de proveedores, **notas de crédito, facturas en dólares** | Terminado (PR 42, 50) | `A.facsave` `:2050` |
+| **Padrón de proveedores con CUIT** | Terminado a medias: existe, pero las fichas siguen guardando el nombre | `:866-872` |
+| **Enviar factura de compra a Xubio** | Terminado en código; sin permiso por perfil; requiere claves de Xubio | `xubio.js`, [E] `xubio_permisos.txt` |
+| Caja, **cheques por acreditar, cotización obligatoria, conciliación** | Terminado (PR 51) | `vCaja*` |
+| Cuenta de médicos, PDF, mail con registro | Terminado | `server.js:530-552` |
+| **Cierre de semanas y meses de liquidación** | Terminado en la página; el servidor no calcula ni valida el cierre | [E] `dir2_y_cierre.txt` |
+| **Usuarios y claves, sesiones, perfil de solo lectura** | Terminado; la clave común sigue encendida por defecto | `server.js:146-171` |
+| **Permisos en el servidor** | Parcial: registros de plata sí; cirugías, stock, compras y libro no | [E] `escritura_por_tipo.txt` |
+| **Validación por tipo** | Parcial: 13 de 36 tipos, modo "registrar" por defecto | `validar.js` |
+| **Pruebas automáticas y CI** | Terminado (primera versión) | `pruebas/`, workflow |
+| **Lectura de la agenda de Treelan** | Terminado (solo lectura, una vez por día) | `treelan.js` |
+| Portal del médico | Terminado; sigue recibiendo la app entera | `server.js:315` |
+| Dirección | Terminado; valores por defecto en el código | `dDef`, `:2546` |
+| Conteo ciego del día | Apagado | `:1417` |
+| Módulos "Cirugía menor" e "Implante capilar" | Pendiente (insumos incluidos sin relevar) [I] | `MODS` |
+| Alta de productos nuevos desde la app | **No existe**: el catálogo está en el código | `:185` |
+| Facturación electrónica de ventas (ARCA, CAE) | **Pendiente total** | sin código |
+| Staging, migraciones versionadas, versión del cliente, monitoreo y alertas | **No existen** | — |
+| Decisiones de directores (IVA de plástica, renglón de IVA y Devoto, "lo más barato primero", reparto de aportes, precio del módulo de oftalmología) | Pendiente de decisión, no de código | brief |
+
+## 10. Qué cambió respecto del mapa del 2026-12-12
+
+| Tema | Antes | Ahora |
+|---|---|---|
+| `app.html` | 430.919 bytes, 2.731 líneas, 330 funciones, ≥141 acciones | 469.018 bytes, 2.956 líneas, 365 funciones, 148 acciones |
+| `server.js` | 488 líneas, 1 archivo | 822 líneas + `permisos.js`, `validar.js`, `xubio.js`, `treelan.js` |
+| Tipos de registro | 31 | 36 (nuevos: `cierre`, `prov`, `xubio`; ahora contados `arqueo`, `transf`, `sueliq`, etc.) |
+| Tablas | 5 | 10 (+ `usuarios`, `sesiones`, `ajustes`, `treelan_dia`, `treelan_lectura`); `doc_history` suma `usuario`, `ip`, `antes`; `blobs` suma `dueno` |
+| Identidad | lista de 7 nombres sin clave | usuario y clave propios; la lista sin clave sigue mientras la clave común esté encendida |
+| Permisos | solo en pantalla | en pantalla **y** en el servidor para los registros de plata (dos copias de `PERM`) |
+| Escritura | `set`/`update`, gana el último | + `create`, `prev` con 409, `set` existente 409, candado global, validación |
+| Número de OC | lo calculaba el celular | secuencia `oc_seq` del servidor |
+| Copia local | `localStorage` (~5 MB) | IndexedDB; probado con 30.058 registros (6,8 MB) [E] |
+| Función `provDe` duplicada | la sugerencia de proveedor no funcionaba | corregido: una sola `provDe`, la otra es `provPorCuit` [E] |
+| Integraciones | mail, IA | + Xubio (compras), Treelan (lectura) |
+| Pruebas | 0 | 135 casos + CI |
+| Endpoints | 23 | 35 (nuevos: `/api/rechazo`, `/api/xubio/*`, `/api/dir/usuario(s)`, `/api/dir/treelan*`) |
+| Backup | JSON para cualquier sesión | JSON solo con clave de Dirección; `scripts/backup-mac` con `pg_dump` |
+| Sin cambios | — | toda la lógica en el navegador; todo `mov` viaja al celular; datos maestros en el código; sin compresión; portal médico con la app entera; sin staging |

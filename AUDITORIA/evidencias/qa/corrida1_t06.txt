@@ -1,0 +1,15 @@
+ped 68 "-4" Atramat -> Revisá la cantidad, o dejala vacía. | nuevos 0 
+ped 68 "abc" Atramat -> Revisá la cantidad, o dejala vacía. | nuevos 0 
+ped 68 "20" Atramat -> Anotado en la lista. | nuevos 1 20|Atramat
+ped 168 "10" Atramat -> Anotado en la lista. | nuevos 1 10|Atramat
+ped 349 "" Atramat -> Anotado en la lista. | nuevos 1 |Atramat
+LISTA: Compras | Recibir mercadería | Lista | Órdenes | PARA PEDIR POR PROVEEDOR | Atramat | 1 sin cantidad | 3 · $ 101.760 | › | Sin proveedor | falta elegir el proveedor | 19 · $ 28.930.234 | › | Reemplaza al cuaderno: cualquiera anota lo que falta, y lo que queda por debajo del mínimo se anota solo. Johana y Brenda completan cantidad y proveedor y arman la orden. Paula hace el llamado y la marca como 
+REVISAR: Revisar la orden a Atramat | ✕ | Así va a quedar la orden. Si algo está mal, cerrá y corregilo en la lista. | Guantes Sempermed nº 7 | $ 968 c/u con IVA | 20 | $ 19.360 | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | $ 8.240 c/u con IVA | 10 | $ 82.400 | Xilocaina Al 1 % x 5 ml amp. s/epi | $ 1.207 c/u con IVA | Sin cantidad | Total aproximado con IVA | $ 101.760 | Falta la cantidad de 1 producto(s). | Volver a la lista
+OC con ped sin cantidad ->  | oc: 0
+cant de ped editada en base: 5
+crear OC (dblclick) -> OC-0001 armada. Queda para que Paula la pida.
+OC en base: 1 mmxmjlu1hat0v7|{"t": "oc", "ts": "2026-12-14T00:36:54.485Z", "nro": "OC-0001", "por": "Johana", "paso": "armada", "prov": "Atramat", "lines": [[68, 20, 800], [168, 10, 6809.917355371901], [349, 5, 997.8]], "especial": false}
+oc_seq / meta: docs,dir_log,medicos,usuarios,sesiones,ajustes,doc_history,blobs,treelan_dia,treelan_lectura
+peds: 68|pedido|t ; 168|pedido|t ; 349|pedido|t
+locator.click: Timeout 5000ms exceeded.
+Call log:

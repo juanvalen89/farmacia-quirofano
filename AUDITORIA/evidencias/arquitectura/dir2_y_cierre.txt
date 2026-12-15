@@ -1,0 +1,6 @@
+servidor: segundo director escribe precio de módulo → 200
+pantalla del segundo director: {"usuario":"Dra. Prueba Directora mxmnupvx","rol":"dir","permisos":22,"menuTieneDireccion":false,"menuTieneUsuarios":false,"admUsuariosVisible":false,"vistas":{"users":"‹ VolverUsuarios y permisosCada registro queda con el usuario que lo h","dir":"MásFarmacia del díaIngreso de mercaderíaRecepción con proveedor, remit","modpr":"MásFarmacia del díaIngreso de mercaderíaRecepción con proveedor, remit","alias":"MásFarmacia del díaIngreso de mercaderíaRecepción con proveedor, remit"}}
+servidor: cierre con texto en vez de monto → 200 {"done":["1"]}
+servidor: cierre con monto negativo enorme → 200 {"done":["1"]}
+servidor: cierre con sin totales → 200 {"done":["1"]}
+avisos de validación que dejó el servidor por esos cierres: 0

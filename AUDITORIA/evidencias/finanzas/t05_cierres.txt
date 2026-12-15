@@ -1,0 +1,16 @@
+{"paso":"A1 cerrada W1 (A=608.000)","med":"Dr. Prueba A","real":1206000,"cerradoSem":608000,"ajAbsorbidoSem":0,"ajPendienteEn":"2026-11-23","ajPendiente":0,"ajustes":[],"cierra":true}
+{"paso":"A2 c1 cambia +15.000 después del cierre","med":"Dr. Prueba A","real":1221000,"cerradoSem":608000,"ajAbsorbidoSem":0,"ajPendienteEn":"2026-11-23","ajPendiente":15000,"ajustes":[{"per":"2026-11-16","med":"Dr. Prueba A","v":15000}],"cierra":true}
+{"A2b_seVeEnVariasSemanasAbiertas":[["2026-11-23",15000],["2026-11-30",15000],["2026-12-07",15000]]}
+{"A2c_cuentaCorriente_semana_W1":{"cargosPDF":623000,"cerrado":608000},"nota":"la cuenta y el PDF usan lo recalculado, no lo cerrado"}
+{"A3_cierreW2_guardado":{"tot":{"Dr. Prueba A":598000},"aj":{"2026-11-16":{"Dr. Prueba A":15000}}},"nota":"el total cerrado de W2 NO incluye el ajuste absorbido"}
+{"paso":"A3 cerrada W2","med":"Dr. Prueba A","real":1221000,"cerradoSem":1206000,"ajAbsorbidoSem":15000,"ajPendienteEn":"2026-11-30","ajPendiente":0,"ajustes":[],"cierra":true}
+{"paso":"B1 W1 reabierta","med":"Dr. Prueba A","real":1221000,"cerradoSem":598000,"ajAbsorbidoSem":15000,"ajPendienteEn":"2026-11-30","ajPendiente":0,"ajustes":[],"cierra":false}
+{"paso":"B2 W1 cerrada de nuevo (623.000)","med":"Dr. Prueba A","real":1221000,"cerradoSem":1221000,"ajAbsorbidoSem":15000,"ajPendienteEn":"2026-11-30","ajPendiente":-15000,"ajustes":[{"per":"2026-11-16","med":"Dr. Prueba A","v":-15000}],"cierra":true}
+{"C_dosCierresMismaSemana":{"cierresVivos":2,"ajustesW2":[{"per":"2026-11-16","med":"Dr. Prueba A","v":15000},{"per":"2026-11-16","med":"Dr. Prueba A","v":15000}],"esperado":"+15.000 una sola vez"}}
+{"D_semYmes":{"ajusteEnProximaSemana":[{"per":"2026-11-16","med":"Dr. Prueba A","v":15000}],"ajusteEnProximoMes":[{"per":"2026-11","med":"Dr. Prueba A","v":15000}],"nota":"el mismo +15.000 aparece en las dos liquidaciones (semanal y mensual)"}}
+{"E_cambioDeMedico":[{"per":"2026-11-16","med":"Dr. Prueba A","v":-608000},{"per":"2026-11-16","med":"Dr. Prueba B","v":608000}],"esperado":"A −608.000 y B +608.000"}
+{"E2_aliasDespues":[{"per":"2026-11-16","med":"Dr. Prueba A","v":-608000},{"per":"2026-11-16","med":"Prueba A","v":608000}],"nota":"unir nombres después del cierre genera ajustes −/+ por todo lo cerrado"}
+{"paso":"F cerradas W2 y después W1; cambia c1","med":"Dr. Prueba A","real":1221000,"cerradoSem":1206000,"ajAbsorbidoSem":0,"ajPendienteEn":"2026-11-30","ajPendiente":15000,"ajustes":[{"per":"2026-11-16","med":"Dr. Prueba A","v":15000}],"cierra":true}
+{"paso":"G anulada c1 (−608.000) y cargada tarde c9 (+603.000)","med":"Dr. Prueba A","real":603000,"cerradoSem":608000,"ajAbsorbidoSem":0,"ajPendienteEn":"2026-11-23","ajPendiente":-5000,"ajustes":[{"per":"2026-11-16","med":"Dr. Prueba A","v":-5000}],"cierra":true}
+{"H_umbral":{"cambio049":[],"cambio050":[{"per":"2026-11-16","med":"Dr. Prueba A","v":0.5}]}}
+{"I_cargosManuales":{"cerrado":{"Dr. Prueba A":608000},"cuentaSemana":658000},"nota":"la liquidación cerrada (608.000) no incluye el ECG; la cuenta de la semana sí (658.000)"}

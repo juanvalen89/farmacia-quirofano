@@ -1,0 +1,39 @@
+== INGRESO. stock inicial 168: 0 Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 costo c/IVA 8240.1
+button[a=go,v=mas] "‹ Volver"
+select#ing-prov[ing=prov] type=select-one 
+input#ing-rem[ing=remito] type=text 
+input#pk-ing[picker=ing] type=search ph=Nombre o código de barras 
+input#ing-cant[ing=cant] type=text 
+input#ing-precio[ing=precio,m=] type=text 
+input#ing-lote[ing=lote] type=text 
+input#ing-venc[ing=venc] type=date 
+button[a=ingsave] "Guardar y cargar otro"
+   FUN-09 costo c/IVA tras precio mal confirmado: 4.09
+stock final 168: 1020.5 dif 1020.5 | costo c/IVA 8240
+VENC: ‹ Volver | Vencimientos | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Lote LQA5 · ingresó 14/12/26 · 5 u | 01/01/20 | Vencido | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Lote LQA6 · ingresó 14/12/26 · 3 u | 20/12/26 | 7 días | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Lote LQA4 · ingresó 14/12/26 · 5 u | 28/02/27 | 77 días | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Lote LQA3 · ingresó 14/12/26 · 2,5 u | 31/03/27 | 108 días | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Lote LQA2 · ingresó 14/12/26 · 1.000 u | 31/01/28 | 414 días
+== AJUSTES
+button[a=close] "✕"
+input#cod-v[] type=text ph=Escanealo con el lector o escribilo 
+button[a=codsave,id=168] "Guardar código"
+select#aj-tipo[] type=select-one val=Conteo de inventario 
+input#aj-cant[] type=text ph=En conteo: lo que hay 
+input#aj-mot[] type=text ph=Obligatorio 
+button[a=ajsave,id=168] "Guardar"
+button[a=ingfrom,id=168] "Cargar ingreso"
+button[a=pedfrom,id=168] "Anotar para pedir"
+tipos: ["Conteo de inventario","Baja por vencimiento","Cambio con proveedor (por vencer)","Rotura","Rotura de equipo externo (se cobra al módulo)","Devolución a stock"]
+aj Baja por vencimiento "2" "" -> El motivo es obligatorio. | nuevos 0 | stock 1020.5
+aj Baja por vencimiento "2" "Prueba QA rotura" -> Registrado. | nuevos 1 | stock 1018.5
+aj Baja por vencimiento "99999" "Prueba QA rotura mayor que stock (FUN-11)" -> Registrado. | nuevos 1 | stock -98980.5
+aj Conteo de inventario "100" "Prueba QA conteo" -> Registrado. | nuevos 1 | stock 100
+aj Devolución a stock "-3" "x" -> Revisá la cantidad. | nuevos 0 | stock 100
+== MÍNIMO
+‹ Volver | Stock mínimo | Cuando un producto queda por debajo de su mínimo, se anota solo en la lista de compras. El mínimo sugerido sale del Excel de stock (salidas de cada día del 4/5 al 26/11): es lo que se usó en 4 días hábiles seguidos en los períodos de más trabajo (alcanza 9 de cada 10 veces)
+min 51 "-3" -> Escribí un número. | 
+min 51 "abc" -> Escribí un número. | 
+min 51 "1.000" -> Mínimo guardado. | mmxmjie5fzumq6|{"t": "min", "ts": "2026-12-14T00:34:13.923Z", "por": "Paula", "mins": {"51": 1000}, "motivo": "Cargado a mano"}
+sin minok
+min 51 "12" ->  | mmxmjie5fzumq6|{"t": "min", "ts": "2026-12-14T00:34:13.923Z", "por": "Paula", "mins": {"51": 1000}, "motivo": "Cargado a mano"}
+== CONTEO
+Stock | Todos | Sin stock | Bajo mínimo | Descartables | Suturas | Medicación | Abbocath Jelco Nº 14 | Descartables · $ 1.480 | 32 | Abbocath Jelco Nº 16 | Descartables · $ 1.480 | 19 | Abbocath Jelco Nº 18 | Descartables · $ 1.480 | 40 | Sin consumo | Abbocath Jelco Nº 20 | Descartables · $ 1.480 |
+producto a contar 0 0

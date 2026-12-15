@@ -1,0 +1,80 @@
+{
+ "a": {
+  "esperadoApp": 1199999.45,
+  "esperadoAparte": 1199999.45,
+  "antes": {
+   "mes": "2026-11",
+   "estado": "Sin conciliar"
+  }
+ },
+ "b": {
+  "conc": {
+   "mes": "2026-11",
+   "estado": "Conciliado",
+   "contado": 1199999.45
+  },
+  "saldoHoy": 999999.45,
+  "saldoAparte": 999999.45
+ },
+ "c": {
+  "conc": {
+   "mes": "2026-11",
+   "estado": "Conciliado",
+   "contado": 1199999.45
+  },
+  "saldoHoy": 999999.45,
+  "movimientosDelMesSalidas": 300000.55,
+  "nota": "el pase de 80.000 del día 28 no baja el saldo (queda antes del arqueo) y el mes sigue Conciliado con dif 0"
+ },
+ "d": {
+  "conc": {
+   "mes": "2026-11",
+   "estado": "Conciliado",
+   "contado": 1199999.45
+  },
+  "saldoHoy": 999999.45,
+  "esperadoRecalculadoAlFinDeMes": 1300000,
+  "nota": "el arqueo guardó esperado y dif del día que se cargó; no se recalculan"
+ },
+ "e": [
+  {
+   "mes": "2026-11",
+   "estado": "Diferencia -9999.45",
+   "contado": 1190000
+  },
+  {
+   "mes": "2026-11",
+   "estado": "Conciliado",
+   "contado": 1199999.45
+  }
+ ],
+ "f": {
+  "columnas": "Fecha | Proveedor | CUIT | Tipo | Letra | Punto de venta | Número | Vence el pago | Neto gravado 21 % | Neto gravado 10,5 % | Neto gravado 27 % | IVA 21 % | IVA 10,5 % | IVA 27 % | Exento o no gravado | Percepción de IVA | Percepción de Ingresos Brutos | Otros impuestos | Total | Pagado | Saldo | Orden de compra | Foto | Cargó",
+  "filas": [
+   "Factura | 00000001 | 21000 | 160300.5 | 30000 | 130300.5",
+   "Factura | 00000002 | 311855.43 | 1796902.08 | 0 | 1796902.08",
+   "Nota de crédito | 00000009 | 5206.61 | 30000 | 30000 | 0"
+  ],
+  "sumaColumnaTotal": 1987202.58,
+  "sumaColumnaIva21": 338062.04,
+  "comprasNetasAparte": 1927202.58,
+  "iva21NetoAparte": 327648.82,
+  "textoCrudoDeUnTotal": "1796902.08\"",
+  "hayColumnaDolares": false
+ },
+ "g": {
+  "cerradoMes": {
+   "Dr. Prueba A": 608000
+  },
+  "cuentaCorrienteHoy": 623000,
+  "debePDF": 623000,
+  "ajusteProximoMes": [
+   {
+    "per": "2026-11",
+    "med": "Dr. Prueba A",
+    "v": 15000
+   }
+  ],
+  "nota": "la cuenta y el PDF ya muestran 623.000; la liquidación cerrada dice 608.000 + ajuste 15.000 el mes que viene"
+ }
+}

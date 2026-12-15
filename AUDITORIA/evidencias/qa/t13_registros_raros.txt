@@ -1,0 +1,35 @@
+{"t":"cx","esp":"Oftalmología","mod":"of","pac":"Paciente Raro 1","fecha":"","items":[[68,1,800,0,0]],"estado":"cerrada","cirujano":"Dr. Prueba A"} => inicio ROMPE (Invalid time value)
+{"t":"cx","pac":"Paciente Raro 2","fecha":"2026-12-01","estado":"cerrada"} => mas/control ROMPE (m.items is not iterable) ; mas/farm ROMPE (Cannot read properties of undefined (reading 'reduce')) ; mas/rep ROMPE (m.items is not iterable)
+{"t":"cx","esp":"Plástica","mod":"noexiste","hFin":"x","hIni":"25:99","fecha":"2026-12-01","items":[[99999,1,0,0,0]],"estado":"consumo","cirujano":"Dr => ninguna pantalla rota
+{"t":"ing","cant":5,"prod":99999,"fecha":"2026-12-01"} => ninguna pantalla rota
+{"t":"ing","cant":"cinco","prod":68} => inicio muestra NaN ; stock muestra NaN ; mas/mov muestra NaN ; mas/min muestra NaN
+{"t":"fac","prov":"Atramat"} => ninguna pantalla rota
+{"t":"fac","nro":5,"fecha":"2026-13-45","total":1000} => ninguna pantalla rota
+{"t":"pago","monto":100} => ninguna pantalla rota
+{"t":"mcobro","monto":1000} => ninguna pantalla rota
+{"t":"mcargo","med":"Dr. Prueba A"} => ninguna pantalla rota
+{"t":"egr","fecha":"2026-12-01"} => ninguna pantalla rota
+{"t":"ingr"} => ninguna pantalla rota
+{"t":"transf","de":"ARS"} => ninguna pantalla rota
+{"t":"arqueo","cta":"NOEXISTE","fecha":"2026-12-01","saldo":"x"} => ninguna pantalla rota
+{"t":"cierre","per":"2026-11-23","tipo":"sem"} => ninguna pantalla rota
+{"t":"prov"} => ninguna pantalla rota
+{"t":"oc","nro":"OC-0001"} => pedidos:lista ROMPE (Cannot read properties of undefined (reading 'map')) ; pedidos:ordenes ROMPE (Cannot read properties of undefined (reading 'map'))
+{"t":"ped"} => ninguna pantalla rota
+{"t":"aj","prod":68} => ninguna pantalla rota
+{"t":"kit"} => ninguna pantalla rota
+{"t":"min"} => ninguna pantalla rota
+{"t":"mhist","cirujano":"Dr. Prueba A"} => ninguna pantalla rota
+{"t":"cxc","fecha":"2026-12-01"} => ninguna pantalla rota
+{"t":"libro"} => ninguna pantalla rota
+{"t":"sueliq"} => ninguna pantalla rota
+{"t":"conteo"} => ninguna pantalla rota
+todos los registros -> abre
+reales + cirugía sin fecha -> ROTO: Invalid time value
+reales + sin fecha, sin pagos de médicos -> ROTO: Invalid time value
+  con este otro registro raro el Inicio vuelve a abrir: {"t":"mcargo","med":"Dr. Prueba A"}
+Juan Inicio: ROTO -> No se pudo mostrar esta pantalla | Probablemente hay un registro con un dato inválido (por ejemplo, una fecha vacía). Avisale a Juan con este texto: Invalid time value | Ir a Más
+Agustina Piccoli Inicio: ROTO -> No se pudo mostrar esta pantalla | Probablemente hay un registro con un dato inválido (por ejemplo, una fecha vacía). Avisale a Juan con este texto: Invalid time value | Ir a Más
+Paula Inicio: abre
+Johana Inicio: abre
+Johana Compras: No se pudo mostrar esta pantalla | Probablemente hay un registro con un dato inválido (por ejemplo, una fecha vacía). Avisale a Juan con este texto: Cannot read properties of undefined (reading 'map') | Ir a Más

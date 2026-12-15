@@ -1,0 +1,5 @@
+antes: docs 4061 · doc_seq 4301 (tiene 150 registros cargados después de la copia)
+pg_restore --clean: salida 0 · 130 ms · errores/avisos: 0
+respuestas que recibió el celular que escribía durante la restauración:       1       59 200       1 401 
+después: docs 3961 · doc_seq 4201 · de los 60 escritos durante la restauración quedaron 50
+la app sigue respondiendo: 200 · escribe: 200

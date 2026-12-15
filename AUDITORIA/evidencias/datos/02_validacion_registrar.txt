@@ -1,0 +1,67 @@
+MODO: registrar | servidor http://127.0.0.1:4109
+200  GUARDADO   cx sin fecha 
+200  GUARDADO   cx fecha 2026-02-31 (no existe) 
+200  GUARDADO   cx fecha 2026-13-45 
+200  GUARDADO   cx fecha año 1900 
+200  GUARDADO   cx fecha año 2999 
+200  GUARDADO   cx items basura [[1,'x'],[null,-5]] 
+200  GUARDADO   cx insumo inexistente 999999 cant 1e9 
+200  GUARDADO   cx cirujano inexistente 
+200  GUARDADO   ing sin cantidad 
+200  GUARDADO   ing cantidad texto 'muchas' 
+200  GUARDADO   ing cantidad -500 
+200  GUARDADO   ing cantidad 1e300 
+200  GUARDADO   ing producto inexistente 999999 
+200  GUARDADO   ing costo negativo y vencimiento basura 
+200  GUARDADO   aj cantidad 1e15 
+200  GUARDADO   aj sin producto 
+200  GUARDADO   ped cantidad -1 
+200  GUARDADO   fac total negativo 
+200  GUARDADO   fac total texto '1.234,56' 
+200  GUARDADO   fac sin proveedor (nota de crédito) 
+200  GUARDADO   fac IVA que no suma el total 
+200  GUARDADO   fac en dólares sin cotización 
+200  GUARDADO   pago sin monto ni factura 
+200  GUARDADO   pago de factura inexistente 
+200  GUARDADO   pago monto 1e18 
+200  GUARDADO   egr monto negativo 
+200  GUARDADO   egr medio inventado y fecha 2126 
+200  GUARDADO   egr en dólares sin cotización 
+200  GUARDADO   ingr monto texto 
+200  GUARDADO   mcobro médico inexistente 
+200  GUARDADO   mcargo monto texto 
+200  GUARDADO   mhist sin médico 
+200  GUARDADO   arqueo sin montos 
+200  GUARDADO   transf sin monto ni cuentas 
+200  GUARDADO   transf monto negativo misma cuenta 
+200  GUARDADO   cierre vacío (sin período ni totales) 
+200  GUARDADO   cierre con totales basura 
+200  GUARDADO   prov vacío 
+200  GUARDADO   prov CUIT inválido 
+200  GUARDADO   oc sin proveedor ni renglones 
+200  GUARDADO   oc con items basura 
+200  GUARDADO   cxc vacío 
+200  GUARDADO   sueliq monto negativo 
+200  GUARDADO   modpr precio negativo 
+200  GUARDADO   libro (psicotrópicos) vacío 
+200  GUARDADO   min mínimo negativo 
+200  GUARDADO   vencd vacío 
+200  GUARDADO   mficha vacía 
+200  GUARDADO   tipo desconocido 'zzz' 
+200  GUARDADO   sin tipo 
+200  GUARDADO   tipo numérico 
+200  GUARDADO   registro vacío {} 
+200  GUARDADO   hora 1999 y autor inventado 
+200  GUARDADO   update sobre id inexistente (crea a medias) 
+200  GUARDADO   update sin tipo sobre id inexistente 
+200  GUARDADO   create con campo de 1,5 MB 
+200   kits: registro vacío
+200   kits: items basura
+200   update cx: fecha 'mañana' 
+200   update cx: cambia autor y hora 
+200   update cx: cirujano vacío 
+200   update cx: campo nuevo arbitrario 
+
+ACEPTADOS: 62  RECHAZADOS: 0  de 62
+avisos de validación anotados en doc_history: 18
+registros t=ing sin cantidad numérica guardados: 3

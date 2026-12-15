@@ -1,241 +1,158 @@
-# Informe ejecutivo · Auditoría integral de la aplicación de la clínica
+# Informe ejecutivo · Segunda auditoría integral de la aplicación de la clínica
 
-**Fecha:** 12 de diciembre de 2026 · **Versión auditada:** rama `main`, commit `297cc43` (incluye hasta el PR #37) · **PR abierto considerado:** #38 (backup diario a la Mac)
-**Equipo:** 11 auditores especializados más la dirección de auditoría, que consolidó los resultados · **Entorno:** copia local aislada con datos inventados. Producción no se tocó.
+**Fecha:** 13 de diciembre de 2026 · **Versión auditada:** rama `main`, commit `0b425e4` (incluye hasta el PR #53)
+**Equipo:** 11 auditores especializados más la dirección de auditoría, que consolidó los resultados y revisó la evidencia · **Entorno:** copias locales aisladas con datos inventados. Producción no se tocó y no se cambió una sola línea del código.
+**Auditoría anterior:** 12 de diciembre de 2026, índice 42/100, 4 bloqueantes. Está guardada en `anterior-2026-12-12/`.
 
 ---
 
 ## 1. La respuesta corta
 
-**Índice de Confiabilidad: 42 sobre 100.** Según la escala acordada, eso es **"No recomendable para producción"**.
+**Índice de Confiabilidad: 54 sobre 100** (antes 42). Según la escala acordada sigue siendo **"No recomendable para producción"** (menos de 60), pero quedó a 6 puntos del escalón siguiente y la distancia se cubre con trabajo ya identificado.
 
-Además hay **4 problemas críticos (P0)** que bloquean la aprobación, sea cual sea el puntaje.
+**Bloqueantes: quedan 2 de los 4** (y ninguno necesita programar para levantarse):
 
-La aplicación **ya se usa todos los días**. Por eso no recomendamos apagarla, sino tratarla como **piloto bajo control**. Eso significa tres cosas:
-- corregir esta semana lo urgente;
-- no usar la pestaña "Aportes" de Dirección para decidir cuánto pone cada socio;
-- mantener el control paralelo de Administración (su Excel de caja y cuenta corriente) hasta terminar la etapa 2 del plan.
+| Bloqueante anterior | Estado hoy | Qué falta |
+|---|---|---|
+| C-01 Permisos solo en la pantalla | **Sigue mientras la clave común esté encendida** (SEC2-01, P0) | Repartir las claves personales y apagar la clave común. **Antes** hay que corregir SEC2-02: hoy, si se apaga sin que Dirección tenga clave propia, toda la clínica queda afuera. |
+| C-02 Un archivo SVG ejecutaba código | **Cerrado** | 43 cargas maliciosas con 3 perfiles no ejecutaron nada. |
+| C-03 La copia local de más de 5 MB abría vacía | **Cerrado** | Probado con 30.058 registros. |
+| C-04 Sin backup probado | **Sigue como condición de proceso** (DAT2-01) | El backup diario a la Mac existe. Falta restaurar una copia real una vez y dejarlo escrito (1 a 2 horas). En la copia local la restauración completa funcionó. |
 
-**Lo bueno, comprobado con pruebas:**
-- **Los circuitos centrales graban bien y las cuentas dan.** En una secuencia completa de farmacia (ingreso, orden de compra, cirugía, devolución, cierre, corrección, rotura y conteo), los 36 valores de stock y costo coincidieron con el cálculo esperado.
-- **Las fórmulas de cobro a médicos están bien programadas.** Incluyen el módulo de plástica con IVA parcial, el tiempo excedido, el salto de módulo y la semana de lunes a domingo.
-- **El tablero de Dirección calcula bien lo que se propone calcular.** Se recalculó por separado y coincidió al peso en 14 indicadores.
-- **El error de los montos con punto de miles de la auditoría anterior está corregido.** Antes "85.430" se guardaba como 85,43.
-- **No se encontró inyección SQL ni ataques de código dentro de la pantalla.** Se hicieron 2.355 pruebas sobre 44 campos.
-- **El portal de médicos no deja escribir fichas ajenas.**
-- **La experiencia de uso mejoró.** Pasó de 54 a 63 puntos desde la auditoría del 11/12.
+La recomendación es la misma que la vez anterior, con mejor base: **seguir como piloto bajo control**, mantener el Excel paralelo de Administración, y no usar "Aportes" de Dirección para decidir cuánto pone cada socio.
 
-**Lo que impide confiar en ella todavía:**
-1. **Cualquiera que sepa la clave común puede ver y cambiar todo.** Eso incluye sueldos, caja, cuentas de médicos y pacientes. Puede hacerlo además a nombre de otra persona. Los permisos existen solo en la pantalla, no en el servidor.
-2. **Un médico podría robar la base entera o quedarse con la cuenta de otro médico.** Le alcanza con subir un archivo preparado como "título" desde su portal.
-3. **Cuando la base crezca, los celulares van a abrir la app casi vacía, sin aviso.** Esto pasa entre unos 5.000 y 23.000 registros, según cuánto pese cada uno; en una simulación realista son unos 7 meses de uso. Desde esa vista vacía, además, pueden pisar datos compartidos.
-4. **En `main` no hay ninguna copia de seguridad automática probada.** El PR #38 la resuelve en buena parte, pero todavía no está mergeado ni instalado.
+**Lo que mejoró, comprobado con pruebas:**
+- **Las cuentas dan exactas.** Liquidación de 3 médicos, 3 cuentas corrientes, factura en dólares, 12 casos de notas de crédito, cheques por fecha de cobro y cierres con ajustes coincidieron al centavo con el cálculo hecho aparte. El stock coincidió en 60 de 60 valores del flujo normal.
+- **El servidor es mucho más sólido.** Lotes "todo o nada", resiste un corte brusco, no pierde cambios entre celulares, y aguantó 50 usuarios a la vez sin errores.
+- **Hay identidad real.** Usuarios con clave propia, sesiones que se pueden cortar e historial que guarda quién, cuándo, desde dónde y cómo estaba antes. El historial no se puede alterar desde la aplicación.
+- **Con usuarios personales, la plata está protegida por tipo de registro.** 11 intentos de escribir caja, cobros y facturas sin permiso fueron rechazados. Las circulantes ya no reciben sueldos ni caja.
+- **Existe una red de pruebas.** 119 pruebas automáticas, estables en 3 corridas (antes no había ninguna).
+- **No se encontró inyección SQL, ni secretos en el repositorio (139 commits revisados), ni código que se ejecute desde archivos subidos.**
+
+**Lo que todavía impide confiar del todo** (detalle en la sección 4):
+1. **La clave común sigue encendida**, y con ella nada de lo anterior protege.
+2. **Aun con la clave apagada, el servidor aplica menos de la mitad de los permisos.** Una circulante sin permiso puede cambiar stock, el libro de psicotrópicos y lo que se le cobra a un médico, salteando la pantalla.
+3. **El cierre de semana no congela la plata.** La cuenta del médico, el PDF y el portal siguen mostrando lo recalculado.
+4. **Una cirugía cerrada se puede reabrir** desde otro celular que tenía la carga abierta.
+5. **La validación del servidor viene apagada**, y un solo registro mal formado deja sin Inicio a Administración y Dirección.
+6. **Dirección sigue mostrando un modelo, no el resultado real.** En la simulación, un mes con pérdida real apareció como ganancia.
+7. **Publicar no tiene red.** Cada cambio va directo a producción, las pruebas no lo frenan, y los celulares abiertos siguen con la versión vieja.
 
 ---
 
 ## 2. Índice de Confiabilidad
 
-El puntaje de cada dimensión sale de los informes especializados. Cada informe propone su nota y explica cómo la calculó. La dirección de auditoría revisó esas notas y las ajustó donde había dos informes sobre el mismo tema.
+Se usó el mismo método que en la auditoría anterior para que los números se puedan comparar.
 
-| Dimensión | Peso | Nota (0-100) | Puntos | Cobertura de la auditoría | De dónde sale la nota |
-|---|---:|---:|---:|---|---|
-| Seguridad | 25 | 28 | 7,0 | Alta | Seguridad propuso 28: dos P0 comprobados y ninguna identidad real |
-| Funcionamiento y QA | 20 | 55 | 11,0 | Alta | QA propuso 63. Se bajó porque no hay ninguna prueba automática (Testing propuso 18) |
-| Integridad de datos | 15 | 38 | 5,7 | Alta | Integridad propuso 38 |
-| Lógica financiera y contable | 15 | 50 | 7,5 | Alta | Promedio de Finanzas (60) y Rentabilidad (38): fórmulas buenas, resultados de Dirección no confiables |
-| Arquitectura y calidad técnica | 10 | 34 | 3,4 | Alta | Arquitectura propuso 34 |
-| Rendimiento y disponibilidad | 5 | 38 | 1,9 | Media | Rendimiento propuso 38. Se midió en una copia que imita a Render, no en Render |
-| UX/UI y operatividad | 5 | 63 | 3,2 | Alta | UX propuso 63, con el mismo método que el 54 anterior |
-| Preparación para integraciones | 5 | 38 | 1,9 | Media | Integraciones propuso 38. Sin servicios externos reales |
-| **Total** | **100** | | **41,6 ≈ 42** | | **No recomendable para producción + 4 P0 bloqueantes** |
+| Dimensión | Peso | Antes | Ahora (0-100) | Puntos | Cobertura | De dónde sale la nota |
+|---|---:|---:|---:|---:|---|---|
+| Seguridad | 25 | 28 | 52 | 13,0 | Alta | Seguridad propuso 13/25. Sube a 15-16 con solo apagar la clave común. |
+| Funcionamiento y QA | 20 | 55 | 62 | 12,4 | Alta | QA propuso 65. Se ajustó con Farmacia y stock (55) y Testing (50). |
+| Integridad de datos | 15 | 38 | 53 | 8,0 | Alta | Integridad propuso 8/15. |
+| Lógica financiera y contable | 15 | 50 | 55 | 8,2 | Alta | Promedio de Finanzas (67) y Rentabilidad (42), igual que la vez anterior. |
+| Arquitectura y calidad técnica | 10 | 34 | 45 | 4,5 | Alta | Arquitectura propuso 4,5/10. |
+| Rendimiento y disponibilidad | 5 | 38 | 50 | 2,5 | Media | Rendimiento propuso 2,5/5. Medido en una copia local, no en Render. |
+| UX/UI y operatividad | 5 | 63 | 64 | 3,2 | Alta | UX propuso 3,2/5. |
+| Preparación para integraciones | 5 | 38 | 44 | 2,2 | Media | Integraciones propuso 2,2/5. Contra servicios simulados. |
+| **Total** | **100** | **42** | | **54,0** | | **No recomendable para producción + 2 bloqueantes** |
+
+**Cómo se llega a 70 ("aceptable con mejoras necesarias"):** con las etapas A y B del plan de corrección (unas 110 a 160 horas) la estimación es 68 a 72 puntos. Es una proyección, no una medición: hay que volver a auditar.
+
+**Hallazgos:** 199 en total. 1 crítico (P0), 46 altos (P1), 109 medios (P2) y 43 bajos (P3). Por tipo: 112 errores comprobados, 18 vulnerabilidades confirmadas, 38 riesgos potenciales, 22 recomendaciones y 9 funcionalidades pendientes. 112 vienen de la auditoría anterior (siguen total o parcialmente), 84 son nuevos y 2 son regresiones.
+
+**Qué pasó con los 192 hallazgos anteriores** (según la tabla de estado de cada informe):
+
+| Área | Corregidos | Parciales | Siguen | Sin verificar o pendientes de directores |
+|---|---:|---:|---:|---:|
+| Funcional | 5 | 5 | 10 | 2 |
+| Seguridad | 4 | 9 | 5 | 0 |
+| Arquitectura | 3 | 7 | 9 | 0 |
+| Financiera | 6 | 5 | 8 | 4 |
+| Farmacia y stock | 2 | 3 | 11 | 0 |
+| Rentabilidad | 1 | 4 | 12 | 0 |
+| UX/UI | 2 | 2 | 9 | 1 |
+| Testing | 8 | 5 | 3 | 0 |
+| Integridad de datos | 4 | 8 | 6 | 0 |
+| Integraciones | 4 | 7 | 4 | 0 |
+| Rendimiento | 3 | 5 | 4 | 1 |
+| **Total** | **42** | **60** | **81** | **8** |
+
+En dos días se corrigió por completo el 22 % y en parte otro 31 %. Lo corregido fue lo más grave: la auditoría anterior tenía 10 hallazgos críticos (P0) y ahora queda 1.
 
 **Qué quedó sin auditar:**
-- Producción en Render (ni su configuración ni sus backups).
-- El volumen real de datos.
-- Celulares reales, en particular iPhone/Safari.
-- El envío real de mails.
-- La lectura de facturas con IA (no hay clave en la copia local).
-- Xubio y Treelan (no tienen código de integración).
-- La Mac de Juan.
-
-Ninguna de estas áreas recibió puntaje inventado. Los puntajes reflejan solo lo que se pudo probar.
-
-**Cuánto podría subir:** los arreglos de la etapa 0 (unas 45-65 h, sección 6) llevarían el índice a unos **55**. Con la etapa 1 (usuarios y permisos en el servidor) llegaría a unos **68-72**. Son proyecciones de los auditores, no mediciones.
+- Producción en Render: su configuración real (si la clave común está encendida hoy, si la publicación espera a las pruebas), su volumen y sus backups.
+- La Mac de Juan y si el backup diario se está haciendo.
+- Celulares reales, en particular iPhone y Safari. Todo se midió en Chromium.
+- Xubio, Treelan, el mail y la lectura de facturas con IA reales: se probaron contra simulados locales o por lectura del código.
+- Dependencias vulnerables (`npm audit` necesita internet). La app usa una sola librería externa.
+- Los aspectos legales (ANMAT, Ley 25.326, Ley 26.529, psicotrópicos): quedan marcados para un asesor.
+- La cobertura de pruebas de `app.html` no se pudo medir. La del servidor sí: 70,8 % de líneas.
 
 ---
 
-## 3. Los hallazgos en números
+## 3. Revisión cruzada y control de la dirección
 
-Los 11 auditores registraron **192 hallazgos**, cada uno con su evidencia.
+- **Hallazgos confirmados por dos o más equipos de forma independiente:** el bloqueo al apagar la clave común (Seguridad, QA y UX); permisos incompletos en el servidor (Seguridad, Stock, Finanzas, Arquitectura y Testing); cirugía cerrada que se reabre (QA y Stock); cierre que no congela (Finanzas, QA, Arquitectura, Integraciones y Rentabilidad); Xubio duplicado y sin control de perfil (Integraciones, Datos y Seguridad); registro mal formado que rompe pantallas (QA, Testing, Seguridad y Datos); dos cierres vivos de la misma semana (Datos, Finanzas y Arquitectura); fechas tomadas en hora de Londres (Stock, QA, Finanzas y UX).
+- **Verificación propia de la dirección:** se revisó en el código el bloqueo al apagar la clave común (`server.js:689`, no controla que exista un Director con clave) y el sondeo que se superpone (`public/shim.js:208`, cada 5 segundos sin esperar al anterior). Ambos son reales.
+- **Ajustes de gravedad:**
+  - SEC2-01 queda como P0 aunque es una decisión de configuración conocida: mientras siga encendida, cualquiera con la clave del equipo lee sueldos y cambia montos. Se levanta sin programar.
+  - BI-01 (resultado del mes modelado) bajó de P0 a P1 con acuerdo de la dirección: ahora hay un cartel "Modelo" y la pérdida se puede fijar a mano. Sigue siendo el problema principal de Dirección.
+  - ARQ2-01 (cierre con totales absurdos aceptado por el servidor) necesita un usuario con permiso de Administración o la clave común. No es un ataque externo; es falta de control del servidor.
+  - INT2-20 (facturación electrónica) es funcionalidad pendiente, no un error.
+- **Contradicciones resueltas:** Seguridad informó "historial inalterable" y Datos informó que con `update` se puede reescribir el autor de un registro (DAT2-07). Las dos cosas son ciertas: el historial no se puede tocar y guarda el cambio, pero el registro vigente sí queda con la firma cambiada. Se cuenta como un solo problema dentro del tema D-02.
+- **Posible falso positivo descartado:** el "ajuste de $ 1.003.468.999" de Arquitectura es real, pero viene de un cierre fabricado por la API; no aparece usando la pantalla.
+- **Error de la auditoría anterior que se arrastró:** ninguno detectado.
+- **Error introducido por las correcciones:** la regla de validación de ajustes pide el campo `cant` y la app guarda `delta` (STK2-05). Con la validación en "rechazar" se rechazarían todas las roturas, bajas y conteos. **No encender "rechazar" hasta corregirlo.**
 
-| Gravedad | Cantidad |
-|---|---|
-| P0 crítico | 10 |
-| P1 alto | 60 |
-| P2 medio | 80 |
-| P3 bajo | 42 |
+---
 
-| Tipo | Cantidad |
-|---|---|
-| Errores comprobados (se reprodujeron) | 93 |
-| Vulnerabilidades confirmadas | 17 |
-| Riesgos potenciales | 42 |
-| Recomendaciones de mejora | 31 |
-| Funcionalidades pendientes | 9 |
+## 4. Los 12 problemas de fondo
 
-Muchos son el mismo problema visto desde distintas especialidades. La dirección los agrupó en **30 problemas de fondo (C-01 a C-30)**: 4 son P0, 22 son P1 y 4 son P2. El detalle completo está en [MATRIZ_DE_RIESGOS.md](MATRIZ_DE_RIESGOS.md).
+Los 199 hallazgos se agrupan en 18 temas (ver `MATRIZ_DE_RIESGOS.md`). Estos son los 12 que más pesan.
 
-### Los 4 bloqueantes (P0)
-
-| # | Problema | Qué puede pasar | Arreglo urgente | Horas |
+| # | Problema | Gravedad | Ejemplo comprobado | Hallazgos |
 |---|---|---|---|---|
-| C-01 | **Sin identidad ni permisos en el servidor.** Hallazgos SEG-01, ARQ-02, TST-02, FUN-06 y UX-01. | Una circulante, o alguien que vio la clave, puede leer los sueldos y la caja. También puede cargar o anular pagos firmando como "Juan". Hoy las circulantes ya ven sueldos y pagos en "Últimos registros". | Inmediato: ocultar sueldos y caja de las pantallas que no corresponden y cambiar la clave común. De fondo: un usuario con clave propia por persona y permisos controlados en el servidor (etapa 1). | 3 h + 40-60 h |
-| C-02 | **Archivos SVG que ejecutan código.** Hallazgos SEG-02 y TST-04. | Un médico sube un "título" falso desde su portal. Cuando alguien del equipo lo abre, el archivo lee toda la base. Si Juan tiene abierta la sesión de Dirección, además genera el código de acceso de otro médico. | Servir los archivos aislados (cabecera *sandbox* y descarga) y rechazar SVG. | 2-4 h |
-| C-03 | **La copia local del celular se llena y la app abre vacía, sin aviso.** Hallazgos DAT-01, ARQ-01 y RND-01/02. | Se vio stock, caja y cuentas en cero, y la próxima orden numerada "OC-0001". Desde ese estado se pisaron faltantes ya pedidos. | Parche: no avanzar la lectura si la copia no se guardó y avisar en pantalla. Arreglo de fondo: guardar en IndexedDB, que tiene mucho más espacio. | 3-10 h |
-| C-04 | **Backups.** Hallazgos DAT-02/07/08, SEG-12 y RND-12. | Si se pierde la base de Render, no hay una copia completa probada. Lo que baja `/api/backup` no trae fotos, historial ni accesos de médicos. Restaurar una copia deja a los celulares sin ver lo nuevo. | Mergear e instalar el PR #38. Sumar una segunda copia fuera de la Mac, cifrada, y probar una restauración por mes. Corregir la secuencia al restaurar. | 6-10 h |
+| D-01 | La clave común sigue encendida y apagarla es peligroso | **P0** | Con la clave común un cobro pasó de $ 500.000 a $ 5.000 a nombre de otra persona. Al apagarla sin claves personales, Juan quedó afuera en 2 segundos. | SEC2-01, SEC2-02, QA2-02, UX2-01 |
+| D-02 | El servidor aplica 9 de 22 permisos y controla por tipo, no por campo | P1 | "Otra circulante" llevó un stock de 10 a 1.000 y bajó un módulo cerrado de $ 598.000 a $ 1. Con la clave de Dirección, cualquiera baja la base entera. | SEC2-03 a 07, SEC2-10, STK2-02, FIN2-03, ARQ2-05, INT2-02, DAT2-07 |
+| D-03 | La validación viene apagada y un registro malo rompe pantallas | P1 | El servidor guardó 62 de 62 registros inválidos. Un pago con fecha "15/11/2026" dejó sin Inicio a Administración y Dirección. | DAT2-03, DAT2-06, QA2-04, QA2-05, TST2-07, STK2-05, STK2-16, INT2-17 |
+| D-04 | El cierre de semana no congela la plata | P1 | Cerrado $ 608.000; cuenta, PDF y portal mostraron $ 623.000. Quedaron 3 cierres vivos de la misma semana. Cambiar una constante del código generó un ajuste sobre una semana cerrada. | FIN2-01, FIN2-09, ARQ2-01, ARQ2-02, DAT2-09, QA2-07, INT2-10, BI2-05 |
+| D-05 | Una cirugía cerrada se reabre | P1 | Desde otro celular: de `cerrada` a `consumo`, usado de 3 a 1, y se descuenta de nuevo todo el canasto. | QA2-01, STK2-01 |
+| D-06 | Arqueos y conciliación no ven lo cargado con fecha vieja | P1 | Saldo mostrado −$ 23.456 contra −$ 53.456 real; el mes siguió "Conciliado". | FIN2-02, FIN2-04 |
+| D-07 | Backup sin prueba de restauración en producción | P1 (bloquea) | Una sola copia, sin cifrar y sin alerta. El instructivo no dice que hay que parar la app al restaurar. El "backup completo en JSON" no trae fotos, historial ni usuarios. | DAT2-01, DAT2-02, DAT2-14, PERF2-05 |
+| D-08 | Dirección muestra un modelo, no el resultado | P1 | Octubre, con pérdida real de $ 2.195.264, apareció como ganancia. Subir un sueldo hoy cambió septiembre en $ 1.100.000. Módulo de oftalmología: $ 718.000 en Dirección y $ 598.000 en la liquidación. | BI2-01 a 05, BI2-07, BI2-08 |
+| D-09 | Xubio puede recibir dos veces la misma factura | P1 | Reintento después de un corte: dos comprobantes. Una factura en dólares se mandó como pesos. La puede enviar hasta el usuario de solo lectura. | INT2-01 a 05, DAT2-11, SEC2-06 |
+| D-10 | Publicar no tiene red | P1 | `main` no está protegida; los PR 50 a 52 se integraron en 45 segundos. Un celular abierto siguió con reglas viejas, con 0 recargas automáticas. | ARQ2-03, ARQ2-04, TST2-01 a 03 |
+| D-11 | Se va a poner lenta con el tiempo | P1 | Con 2 años de datos, un celular nuevo bajó 74 MB para traer 14 MB y tardó 164 segundos. Inicio, Caja y Control tardan 14 a 21 segundos con 5 años. El disco de 1 GB se llena en 6 a 30 meses. | PERF2-01 a 04, PERF2-08, ARQ2-06 |
+| D-12 | Las confirmaciones nuevas se saltean y los rechazos no se ven | P2 | Un doble toque guardó una factura repetida y un pago de $ 900.000 sobre una factura de $ 250.000. Un registro rechazado se sigue viendo como guardado. | QA2-03, UX2-02, UX2-03, STK2-21 |
 
-> **Contradicción resuelta: BI-01.** El auditor de Rentabilidad lo calificó P0. La dirección lo consolidó como **P1 (C-05)** porque las fórmulas están bien: el problema es que un *modelo* se presenta como *resultado real*. No hay pérdida de datos ni vulnerabilidad. Pero mientras no se corrija, **la pestaña Aportes no debe usarse para decidir montos**. En la prueba, la caja del mes daba −$ 1,8 millones y el semáforo decía "Gana $ 19,6 millones".
-
-### Los problemas altos (P1) que más pesan en la plata y en la operación
-
-- **C-05 · Dirección no mide la realidad.** El resultado sale de promedios y de gastos cargados a mano, no de lo liquidado ni de lo cobrado. Los meses cerrados se recalculan con los precios de hoy. Con datos incompletos, el semáforo muestra cifras que parecen exactas.
-- **C-20 · El precio del módulo de oftalmología figura en dos lugares con dos valores.** Dirección usa $ 718.000 y la liquidación cobra $ 598.000. Cada cirugía aparece en Dirección con unos $ 108.000 más de margen.
-- **C-13 / C-14 · Facturas y pagos de proveedores.**
-  - Se puede cargar dos veces la misma factura y pagar de más.
-  - Al anular una factura ya pagada, el pago queda suelto y sigue bajando el banco.
-  - Un "pago" con forma "cuenta corriente" la da por pagada.
-  - Un doble toque en "Guardar" mientras sube la foto registra dos veces la misma plata.
-  - Importar el mismo Excel desde dos celulares duplica todo.
-- **C-16 · Caja.** Lo que se carga con la misma fecha del último arqueo no cuenta en el saldo. En la prueba, un pase de $ 1.000.000 sumó al banco y no restó de la caja. Los e-cheq bajan el banco el día que se cargan, no el día que se cobran.
-- **C-15 · Médicos identificados por nombre escrito.**
-  - Un cobro cargado como "Dr Prueba A" (sin punto) abre otra cuenta, y la deuda real sigue figurando como vencida.
-  - En Aportes, a un no socio se le contaron 4 cirugías cuando tenía 1.
-- **C-17 · "1.000" en una cantidad se guarda como 1.** Pasa en ingresos, recepciones, conteos y stock mínimo. Además se aceptan roturas y consumos que dejan el stock negativo.
-- **C-19 · Costo de insumos.** Al recibir una orden de compra, el costo queda en el precio estimado de la orden y no en el de la factura. Ese costo es la base del cobro "costo + 26 %" a los médicos.
-- **C-18 · Lotes y trazabilidad.**
-  - Los lotes nunca se descuentan.
-  - No hay vencimiento primero (FEFO).
-  - No hay forma de seguir producto → lote → paciente, como pide ANMAT.
-  - El libro de psicotrópicos no sirve como registro oficial: anular una cirugía borra su línea.
-- **C-07 / C-08 / C-06 · Registros perdidos o trabados.**
-  - Un registro con un dato raro puede trabar para siempre los envíos de un celular, y el aviso dice falsamente "Sin conexión".
-  - Un registro inválido puede hacer descartar a otro que estaba bien.
-  - Una cirugía guardada sin fecha deja a Administración y Dirección sin poder entrar a la app.
-  - En casos de escrituras simultáneas, un celular puede no recibir nunca un registro.
-- **C-09 · Dos personas trabajando sobre la misma cirugía se pisan.** La última que guarda gana. Guardar "lo usado" después del cierre reabre la cirugía y descuenta todo lo entregado.
-- **C-10 / C-11 · Acceso.**
-  - Las sesiones duran 180 días y "Salir" no las corta.
-  - El freno contra adivinar la clave se saltea cambiando un encabezado.
-  - La app puede mandar mails con PDF desde la cuenta de la clínica a cualquier dirección cargada en una ficha. Es la vía típica del fraude de "cambio de CBU".
-- **C-22 / C-23 / C-24 · Velocidad y estabilidad.**
-  - Con 1 año de datos, Inicio tarda 1,3 s en un celular de gama media; con 3 años, 7,7 s.
-  - Cada apertura baja todo el historial sin comprimir: 9 MB por año.
-  - El servidor se cae si la base corta las conexiones, y queda colgado si la base no responde.
-  - Las fotos van dentro de una base de 1 GB.
-- **C-25 · No existe ni una prueba automática.** Hay 0 pruebas en 99 versiones. La auditoría deja preparada una batería de 78 pruebas: 53 pasan y 25 marcan errores reales.
+Otros temas importantes: lotes, vencimientos y libro de psicotrópicos sin control real (D-13); la cola sin conexión no tiene dueño y dos pestañas se pisan (D-14); importaciones de Excel que duplican o descartan (D-15); la clave de Treelan viaja sin cifrar (D-16); médicos y productos sin identificador propio, base de la futura facturación (D-17); fechas en hora de Londres después de las 21 (D-18).
 
 ---
 
-## 4. Las 12 preguntas de los directores
+## 5. Respuestas a las preguntas del pedido
 
-| # | Pregunta | ¿La app lo responde hoy? | Por qué |
-|---|---|---|---|
-| 1 | Cuánto factura | **No** | No existe la facturación. Solo hay lo liquidado a médicos, y el campo A/B de caja dice si se facturó o no, pero no hay comprobante. |
-| 2 | Cuánto cobra efectivamente | **Parcial** | Están los cobros en Caja y en la cuenta de cada médico. Pero hay riesgo de duplicados y nombres mal escritos (C-14, C-15), y Dirección no los usa. |
-| 3 | Cuánto gasta | **Parcial** | Las salidas de Caja existen. No hay categorías cerradas ni centros de costo, y los pagos "en cuenta corriente" se cuentan como salida (C-13). |
-| 4 | Resultado operativo | **No** | Lo que se muestra es un modelo con promedios, no un resultado contable. Caja es flujo de fondos, no resultado. |
-| 5 | Costo de cada sector | **No** | No hay centros de costo. |
-| 6 | Rentabilidad por cirugía | **No** | Hay un costo de insumos por cirugía, pero se revaloriza con el último precio de compra, y no hay ingreso real por cirugía. |
-| 7 | Rentabilidad por prestación | **No** | La especialidad se deduce por el nombre del cirujano, y no se registra el financiador. |
-| 8 | Peso de los insumos | **Parcial** | Mezcla bases con y sin IVA, y lo liquidado con lo cobrado. |
-| 9 | Gastos que crecieron | **No** | No hay comparación entre períodos por categoría. |
-| 10 | Dónde se pierde | **Parcial** | Hay una lista de "cirugías a pérdida" con bases mezcladas, y el Control de stock muestra diferencias. |
-| 11 | Oportunidades por sector | **No** | |
-| 12 | Evolución mensual | **Parcial** | Existe el gráfico, pero recalcula los meses viejos con los datos de hoy. |
+**¿La aplicación funciona correctamente?** En el uso normal, sí: 22 pantallas por 6 perfiles sin errores, y las cuentas dan exactas. Los errores están en los bordes: dos personas sobre lo mismo, cargas con fecha vieja, datos mal formados y funciones nuevas hechas rápido.
 
-La propuesta de 13 indicadores nuevos está en [AUDITORIA_RENTABILIDAD.md](AUDITORIA_RENTABILIDAD.md), cada uno con su fórmula, la fuente de datos y el gráfico sugerido. También está la lista de los 9 datos que hoy no se registran y hacen falta. Recomendamos que hasta corregir C-05 Dirección muestre una leyenda **"Modelo: no es el resultado contable"**.
+**¿Es segura?** Todavía no. Lo será razonablemente cuando se apague la clave común y se completen los permisos del servidor (temas D-01 y D-02, unas 40 a 60 horas).
+
+**¿Sus datos son confiables?** Lo que se guarda no se pierde y queda con historial. Lo que falta es que el servidor rechace lo inválido y que los cierres sean definitivos.
+
+**¿Está bien diseñada?** Para una clínica chica el diseño es razonable y barato, con un límite claro: toda la lógica de la plata vive en cada celular y el servidor no puede comprobarla. Antes de sumar facturación hay que mover al servidor el cálculo del cierre.
+
+**¿Qué mejorar antes de la implementación definitiva?** Las etapas A y B del plan.
+
+**Dashboard de Dirección (auditoría especial).** Nota 4 sobre 10. De las 12 preguntas del pedido, la app no responde del todo ninguna: responde en parte 6 (cuánto liquida, cuánto cobra, cuánto paga, cuánto representan los insumos, dónde hay pérdidas y, apenas, la evolución mensual) y no responde 6 (resultado operativo, costo de cada sector, rentabilidad por cirugía y por prestación, qué gastos crecieron y oportunidades de mejora por sector). Sirve como simulador; no sirve todavía para afirmar si un mes dio ganancia o pérdida. El informe propone 34 indicadores con su fórmula y su fuente, 11 gráficos y 8 comparaciones.
+
+**Seguridad y trazabilidad (auditoría especial).** El historial registra usuario, fecha y hora, operación, valor anterior, valor nuevo e identificador. El motivo se pide solo en anulaciones y algunas correcciones. Faltan: una pantalla para consultarlo, la firma en los envíos a Xubio y en el tablero de Dirección (`dir_log` no guarda autor), y que la hora la ponga el servidor y no el celular.
 
 ---
 
-## 5. Normativa y contexto argentino
+## 6. Qué hacer ahora
 
-La clínica opera en CABA, Argentina. Estos puntos son de cumplimiento y deben **validarse con el contador, un farmacéutico y un abogado** antes de la salida definitiva. La auditoría señala dónde la app hoy no da soporte, pero no emite opinión legal.
+1. **Esta semana, sin programar:** restaurar una copia real del backup y anotarlo; confirmar en Render si la publicación espera a las pruebas; revisar que la Mac haga el backup diario.
+2. **Autorizar la etapa A del plan** (unas 45 a 65 horas): hace seguro apagar la clave común, cierra los permisos que faltan, corrige la cirugía que se reabre y arregla la validación para poder encenderla.
+3. **Después de la etapa A:** repartir las claves, apagar la clave común y pasar la validación a "rechazar".
+4. **Etapa B** (unas 65 a 95 horas): cierre calculado y guardado por el servidor, arqueos, red de publicación, velocidad y Xubio.
+5. **Decisiones de los directores que siguen pendientes:** las 8 preguntas ya enviadas (módulo de oftalmología, IVA de Devoto y de plástica, reparto de aportes).
 
-| Tema | Marco | Situación en la app | Hallazgos |
-|---|---|---|---|
-| Datos personales y de salud | Ley 25.326 de Protección de Datos Personales (los datos de salud son sensibles) y Ley 26.529 de Derechos del Paciente (confidencialidad e historia clínica) | Nombres de pacientes, sueldos y cuentas de médicos quedan en cada celular y los ve cualquiera con la clave común. No hay registro de quién accedió. Las facturas se envían a un proveedor de IA del exterior. | C-01, C-12; SEG-07, SEG-13, INT-11 |
-| Trazabilidad de medicamentos | Sistema Nacional de Trazabilidad de ANMAT | No hay seguimiento producto → lote → paciente ni descuento por lote. Hay que confirmar con un farmacéutico qué productos del catálogo están alcanzados. | C-18; STK-04, STK-06 |
-| Estupefacientes y psicotrópicos | Leyes 17.818 y 19.303 (libros oficiales) | La lista de la app sirve como ayuda para pasar al libro oficial, **no como registro oficial**: se modifica sola al anular una cirugía y acepta fracciones de ampolla. Las memorias del proyecto ya dejaban el tema legal para antes de producción. | STK-12 |
-| Facturación electrónica | ARCA (ex AFIP): comprobantes A/B/C con CAE y código QR | No existe. Además, la lectura de QR de facturas de proveedores no valida el CUIT, el receptor ni el CAE. | C-26; INT-08, INT-12 |
-| IVA y percepciones | Alícuotas 21 / 10,5 / 27 %, percepciones de IVA e Ingresos Brutos | Las facturas de compra ya guardan neto, IVA y percepciones (PR 34/37). Falta un CUIT obligatorio y notas de crédito. El tratamiento del IVA en los insumos de plástica y el renglón mensual de IVA están pendientes de definición de los directores. | C-13, C-20; FIN-06, FIN-14, FIN-15 |
-| Inflación y moneda | Pesos con inflación; dólares; cheques y e-cheq | Los costos se revalorizan al último precio, lo que sirve para reponer pero distorsiona los meses pasados. La caja en dólares sin cotización no descuenta. Los e-cheq bajan el banco al cargarse y no al acreditarse. | C-16, C-19, C-21 |
-
----
-
-## 6. Qué recomendamos hacer (resumen del plan)
-
-El plan detallado, con sus dependencias, riesgos y horas, está en [PLAN_DE_CORRECCION.md](PLAN_DE_CORRECCION.md) y [ROADMAP_DE_MEJORAS.md](ROADMAP_DE_MEJORAS.md). **Nada de esto se empezó a corregir: espera la autorización de Juan.**
-
-| Etapa | Qué resuelve | Horas aprox. |
-|---|---|---|
-| **0 · Contención (2 a 3 semanas, lo más grave primero)** | SVG aislado, copia local que no se pierde, backups instalados y probados, servidor que no se cae, freno de clave, cirugía sin fecha, doble guardado, arqueo, facturas duplicadas, "1.000" → 1, sueldos ocultos para las circulantes, leyenda en Dirección | 45-65 |
-| **1 · El servidor como guardián** | Un usuario y clave por persona, permisos en el servidor, historial con quién y valor anterior, validación de datos, numeración en el servidor, mails solo a direcciones aprobadas | 60-90 |
-| **2 · Plata confiable** | Padrón de médicos y proveedores con identificador y CUIT, un solo precio por módulo, cierre de semanas y meses, facturas y pagos con controles, resultado real contra caja en Dirección | 50-70 |
-| **3 · Farmacia y normativa** | Alta de productos, unidades, stock por lote y FEFO, trazabilidad a paciente, libro de psicotrópicos inalterable (con farmacéutico) | 40-60 |
-| **4 · Escala** | Lectura por partes, compresión, fotos fuera de la base, pantallas más rápidas | 30-50 |
-| **5 · Integraciones** | Exportación a Xubio, después facturación electrónica ARCA | 80-120 |
-| **Transversal** | Adoptar en GitHub la batería de pruebas que dejó la auditoría y correrla en cada cambio | 4 + 10 % de cada etapa |
-
-Las horas son estimaciones de los auditores a partir del código, no una cotización.
-
-### Decisiones que necesitan a los directores
-
-1. **Autorizar la etapa 0.** Está lista para empezar.
-2. **Revisar cuánto pesa hoy la base.** Sirve para saber cuán cerca está C-03. Juan puede descargar `/api/backup`, con su sesión, sin modificar nada:
-   - más de 3 MB: alerta;
-   - cerca de 5 MB: ya puede estar pasando.
-3. **Hasta corregir C-05, no decidir los aportes de los socios con la pestaña Aportes.**
-4. **Definir el IVA de los insumos y del tiempo excedido en plástica** (FIN-06). Hoy el margen real de esos insumos sería del 4 %, no del 26 %.
-5. **Confirmar con un farmacéutico qué productos requieren trazabilidad ANMAT** y cómo se lleva el libro oficial.
-
----
-
-## 7. Cómo se hizo
-
-- **Fase 1, reconocimiento.** Se leyó todo el repositorio y se armó el [MAPA_DE_LA_APLICACION.md](MAPA_DE_LA_APLICACION.md): 31 tipos de registro, 23 endpoints, 7 usuarios × 22 permisos y 5 flujos.
-- **Fases 2 y 3, auditorías independientes y pruebas reales.**
-  - Cada auditor levantó su propia copia de la app con una base Postgres propia y datos inventados.
-  - Recorrió la app con un navegador automatizado y verificó en la base lo que quedaba grabado.
-  - Se simularon operaciones simultáneas, cortes de conexión, caídas de la base, volúmenes de 1, 3 y 5 años, y entradas maliciosas.
-- **Fase 4, revisión cruzada.**
-  - Los hallazgos que se repetían entre especialidades se confirmaron por separado; por ejemplo, la copia local llena la detectaron tres auditores con tres métodos.
-  - La dirección volvió a reproducir los críticos: SVG servido sin aislamiento, escritura "firmada como Juan" aceptada con un usuario de solo lectura, freno de clave salteado con X-Forwarded-For y backup sin clave de Dirección.
-  - Se resolvieron las diferencias de umbral y de gravedad (BI-01).
-  - No se encontraron falsos positivos entre los P0. Dos sospechas se descartaron con pruebas: XSS dentro de la app e inyección SQL.
-- **Seguridad del proceso.**
-  - No se tocó producción, el código ni la base real.
-  - Las pruebas que escriben datos corrieron solo en bases locales.
-  - Los informes no incluyen credenciales reales ni datos de pacientes.
-  - Los montos reales de la clínica se omitieron.
-
-## 8. Índice de documentos
-
-| Documento | Contenido |
-|---|---|
-| [MAPA_DE_LA_APLICACION.md](MAPA_DE_LA_APLICACION.md) | Qué es y cómo está hecha la app |
-| [AUDITORIA_FUNCIONAL.md](AUDITORIA_FUNCIONAL.md) | QA: 22 hallazgos, tabla de ~75 funciones probadas |
-| [AUDITORIA_SEGURIDAD.md](AUDITORIA_SEGURIDAD.md) | 18 hallazgos con prueba de concepto |
-| [AUDITORIA_ARQUITECTURA.md](AUDITORIA_ARQUITECTURA.md) | 19 hallazgos y arquitectura objetivo por etapas |
-| [AUDITORIA_FINANCIERA.md](AUDITORIA_FINANCIERA.md) | 23 hallazgos y tabla de 35 fórmulas |
-| [AUDITORIA_FARMACIA_STOCK.md](AUDITORIA_FARMACIA_STOCK.md) | 16 hallazgos y simulación de stock paso a paso |
-| [AUDITORIA_RENTABILIDAD.md](AUDITORIA_RENTABILIDAD.md) | Auditoría especial de Dirección: 17 hallazgos y 13 indicadores nuevos |
-| [AUDITORIA_UX_UI.md](AUDITORIA_UX_UI.md) | 14 hallazgos y comparación con el 54/100 anterior |
-| [AUDITORIA_TESTING.md](AUDITORIA_TESTING.md) | 16 hallazgos, estrategia y batería en `pruebas/` |
-| [AUDITORIA_INTEGRIDAD_DATOS.md](AUDITORIA_INTEGRIDAD_DATOS.md) | 18 hallazgos y prueba real de backup y restauración |
-| [AUDITORIA_INTEGRACIONES.md](AUDITORIA_INTEGRACIONES.md) | 15 hallazgos y diseño de facturación ARCA/Xubio |
-| [AUDITORIA_RENDIMIENTO.md](AUDITORIA_RENDIMIENTO.md) | 13 hallazgos con mediciones |
-| [MATRIZ_DE_RIESGOS.md](MATRIZ_DE_RIESGOS.md) | 30 problemas de fondo y los 192 hallazgos |
-| [ROADMAP_DE_MEJORAS.md](ROADMAP_DE_MEJORAS.md) | Hoja de ruta por etapas |
-| [PLAN_DE_CORRECCION.md](PLAN_DE_CORRECCION.md) | Segunda fase: errores, soluciones, dependencias, riesgos y orden |
-| `evidencias/` | Capturas (datos inventados) |
-| `pruebas/` | Batería de pruebas automáticas y sus resultados |
+El detalle, el orden y las dependencias están en `PLAN_DE_CORRECCION.md`. **No se empezó a corregir nada: se espera autorización.**

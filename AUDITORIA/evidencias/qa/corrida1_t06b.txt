@@ -1,0 +1,31 @@
+ÓRDENES Johana: AHORA TE TOCA | Entregar un canasto | Cirugías | Recibir mercadería | PENDIENTES | Quedaron por debajo del mínimo | ya están en la lista de compras: falta armar la orden | 19 | › | Lotes que vencen en 60 días | 2 | › | STOCK HOY | 8 | productos sin stock | 11 | bajo el mínimo | 4 | cirugías registra
+HOJA OC Johana: OC-0001 · Atramat | ✕ | Armada por Johana el 14/12/26 · $ 107.797 · Para pedir | Falta que Paula llame al proveedor y la marque como pedida. | REGISTRAR LO QUE LLEGÓ | N° de remito | Guantes Sempermed nº 7 | Pedido 20 · recibido 0 · $ 968 c/u con IVA | Faltan 20 | Llegó | Lote | Vence | Precio de la factura, sin IVA (si no lo sabés, dejalo vacío) | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Pedi
+  ¿campos de recepción antes de pedir? 1 | ¿botón marcar pedida para Johana? 0
+ÓRDENES Paula: Compras | Recibir mercadería | Lista | Órdenes | Facturas y pagos | OC-0001 · Atramat | 14/12/26 · 3 productos · armó Johana | $ 107.797 | Para pedir | Las órdenes "Para pedir" las arman Johana y Brenda: Paula llama al proveedor y la marca como pedida. Tocá una orden para registrar lo que llegó. Si 
+marcar pedida (dblclick) -> OC-0001 marcada como pedida.
+base: {"ts": "2026-12-14T00:37:41.284Z", "por": "Paula", "nota": "", "medio": ""}
+button[a=close] "✕"
+input#rc-rem[] type=text 
+input#rc-q-0[rcq=20] type=text ph=pedido 20 
+input#rc-l-0[] type=text 
+input#rc-v-0[] type=date 
+input#rc-p-0[m=] type=text ph=orden: $ 800 
+input#rc-q-1[rcq=10] type=text ph=pedido 10 
+input#rc-l-1[] type=text 
+input#rc-v-1[] type=date 
+input#rc-p-1[m=] type=text ph=orden: $ 6.810 
+input#rc-q-2[rcq=5] type=text ph=pedido 5 
+input#rc-l-2[] type=text 
+input#rc-v-2[] type=date 
+input#rc-p-2[m=] type=text ph=orden: $ 998 
+button[a=rctodo] "Llegó todo lo pedido"
+button[a=ocrec,id=mmxmjlu1hat0v7] "Registrar recepción"
+input#an-mot[] type=text ph=Obligatorio 
+button[a=anular,id=mmxmjlu1hat0v7] "Anular orden"
+FUN-12 recepción 25 de 20 + "abc" + "1.000" de 5 (dblclick) -> 2 producto(s) ingresados al stock.
+ing de la OC: 68|20||| ; 168|10||| ; 349|5||| ; 68|25|LG1|800|1 ; 349|1000||997.8|1
+stock antes [75,100,33] después [100,100,1033]
+HOJA OC: OC-0001 · Atramat | ✕ | Armada por Johana el 14/12/26 · $ 107.797 · Recibida parcial · pedida por Paula el 14/12/26 | REGISTRAR LO QUE LLEGÓ | N° de remito | Guantes Sempermed nº 7 | Pedido 20 · recibido 25 · $ 968 c/u con IVA | Completo | Vicryl 0 (Ethicon) (Ac. Poliglicolico) CT1 | Pedido 10 · recibido 0 · $ 8.240 c/u con IVA | Faltan 10 | Llegó | Lote | Vence | Precio de la factura, sin IVA (si no lo sabés, dejalo vacío) | Xilocaina Al 1 % x 5 ml amp. s/epi | Pedido 5 · recibido 1.000 · $ 1.207 c/u con IVA | Completo | Llegó todo lo pedido | Registrar recepción | Escribí cuánto llegó de cad
+FUN-14 anular OC con recepción -> Registro anulado.
+oc anul: Paula | peds: 68|pendiente ; 168|pendiente ; 349|pendiente | ing siguen vivos: 2
+Recibir mercadería -> ‹ Volver | Ingreso de mercadería | Proveedor | Elegir | GF Sur | Dnfarma | Farmacia Magister | Covidien | Icom | Atramat | Martorani | BS Medical | Lasante | Otro | N° de remito | Producto | Cantidad 

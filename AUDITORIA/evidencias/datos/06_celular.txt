@@ -1,0 +1,24 @@
+== 1. Un flujo de varias escrituras seguidas (por ejemplo armar una orden: orden + faltantes): ¿viaja en un solo lote?
+4 escrituras del mismo toque → pedidos al servidor: 2 con [1,3] registros (cada pedido es una transacción aparte)
+se corta el wifi después del primer pedido → en el servidor: g1 | en la cola del celular: set:g2, set:g3 (si ese celular se pierde o se le borran los datos, la orden queda sin sus renglones)
+== 2. Respuesta perdida: el servidor guardó [alta + cambio] pero el celular no recibió el OK y reenvía
+en la cola (sin wifi): set:r1, update:r1
+en el servidor: {"t": "cx", "ts": "2026-12-10T10:00:00.000Z", "pac": "Paciente Prueba 1", "por": "Paula", "fecha": "2026-12-10", "items": [[1, 2]], "estado": "consumo…
+cola: [] | apartados como 'no se guardó': ["409 set:r1"]
+aviso: 1 registro(s) no se pudieron guardar · tocá para ver
+al tocar: No se guardó: una cirugía del 10/12/2026 (otra persona lo cambió antes: revisalo). Cargalo de nuevo si hace falta y avisale a Juan. Tocá para cerrar este aviso.
+segundo toque (cerrar el aviso) → apartados que quedan en el celular: [] | en el servidor queda el aviso: 1 fila(s) en doc_history col=rechazo | pantalla de la app para verlos: no existe (0 menciones de 'rechazo' en app.html)
+== 3. Dos pestañas (o la app instalada y el navegador) sin conexión en el mismo celular
+pestaña 1 cargó t1, pestaña 2 cargó t2 → cola guardada en el celular: ["set:t2"] (la pestaña 2 pisó la cola de la 1)
+se cierran las dos y se vuelve a abrir con wifi → en el servidor: t2 → la cirugía t1 SE PERDIÓ sin aviso
+== 4. Celular con el almacenamiento chico lleno (localStorage) y sin conexión
+la app muestra: "Sin conexión · 1 sin enviar" | franja: Sin conexión · 1 registro(s) guardados en este celular. Se envían solos al volver el wifi. | cola guardada en el celular: []
+se cierra y se reabre con wifi → en el servidor: 0 (0 = la cirugía se perdió; el celular decía que estaba guardada en el celular)
+== 5. Copia local (IndexedDB): abrir sin conexión y con muchos datos
+en el servidor: 24035 | copia del celular: {"docs":24035,"mb":62.4,"seq":"24043"} | quedó algo en localStorage: []
+recarga SIN conexión → movimientos que muestra la app: 24035 de 24035 | "Conectando…"
+== 6. Un ingreso sin cantidad (lo que el servidor deja pasar en modo 'registrar') y el stock en pantalla
+stock del producto 1 en la app: NaN (Abbocath Jelco Nº 14)
+== 7. Reloj del celular mal puesto (año 2031): la fecha y la hora del registro las pone el celular
+fecha que puso la app: 2031-05-05 → guardado en el servidor: 2031-05-05 ts=2031-05-05 | hora real del servidor (created_at)=2026-12-14
+avisos de validación por esa fecha: 0 (0 = el servidor no compara la fecha del celular con la suya)

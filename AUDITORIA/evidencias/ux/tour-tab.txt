@@ -1,0 +1,58 @@
+tab-Brenda-inicio h 1883 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 1
+tab-Brenda-cx h 1182 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 1
+tab-Brenda-stock h 6190 sw 820 small 1 Brenda:40 nolabel 1 f<16 0 prim 0
+tab-Brenda-pedidos h 8656 sw 820 small 2 Brenda:40|on:24 nolabel 0 f<16 0 prim 10
+tab-Brenda-pedidos-oc h 1180 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 1
+tab-Brenda-mas h 1180 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 0
+tab-Brenda-mas-ing h 1180 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 1
+tab-Brenda-mas-venc h 15740 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 0
+tab-Brenda-mas-min h 8409 sw 820 small 81 Brenda:40|Equipo Devoto:23|Equipo oftalmo:23|Solucion fisiologica x 500 cc:23|Naropin 10 Mg (Ropivacaina 10m:23|AcidoTranexamico (Arotran x 10:23|Equipo lipo:23|Cefalotina (ATB):23 nolabel 0 f<16 0 prim 0
+tab-Brenda-mas-kits h 1180 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 0
+tab-Brenda-mas-libro h 1180 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 0
+tab-Brenda-mas-mov h 6239 sw 820 small 1 Brenda:40 nolabel 0 f<16 0 prim 0
+tab-Otra-inicio h 1284 sw 820 small 1 Otra circulante:40 nolabel 0 f<16 0 prim 0
+tab-Otra-cx h 1284 sw 820 small 1 Otra circulante:40 nolabel 0 f<16 0 prim 0
+tab-Paula-inicio h 1883 sw 820 small 1 Paula:40 nolabel 0 f<16 0 prim 1
+tab-Paula-pedidos h 6967 sw 820 small 2 Paula:40|on:24 nolabel 0 f<16 0 prim 2
+tab-Paula-mas h 1648 sw 820 small 1 Paula:40 nolabel 0 f<16 0 prim 0
+tab-Paula-mas-control h 1482 sw 820 small 1 Paula:40 nolabel 0 f<16 0 prim 0
+tab-Paula-mas-mov h 6239 sw 820 small 1 Paula:40 nolabel 0 f<16 0 prim 0
+tab-Paula-mas-users h 2543 sw 820 small 1 Paula:40 nolabel 0 f<16 0 prim 0
+tab-Paula-mas-prov h 1316 sw 820 small 1 Paula:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-inicio h 2236 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-caja-egr h 1392 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-caja-ing h 1458 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-caja-pfac h 4181 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-caja-imp h 1180 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-caja-sue h 2126 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-caja-mov h 2958 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-caja-usd h 3653 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 2
+tab-Agustina-caja-cat h 1557 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-caja-fij h 1338 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-pedidos-fac h 5140 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-mas h 1298 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-cta h 1714 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-liq h 2160 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-farm h 2257 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-bal h 11784 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-revm h 1180 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-rep h 4114 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Agustina-mas-prov h 1316 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 1
+tab-Agustina-mas-control h 1482 sw 820 small 1 Agustina Piccoli:40 nolabel 0 f<16 0 prim 0
+tab-Juan-inicio h 2540 sw 820 small 1 Juan:40 nolabel 0 f<16 0 prim 1
+tab-Juan-mas h 1840 sw 820 small 1 Juan:40 nolabel 0 f<16 0 prim 0
+tab-Juan-mas-users h 2734 sw 820 small 1 Juan:40 nolabel 0 f<16 0 prim 0
+tab-Juan-mas-dir h 1180 sw 820 small 1 Juan:40 nolabel 0 f<16 0 prim 1
+tab-Juan-dir-sem h 1510 sw 820 small 1 Juan:40 nolabel 0 prim 0
+tab-Juan-dir-eq h 1536 sw 820 small 2 Juan:40|on:24 nolabel 0 prim 0
+tab-Juan-dir-apo h 1786 sw 820 small 1 Juan:40 nolabel 3 prim 0
+tab-Juan-dir-hora h 1180 sw 820 small 1 Juan:40 nolabel 0 prim 0
+tab-Juan-dir-simu h 2558 sw 820 small 2 Juan:40|on:24 nolabel 13 prim 0
+tab-Juan-dir-tie h 1865 sw 820 small 2 Juan:40|on:24 nolabel 0 prim 0
+tab-Juan-dir-ins h 1947 sw 820 small 1 Juan:40 nolabel 0 prim 0
+tab-Juan-dir-mod h 2059 sw 820 small 1 Juan:40 nolabel 0 prim 0
+tab-Juan-dir-dat h 7243 sw 820 small 4 Juan:40|on:24|on:24|on:24 nolabel 47 prim 0
+tab-Directores-inicio h 2642 sw 820 small 1 Directores (solo ver):40 nolabel 0 f<16 0 prim 0
+tab-Directores-caja h 2642 sw 820 small 1 Directores (solo ver):40 nolabel 0 f<16 0 prim 0
+tab-Directores-caja-usd h 2766 sw 820 small 1 Directores (solo ver):40 nolabel 0 f<16 0 prim 0
+tab-Directores-mas h 2766 sw 820 small 1 Directores (solo ver):40 nolabel 0 f<16 0 prim 0

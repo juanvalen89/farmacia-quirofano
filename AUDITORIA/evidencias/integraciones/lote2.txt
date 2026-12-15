@@ -1,0 +1,5 @@
+en cola sin señal: lote_ok_1mxmjnrzq,lote_ok_2mxmjnrzq,lote invalidomxmjnrzq,lote_ok_3mxmjnrzq
+cola después: (vacía)
+apartados: lote invalidomxmjnrzq (400)
+en la base: ["lote_ok_1mxmjnrzq","lote_ok_2mxmjnrzq","lote_ok_3mxmjnrzq"]
+historial de rechazos en el servidor: [{"id":"lote invalidomxmjnrzq","st":"400","usuario":"clave común"}]

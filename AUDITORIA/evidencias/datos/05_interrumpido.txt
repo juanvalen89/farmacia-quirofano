@@ -1,0 +1,14 @@
+== 1. kill -9 en medio de un lote de 3000 registros (una sola transacción)
+  kill a los 30 ms → respuesta: conexión cortada | en docs: 0 | en historial: 0 | todo o nada: OK
+  kill a los 120 ms → respuesta: conexión cortada | en docs: 0 | en historial: 0 | todo o nada: OK
+  kill a los 300 ms → respuesta: conexión cortada | en docs: 0 | en historial: 0 | todo o nada: OK
+  kill a los 700 ms → respuesta: conexión cortada | en docs: 0 | en historial: 0 | todo o nada: OK
+  candados que quedaron tomados tras los kill: 0
+== 2. kill -9 en medio de la subida de un archivo de 7 MB
+  archivos antes: 0 después: 0 (no queda medio archivo)
+== 3. Archivo subido y registro que nunca llega (el celular se queda sin batería después de sacar la foto)
+  subida: 200 id ok
+  registro que apunta a un archivo que NO existe: 200
+  archivos sin ningún registro que los nombre (huérfanos): 1 de 1
+  ¿existe algún proceso o pantalla que los detecte o limpie? no (grep 'DELETE FROM blobs' en server.js): 0
+control sin kill: lote de 3000 → 200 en 905 ms (los kill a 30-700 ms cayeron dentro de la transacción)

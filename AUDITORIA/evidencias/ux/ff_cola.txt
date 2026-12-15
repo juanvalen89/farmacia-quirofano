@@ -1,0 +1,16 @@
+sin wifi, sin cargar nada: {"modo":"Sin conexión · mostrando lo último","barra":"Sin conexión · mostrando lo último que se vio","cls":"warn","h":34,"fs":"13.5px"}
+guardar sin wifi -> toast: Canasto entregado. Falta cargar lo usado. | {"modo":"Sin conexión · 1 sin enviar","barra":"Sin conexión · 1 registro(s) guardados en este celular. Se envían solos al volver el wifi.","cls":"warn","h":50,"fs":"13.5px"}
+RECARGA SIN WIFI (app abierta una sola vez) FALLA: page.reload: net::ERR_FAILED
+Call log:
+[2m  - waiting for n
+con wifi de nuevo (2a carga): {"modo":"● En línea · todo guardado","barra":null,"cls":"","h":0,"fs":"13.5px"}
+tras recargar sin wifi: {"modo":"Conectando…","barra":null,"cls":"","h":0,"fs":"13.5px"} | ¿la cirugía sigue en la lista? true
+vuelve el wifi: {"modo":"● En línea · todo guardado","barra":null,"cls":"","h":0,"fs":"13.5px"}
+403 -> {"modo":"● En línea · todo guardado","barra":"1 registro(s) no se pudieron guardar · tocá para ver","cls":"crit","h":34,"fs":"13.5px"}
+403 abierto -> {"modo":"● En línea · todo guardado","barra":"No se guardó: una salida de caja del 13/12/2026 (tu usuario no tiene permiso). Cargalo de nuevo si hace falta y avisale a Juan. Tocá para cerrar este aviso.","cls":"crit","h":66,"fs":"13.5px"}
+  ¿el registro rechazado sigue viéndose en la app? true
+2° toque (cierra) -> {"modo":"● En línea · todo guardado","barra":null,"cls":"","h":0,"fs":"13.5px"} | ¿queda en algún lado? [ 'fqs_rech:2' ]
+409 Brenda -> {"modo":"● En línea · todo guardado","barra":"1 registro(s) no se pudieron guardar · tocá para ver","cls":"crit","h":34,"fs":"13.5px"} | Johana -> {"modo":"● En línea · todo guardado","barra":null,"cls":"","h":0,"fs":"13.5px"}
+409 abierto (Brenda) -> {"modo":"● En línea · todo guardado","barra":"No se guardó: un registro (otra persona lo cambió antes: revisalo). Cargalo de nuevo si hace falta y avisale a Juan. Tocá para cerrar este aviso.","cls":"crit","h":66,"fs":"13.5px"}
+  lo que ve Brenda en ese registro: Cambio de Johana | Johana: Cambio de Johana
+409 abierto (Johana) -> {"modo":"● En línea · todo guardado","barra":null,"cls":"","h":0,"fs":"13.5px"}

@@ -1,0 +1,4 @@
+texto con carácter NUL: 400 El registro tiene un carácter inválido.
+cuerpo que no es JSON: 400 {"error":"JSON inválido"}
+registro de 2,2 MB: 413 {"error":"El envío es demasiado grande."}
+update sobre id inexistente: 200 → crea {"monto": 5}

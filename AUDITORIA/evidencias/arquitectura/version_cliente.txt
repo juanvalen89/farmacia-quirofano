@@ -1,0 +1,8 @@
+[t=0s  antes del despliegue] {"T_EXC":350000,"sw":true,"modo":"● En línea · todo guardado","aviso":""}
+[despliegue] se reemplaza el servidor por la versión nueva
+[t=40s después del despliegue, sin tocar nada] {"T_EXC":350000,"sw":true,"modo":"● En línea · todo guardado","aviso":""} recargas automáticas: 0
+[versión vieja escribe contra servidor nuevo] {"guardado":true,"montoGuardado":350000,"pendientes":"● En línea · todo guardado"}
+[lo que sirve el servidor ahora] T_EXC=420000 | el pedido /api/docs o /api/write lleva versión del cliente: false
+[después de recargar a mano] {"T_EXC":420000,"sw":true,"modo":"● En línea · todo guardado","aviso":""}
+[fin] se vuelve al servidor con el código del repo
+{"ok":true}

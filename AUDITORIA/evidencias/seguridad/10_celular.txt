@@ -1,0 +1,21 @@
+1) Entra Prueba adm (adm). SW registrado: true
+   IndexedDB: {"claves":["fqs_cache","fqs_pv","fqs_seq"],"pv":"p1:adm","seq":"491","registros":472,"sensibles":"sueliq:3 egr:8 mcobro:6 mcargo:4 fac:4","pacientes":12}
+   localStorage:  | cookies visibles para JavaScript: ""
+2) adm carga un egreso que no llega a enviarse. Cola pendiente en el celular: pend-adm-1-mxmmyo50 (por Prueba adm)
+3) "Salir" (hecho; avisos del navegador por pendientes sin enviar: 1): URL http://localhost:4102/login | cookies: (ninguna)
+   IndexedDB sigue teniendo: {"claves":["fqs_cache","fqs_pv","fqs_seq"],"pv":"p1:adm","seq":"491","registros":472,"sensibles":"sueliq:3 egr:8 mcobro:6 mcargo:4 fac:4","pacientes":12}
+   localStorage sigue teniendo: fqs_pend(254 car.) | cola: pend-adm-1-mxmmyo50 (por Prueba adm)
+   caché del service worker: fq-app-c1e…: / /shim.js /raleway.woff2
+4) Sin sesión y sin red, abrir "/" muestra: Farmacia de Quirófano | Sin conexión · 1 sin enviar | Prueba adm | No se pudo mostrar esta pantalla | Probablemente hay un registro con un dato inválido (por ejemplo, una fecha vacía). Avisale a Juan con este texto: Inva
+   la pantalla guardada trae el usuario: {"nombre":"Prueba adm","rol":"adm"}
+   datos de plata disponibles en esa pantalla (sin sesión): egr:2000000 fac:121000 mcobro:5000 sueliq:1500000 egr:10
+   Caja › Sueldos, sin sesión y sin red: Caja: lo que entra y lo que sale | Cargar una salida | Cargar una entrada | Pagar facturas (4) | Importar Excel | Sueldos y aguinaldos | Movimientos del mes | Saldos y arqueo | Por categoría | Gastos fijos | CARGAR UN SUELDO, AGUINALDO O ADELANTO | Persona | Qué se paga | Sueldo | Aguinaldo | Adelanto | Mes que se paga | Fecha de pago | Parte directa | Descontado por adelanto en el recibo | Forma de la parte directa 
+5) Entra Prueba circ2 (circ2) en el mismo celular. Cookies: fqu | antes de la primera lectura, IndexedDB: {"claves":["fqs_cache","fqs_pv","fqs_seq"],"pv":"p1:adm","seq":"491","registros":472,"sensibles":"sueliq:3 egr:8 mcobro:6 mcargo:4 fac:4","pacientes":12}
+   datos de plata que la app de la circulante tiene en ese momento: egr:2000000 fac:121000 mcobro:5000 sueliq:1500000 egr:10
+   después de sincronizar, IndexedDB: {"claves":["fqs_cache","fqs_pv","fqs_seq"],"pv":"p1:circ2","seq":"491","registros":133,"sensibles":"sueliq:0 egr:2 mcobro:0 mcargo:0 fac:0","pacientes":12} | plata en la app: egr:123456
+6) Se restablece el envío. Cola pendiente: (vacía) | apartados por rechazo: {"at":"2026-12-14T02:11:19.960Z","status":403,"k":"mxmmyt0a9w0kkd","op":"set","col":"mov","id":"pend-adm-1-mxmmyo50","data":{"t":"egr","fecha":"2026-12-12","mon
+   el egreso de adm en el servidor: NO está en docs | historial: rechazo/rechazado por Prueba circ2
+7) adm deja otro pendiente, sale, y entra Prueba dir (dir). Cola: (vacía) | en el servidor: GUARDADO con por=Prueba dir | historial: set por usuario Prueba dir
+8) Archivo HTML declarado como PDF, abierto por Dirección: (no navega: page.goto: Download is starting) | dentro de un marco de la app: "(no cargó)"  (si dijera EJECUTADO o ROBADO, el código corrió)
+8) Archivo HTML declarado como PNG, abierto por Dirección: título de la página = "" | dentro de un marco de la app: "(sin acceso al documento)"  (si dijera EJECUTADO o ROBADO, el código corrió)
+nota: los 2 'egr' que quedan en la copia de circ2 son registros de prueba de 11_extra.js guardados en la colección 'kits' con t:'egr' (no son egresos de caja).

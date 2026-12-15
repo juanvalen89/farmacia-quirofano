@@ -1,0 +1,23 @@
+== 1. Dos cambios simultáneos al MISMO campo, SIN 'prev' (cliente viejo o API directa)
+respuestas: { '200': 2 } → queda [[2,9]] (uno de los dos se perdió sin aviso)
+== 2. Lo mismo CON 'prev' (como manda la app actual): dos celulares cierran la misma cirugía con devoluciones distintas
+respuestas: { '200': 1, '409': 1 } | Otra persona cambió este registro antes (dev). Revisalo y cargalo de nuevo. → queda dev [[1,2]]
+== 2b. Lista que arranca vacía ([]) y dos celulares la cargan distinto: el servidor lo toma como dos 'agregados' y los suma
+respuestas: { '200': 2 } → queda [[1,5],[1,4],[2,1]] (el insumo 1 queda consumido 9 veces: 5 + 4)
+== 3. Dos agregados simultáneos a la misma lista con 'prev' (historial de cambios 'camb')
+respuestas: { '200': 2 } → queda [{"n":0},{"n":"A"},{"n":"B"}]
+== 4. 'prev' mentiroso: el que escribe declara que vio el valor actual (no hay número de versión)
+respuesta: 200 (el control depende de lo que declare el celular; sin 'prev' no hay control: ver 1)
+== 5. Numeración de órdenes de compra: 30 altas simultáneas desde 2 usuarios
+respuestas: { '200': 30 } | números distintos: 30 de 30 | rango OC-0037 … OC-0066
+lote con una OC buena y un registro malo: 400 | contador de OC antes 66 después 67 (el número se quemó: queda un hueco en la numeración)
+== 6. Dos personas cierran la misma semana a la vez
+respuestas: { '200': 2 } | cierres vivos de la semana 2026-11-30: 2
+== 7. Candado de escritura: ¿serializa todo? 40 lotes simultáneos de 25 registros
+respuestas: { '200': 40 } en 318 ms | en la base: 1000
+lotes intercalados en la secuencia: NO (40 bloques contiguos: el candado serializa)
+== 8. Sondeo incremental bajo carga: 3 escritores + 1 lector con 'since' (¿se pierde algún cambio?)
+escritos: 7050 | lecturas: 2365 | NUNCA vistos por el lector: 0
+== 9. Una escritura que NO pasa por la app (psql, arreglo manual, restauración parcial) no toma el candado
+lectura 1 → [ 'RAPIDA' ] seq 16392
+lectura 2 (ya confirmó la lenta) → [] | en la base: LENTA=16391 RAPIDA=16392

@@ -1,0 +1,79 @@
+
+== X1 envío normal ==
+respuesta 200 {"ok":true,"tx":1001,"numero":"A-00003-00001234","proveedorNuevo":true}
+pedidos a Xubio: POST /TokenEndpoint | GET /ProveedorBean | POST /ProveedorBean | POST /comprobanteCompraBean
+proveedor creado: {"nombre":"Proveedor Prueba SA","razonSocial":"Proveedor Prueba SA","cuit":"30-11111111-8","identificacionTributaria":{"codigo":"CUIT"},"categoriaFiscal":{"codigo":"RI"},"observaciones":"Creado por la app de farmacia de quirófano.","proveedorid":1000}
+comprobante enviado: {"externalId":"fq-f-mxmjddp2-930d86","tipo":1,"nombre":"Proveedor Prueba SA","puntoVenta":"00003","numeroDocumento":"A-00003-00001234","fecha":"2026-12-10","fechaComprobante":"2026-12-10","fechaVto":"2026-12-10","proveedor":{"id":1000},"condicionDePago":1,"deposito":{"codigo":"DEPOSITO_UNIVERSAL"},"provincia":{"codigo":"CIUDAD_AUTONOMA_DE_BUENOS_AIRES"},"cotizacion":1,"cotizacionListaDePrecio":1,"importeMonPrincipal":121000,"descripcion":"Cargada desde la app de farmacia de quirófano por Agustina Piccoli.","cbuinformada":false,"transaccionProductoItems":[{"producto":{"codigo":"PRODUCTO_AL_21"},"deposito":{"codigo":"DEPOSITO_UNIVERSAL"},"descripcion":"Insumos de farmacia de quirófano","cantidad":1,"precio":100000,"iva":21000,"importe":100000,"total":121000,"montoExento":0,"porcentajeDescuento":0}],"transaccionPercepcionItems":[],"transaccionOrdenPagoItems":[],"transaccionid":1001}
+registro t:xubio: [{"id":"xbmxmjddqb7adca8","data":{"t":"xubio","ts":"2026-12-14T00:30:20.099Z","tx":1001,"fac":"f-mxmjddp2-930d86","nro":"A-00003-00001234","por":"Agustina Piccoli","prov":"Proveedor Prueba SA","total":121000,"provNuevo":true}}]
+historial del registro: [{"col":"mov","id":"xbmxmjddqb7adca8","op":"set","usuario":null,"ip":null}]
+
+== X2 segundo toque (después de terminado el primero) ==
+409 {"error":"Esta factura ya se mandó a Xubio el 2026-12-14."}
+
+== X3 dos toques a la vez (Xubio tarda 1,5 s) ==
+A 200 {"ok":true,"tx":1002,"numero":"A-00003-00000002","proveedorNuevo":false} B 200 {"ok":true,"tx":1003,"numero":"A-00003-00000002","proveedorNuevo":false}
+comprobantes en Xubio con externalId fq-f-mxmjddra-deeb94: 2
+registros t:xubio vivos de esa factura: 2
+
+== X4 Xubio crea el comprobante y contesta 500 ==
+1er intento 422 {"error":"Xubio respondió: error 500 (java.lang.NullPointerException)"}
+registro t:xubio: 0
+reintento 200 {"ok":true,"tx":1005,"numero":"A-00003-00000003","proveedorNuevo":false}
+comprobantes en Xubio con ese externalId: 2
+
+== X6 token vencido en medio ==
+200 {"ok":true,"tx":1006,"numero":"A-00003-00000004","proveedorNuevo":false}
+tokens pedidos hasta acá: 2
+
+== X8 proveedor repetido en Xubio con el mismo CUIT (2 fichas) ==
+200 {"ok":true,"tx":1007,"numero":"A-00003-00000005","proveedorNuevo":false}
+proveedor usado: {"id":501}
+== X8b no se puede crear el proveedor ==
+422 {"error":"No se pudo crear el proveedor Prov Nuevo en Xubio (Xubio respondió: El CUIT ya existe). Crealo a mano en Xubio con el CUIT 30-33333333-3 y volvé a enviar."}
+== X8c CUIT con dígito verificador inválido (30-11111111-1) ==
+200 {"ok":true,"tx":1009,"numero":"A-00003-00000016","proveedorNuevo":true}
+
+== X9 factura sin datos fiscales ==
+422 {"error":"Le falta: CUIT del proveedor, letra, número con punto de venta (00001-00000123), detalle de netos e IVA."}
+
+== X10 nota de crédito ==
+200 {"ok":true,"tx":1011,"numero":"A-00003-00000007","proveedorNuevo":true}
+enviado: tipo 3 importeMonPrincipal 12100 items [[10000,2100,12100]]
+== X10b nota de débito, recibo y 'otro' ==
+Nota de débito → 200 tipo enviado 2
+Recibo → 422 tipo enviado 2
+Otro → 422 tipo enviado 2
+
+== X11 factura en dólares (USD 1.000,33 a $ 1.455,50; guardada en pesos como hace la app) ==
+200 {"ok":true,"tx":1013,"numero":"A-00003-00000008","proveedorNuevo":false}
+enviado: cotizacion 1 moneda undefined importeMonPrincipal 1455980.32 suma de renglones 1455980.32 ¿algún campo dice dólares? false
+
+== X12 percepciones sin configurar ==
+422 {"error":"Le falta: percepción de IVA en Xubio (XUBIO_PERCEPCION_IVA)."}
+
+== X23 el total no coincide con el detalle (cargada por API, el servidor no lo revisa) ==
+200 importeMonPrincipal 999 renglón 121000
+
+== X13 factura anulada después de enviada ==
+anular factura: 200 {"done":["a"]}
+pedidos nuevos a Xubio tras anular: 0 · registro xubio sigue vivo: [{"a":null}]
+== X13b anular el REGISTRO de envío y volver a mandar ==
+anular registro xubio: 200
+reenvío: 200 {"ok":true,"tx":1017,"numero":"A-00003-00000012","proveedorNuevo":false}
+comprobantes en Xubio de esa factura: 2
+
+== X15 marcar 'enviada' sin enviar (registro t:xubio escrito a mano) ==
+alta: 200
+envío real: 409 {"error":"Esta factura ya se mandó a Xubio el 2026-12-14."}
+
+== X16 cuerpo roto / id inválido / factura inexistente / 'por' falso ==
+JSON roto: 500 {"error":"error del servidor"}
+id inválido: 400 {"error":"Factura inválida."}
+inexistente: 404 {"error":"No se encontró la factura (o está anulada)."}
+por falso: [{"por":"Juan (falso)"}]
+
+== X19 Xubio contesta 200 pero no JSON ==
+200 {"ok":true,"tx":null,"numero":"A-00003-00000015","proveedorNuevo":false}
+
+== X7 claves mal ==
+422 {"error":"Xubio no aceptó las claves de la App Cliente. Revisá XUBIO_CLIENT_ID y XUBIO_CLIENT_SECRET en Render."}

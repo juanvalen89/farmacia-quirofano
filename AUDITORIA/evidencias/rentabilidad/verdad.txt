@@ -1,0 +1,62 @@
+CÁLCULO INDEPENDIENTE (escenario sintético)  ·  mes: 2026-08 | 2026-09 | 2026-10 | 2026-11 | 2026-12
+Cirugías hechas (of/dev/pl)                                   0/0/0          5/1/2          5/1/2          6/1/3          0/0/0
+Cirugías cerradas                                                 0              8              8              8              0
+Liquidado a médicos, bruto (con IVA donde lleva)                $ 0    $ 5.928.776    $ 5.339.392    $ 7.183.159            $ 0
+Liquidado neto de IVA (ingreso devengado)                       $ 0    $ 5.435.710    $ 4.962.086    $ 6.490.333            $ 0
+  de eso, insumos cobrados aparte                               $ 0       $ 97.776      $ 175.392      $ 201.159            $ 0
+Insumos consumidos, costo de su fecha                           $ 0      $ 278.250      $ 307.350      $ 445.450            $ 0
+Insumos consumidos, al costo de HOY                             $ 0      $ 353.100      $ 353.100      $ 451.450            $ 0
+Insumos, precio guardado en la hoja                             $ 0      $ 284.050      $ 307.350      $ 445.450            $ 0
+Compras del mes (neto de IVA)                           $ 1.014.000            $ 0    $ 1.121.000    $ 1.311.000            $ 0
+Facturas de proveedores − NC (con IVA)                  $ 1.226.940            $ 0    $ 1.356.410    $ 1.511.290            $ 0
+Gastos operativos del mes (sin plan de pagos)                   $ 0    $ 5.550.000    $ 6.850.000    $ 7.190.000            $ 0
+Plan de pagos (deuda)                                           $ 0      $ 400.000      $ 400.000      $ 400.000            $ 0
+RESULTADO OPERATIVO devengado                                   $ 0     $ -392.540   $ -2.195.264   $ -1.145.117            $ 0
+Resultado con el plan de pagos                                  $ 0     $ -792.540   $ -2.595.264   $ -1.545.117            $ 0
+Cobrado a médicos (fecha del cobro)                             $ 0    $ 2.313.056    $ 5.336.620    $ 7.179.694            $ 0
+  de eso, e-cheq sin acreditar al 14/12                         $ 0            $ 0            $ 0    $ 1.207.088            $ 0
+  de eso, en dólares (U$S)                                        0              0              0            500              0
+Pagado a proveedores                                            $ 0    $ 1.226.940      $ 678.810      $ 977.600            $ 0
+Otras salidas de caja (sueldos, fijos, deuda)                   $ 0    $ 5.950.000    $ 7.250.000    $ 7.590.000            $ 0
+FLUJO DE CAJA operativo (sin aportes)                           $ 0   $ -4.863.884   $ -2.592.190   $ -1.387.906            $ 0
+Aportes de socios                                               $ 0    $ 2.000.000    $ 2.500.000    $ 3.000.000            $ 0
+Flujo de caja con aportes                                       $ 0   $ -2.863.884      $ -92.190    $ 1.612.094            $ 0
+Peso de insumos sobre el ingreso neto                             —          5.1 %          6.2 %          6.9 %              —
+
+Por grupo y mes: n · ingreso neto · insumos (costo de su fecha) · margen de contribución por cirugía · minutos
+2026-09 of    5    $ 3.015.326    $ 103.000    $ 582.465   210
+2026-09 dev   1      $ 496.609     $ 23.850    $ 472.759    50
+2026-09 pl    2    $ 1.923.775    $ 151.400    $ 886.188   260
+2026-10 of    5    $ 3.017.720    $ 115.000    $ 580.544   240
+2026-10 dev   1      $ 496.987     $ 24.150    $ 472.837    45
+2026-10 pl    2    $ 1.447.379    $ 168.200    $ 639.590   155
+2026-11 of    5    $ 3.020.870    $ 132.000    $ 577.774   270
+2026-11 dev   1      $ 497.302     $ 24.400    $ 472.902    60
+2026-11 pl    3    $ 2.972.161    $ 289.050    $ 894.370   435
+
+Por cirugía: id fecha grupo módulo-final min | liquidado bruto | neto | costo de su fecha | costo hoy | costo guardado
+s-cx-01 2026-09-03 of of 40 cerrada               $ 602.788    $ 602.788     $ 20.600     $ 26.400     $ 20.600
+s-cx-02 2026-09-10 of of 45 cerrada               $ 602.788    $ 602.788     $ 20.600     $ 26.400     $ 20.600
+s-cx-03 2026-09-17 of of 50 cerrada               $ 602.788    $ 602.788     $ 20.600     $ 26.400     $ 20.600
+s-cx-04 2026-09-24 of of 35 cerrada               $ 602.788    $ 602.788     $ 20.600     $ 26.400     $ 20.600
+s-cx-05 2026-09-28 of of 40 cerrada               $ 604.174    $ 604.174     $ 20.600     $ 26.400     $ 26.400
+s-cx-06 2026-09-08 pl p2 110 cerrada            $ 1.043.268    $ 873.532     $ 75.700     $ 98.350     $ 75.700
+s-cx-07 2026-09-22 pl p3 150 cerrada            $ 1.269.788  $ 1.050.243     $ 75.700     $ 98.350     $ 75.700
+s-cx-08 2026-09-15 dev p1 50 cerrada              $ 600.394    $ 496.609     $ 23.850     $ 24.400     $ 23.850
+s-cx-09 2026-10-02 of of 40 cerrada               $ 603.544    $ 603.544     $ 23.000     $ 26.400     $ 23.000
+s-cx-10 2026-10-08 of of 45 cerrada               $ 603.544    $ 603.544     $ 23.000     $ 26.400     $ 23.000
+s-cx-11 2026-10-15 of of 50 cerrada               $ 603.544    $ 603.544     $ 23.000     $ 26.400     $ 23.000
+s-cx-12 2026-10-22 of of 35 cerrada               $ 603.544    $ 603.544     $ 23.000     $ 26.400     $ 23.000
+s-cx-13 2026-10-29 of of 70 cerrada               $ 603.544    $ 603.544     $ 23.000     $ 26.400     $ 23.000
+s-cx-14 2026-10-06 pl p2 100 cerrada            $ 1.044.024    $ 874.288     $ 80.100     $ 98.350     $ 80.100
+s-cx-15 2026-10-20 pl p1 55 cerrada               $ 676.876    $ 573.091     $ 88.100     $ 98.350     $ 88.100
+s-cx-16 2026-10-13 dev p1 45 cerrada              $ 600.772    $ 496.987     $ 24.150     $ 24.400     $ 24.150
+s-cx-17 2026-11-04 of of 40 cerrada               $ 604.174    $ 604.174     $ 26.400     $ 26.400     $ 26.400
+s-cx-18 2026-11-11 of of 45 cerrada               $ 604.174    $ 604.174     $ 26.400     $ 26.400     $ 26.400
+s-cx-19 2026-11-18 of of 50 cerrada               $ 604.174    $ 604.174     $ 26.400     $ 26.400     $ 26.400
+s-cx-20 2026-11-25 of of 95 cerrada               $ 604.174    $ 604.174     $ 26.400     $ 26.400     $ 26.400
+s-cx-21 2026-11-03 pl p2 115 cerrada            $ 1.054.734    $ 884.998     $ 92.350     $ 98.350     $ 92.350
+s-cx-22 2026-11-12 pl p4 200 cerrada            $ 1.444.174  $ 1.194.604     $ 98.350     $ 98.350     $ 98.350
+s-cx-23 2026-11-24 pl p2 120 cerrada            $ 1.062.294    $ 892.558     $ 98.350     $ 98.350     $ 98.350
+s-cx-24 2026-11-17 dev p1 60 cerrada              $ 601.087    $ 497.302     $ 24.400     $ 24.400     $ 24.400
+s-cx-25 2026-11-26 of of 40 consumo               $ 604.174    $ 604.174     $ 26.400     $ 26.400     $ 26.400

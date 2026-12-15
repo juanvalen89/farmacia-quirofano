@@ -1,0 +1,16 @@
+ajuste clave_comun en base: [] (sin fila = encendida por defecto)
+siembra: 200
+1) LECTURA con clave común -> 11 registros; tipos: sueliq,egr,mcobro,mcargo,fac,cx,cierre,modpr,ing,libro
+   sueldo visible: {"t":"sueliq","ts":"2026-12-01T12:00:00Z","por":"Agustina Piccoli","neto":1200000,"fecha":"2026-12-01","total":1500000,"persona":"Empleada Prueba 1"}
+2) FIRMA FALSA egreso por 'Agustina Piccoli' -> 200 {"done":["k0"]} {"por":"Agustina Piccoli","monto":"750000"}
+   historial: {"op":"set","usuario":"clave común","ip":"10.225.215.101"}
+3) CAMBIAR cobro de médico 500000 -> 5000 -> 200 {"m":"5000"}
+4) ANULAR sueldo con por:'Juan' -> 200 {"a":{"ts":"2026-12-05T10:00:00Z","por":"Juan","motivo":"duplicado"}}
+5) PRECIO de módulo cargado con clave común -> 200 {"done":["k0"]}
+6) set sobre existente -> 409 {"error":"Ese registro ya existe: se corrige con un cambio, no reemplazándolo."}
+   quitar anulación -> 409 {"error":"El registro ya está anulado."}
+7) /api/backup sin Dirección -> 403 {"error":"La copia completa necesita la clave de Dirección."}
+   /api/backup con Dirección -> 200 claves: ["exportado","docs","dir"] docs: 13 disposition: attachment; filename="farmacia-backup-2026-12-14.json"
+8) usuario personal circ2 ve tipos: cx,modpr,ing,libro | la misma persona con la clave común ve: egr,mcargo,fac,cx,cierre,modpr,ing,libro,mcobro,sueliq
+9) /salir -> 303 fq=; Path=/; Max-Age=0 | fqu=; Path=/; Max-Age=0 | fqd=; Path=/; Max-Age=0 ; cookie fq copiada después de Salir -> 200
+   duración de la cookie fq (días): 180.0

@@ -1,0 +1,82 @@
+# Pruebas de mutación (AUDITORIA/scripts/testing/mutaciones.js) sobre una copia en /tmp/a2_tst_mut. Batería oficial pruebas/run.sh con REPO=copia. 2026-12-14.
+TOTAL 38 detectadas 25 sobreviven 13 no aplicadas 0
+| N.º | Archivo | Regla rota a propósito | Resultado | Prueba que la detectó (primera) |
+|---|---|---|---|---|
+| S01 | permisos.js | Filtro de lectura por perfil apagado: todos reciben caja, sueldos y cuentas | Detectada | E1-2: cada perfil recibe solo lo que puede ver (las circulantes no reciben caja, sueldos,  |
+| S02 | permisos.js | Filtro de lectura parcial: las circulantes reciben ingresos de caja, transferencias y arqueos | **SOBREVIVE** | — |
+| S03 | permisos.js | Filtro de lectura parcial: las circulantes reciben cargos, historial, fichas y cierres de médicos | **SOBREVIVE** | — |
+| S04 | permisos.js | Permiso de escritura por grupo apagado (una circulante carga pagos y cambia precios) | Detectada | TST-02a: un pago de médico (mcobro, solo Administración) no se acepta de una circulante |
+| S05 | permisos.js | Cualquiera anula registros de otra persona | Detectada | TST-02d: anular un registro ajeno necesita permiso; la anulación queda firmada por quien l |
+| S06 | permisos.js | IVA de plástica, precio de fusión y margen de salto los cambia cualquiera | **SOBREVIVE** | — |
+| S07 | server.js | Sin 409 de 'prev': la última escritura pisa en silencio | Detectada | E1-5: si otra persona cambió el mismo campo, el servidor avisa (409) en vez de pisar |
+| S08 | server.js | Freno de intentos de clave apagado | Detectada | freno de intentos: al 11.º intento desde la misma IP responde 429 (aunque la clave sea cor |
+| S09 | server.js | Un 'set' reemplaza entero un registro existente | **SOBREVIVE** | — |
+| S10 | server.js | Una anulación se puede quitar o cambiar | Detectada | E1-3: una anulación no se quita ni se cambia |
+| S11 | server.js | La firma 'por' se puede falsificar | Detectada | lo que carga queda firmado por la persona real, aunque el celular diga otro nombre (SEG-06 |
+| S12 | server.js | Portal del médico: un médico recibe cargos, pagos y fichas de TODOS los médicos | Detectada | cada médico ve solo lo suyo: nada de otros médicos, stock ni compras |
+| S13 | server.js | Número de orden de compra repetido | Detectada | dos celulares arman una OC a la vez: el número se repite y luego se corrige solo (fixRepet |
+| S14 | server.js | Backup completo sin clave de Dirección | Detectada | backup: con la clave del equipo sola, 403; con Dirección trae docs y dir_log (SEG-12) |
+| S15 | server.js | Lote no atómico: si una operación falla, las anteriores quedan guardadas | Detectada | lote con una operación inválida en el medio: no se guarda NINGUNA (transacción) |
+| S16 | validar.js | Validación: un ingreso de mercadería con cantidad negativa o de texto pasa sin aviso | **SOBREVIVE** | — |
+| S17 | validar.js | Validación: un pago a proveedor sin monto o sin fecha pasa sin aviso | **SOBREVIVE** | — |
+| S18 | server.js | El perfil 'solo ver' puede grabar | **SOBREVIVE** | — |
+| S19 | server.js | Cualquiera manda mails de liquidación | Detectada | E1-8: una circulante no puede mandar liquidaciones |
+| S20 | server.js | La misma factura se puede mandar dos veces a Xubio | **SOBREVIVE** | — |
+| S21 | server.js | Unir cuentas de médicos sin clave de Dirección | Detectada | TST-11: unir cuentas de médicos (malias) debería requerir la clave de Dirección |
+| S22 | server.js | Una sesión personal vencida sigue valiendo | **SOBREVIVE** | — |
+| S23 | server.js | Cuota diaria de archivos apagada | Detectada | E1-9: cuota de archivos por día (el portal del médico, más estricta) |
+| S24 | server.js | Liquidación enviada a un mail que cargó el médico sin aprobación | Detectada | E1-8: un mail que cargó el propio médico no se usa hasta que Administración lo confirme |
+| A01 | public/app.html | Stock al cerrar la cirugía: la devolución no vuelve al stock | Detectada | stock: inicial + ingresos − salidas de cirugía ± ajustes; lo anulado no cuenta |
+| A02 | public/app.html | pm(): '85.430' se lee 85,43 en vez de 85.430 | Detectada | pm(): montos en formato argentino |
+| A03 | public/app.html | Nota de crédito: se descuenta entera de cada factura (no se agota) | Detectada | E2-8: la nota de crédito se descuenta de la factura más vieja pendiente del mismo proveedo |
+| A04 | public/app.html | Cierre de semana: un ajuste ya cobrado se vuelve a cobrar en cada cierre siguiente | Detectada | E2-5: cierre de semana: lo que cambia después va como ajuste en la siguiente y se absorbe  |
+| A05 | public/app.html | Insumos fuera del módulo se facturan al costo, sin el 26 % | Detectada | calcMod(): oftalmología — incluido en el módulo, excedente al costo y a facturar costo + 2 |
+| A06 | public/app.html | Tiempo excedido: no se cobra la fracción de hora | Detectada | liqCx(): plástica cobra tiempo excedido por hora o fracción; oftalmología no |
+| A07 | public/app.html | Cuenta del médico: un pago anulado sigue descontando | Detectada | cuenta del médico: cirugía cerrada + cargo − pagos; lo anulado no cuenta |
+| A08 | public/app.html | Costo con historia: una cirugía vieja toma el costo de hoy | Detectada | E2-6: el costo guarda historia; un ingreso sin precio (estimado) no pisa el costo |
+| A09 | public/app.html | Cheque a futuro cuenta en el banco el mismo día que se carga | Detectada | E2-1: un cheque o e-cheq cuenta en el banco el día de cobro; antes queda por acreditar o p |
+| A10 | public/app.html | Canasto compartido cerrado: la devolución no vuelve al stock | Detectada | canasto compartido: descuenta lo no asignado a ninguna cirugía; al cerrar, la diferencia q |
+| A11 | public/app.html | Aviso de lotes por vencer: nunca avisa | **SOBREVIVE** | — |
+| A12 | public/app.html | Deudas vencidas de médicos: la lista sale siempre vacía | **SOBREVIVE** | — |
+| A13 | public/app.html | Caja en dólares: suma los pesos como si fueran dólares | **SOBREVIVE** | — |
+| A14 | public/app.html | Transferencia entre cuentas: entra en destino pero no sale del origen (plata duplicada) | **SOBREVIVE** | — |
+
+Corridas por mutación (grupo:pruebas/fallas):
+S01 permisos:12t/1f
+S02 permisos:12t/0f all:119t/0f
+S03 permisos:12t/0f all:119t/0f
+S04 permisos:12t/4f
+S05 permisos:12t/1f
+S06 permisos:12t/0f all:119t/0f
+S07 concurrencia:13t/1f
+S08 api:54t/2f
+S09 permisos:12t/0f all:119t/0f
+S10 permisos:12t/1f
+S11 api:54t/1f
+S12 api:54t/2f
+S13 concurrencia:13t/4f
+S14 api:54t/1f
+S15 api:54t/1f
+S16 api:54t/0f all:119t/0f
+S17 api:54t/0f all:119t/0f
+S18 api:54t/0f all:119t/0f
+S19 api:54t/1f
+S20 api:54t/0f all:119t/0f
+S21 api:54t/1f
+S22 api:54t/0f all:119t/0f
+S23 api:54t/1f
+S24 api:54t/1f
+A01 unit:25t/1f
+A02 unit:25t/2f
+A03 unit:25t/1f
+A04 unit:25t/1f
+A05 unit:25t/1f
+A06 unit:25t/1f
+A07 unit:25t/1f
+A08 unit:25t/1f
+A09 unit:25t/1f
+A10 unit:25t/1f
+A11 unit:25t/0f e2e:15t/0f all:119t/0f
+A12 unit:25t/0f e2e:15t/0f all:119t/0f
+A13 unit:25t/0f e2e:15t/0f all:119t/0f
+A14 unit:25t/0f e2e:15t/0f all:119t/0f

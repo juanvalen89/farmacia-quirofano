@@ -1,0 +1,151 @@
+{
+ "A_toasts": [
+  "Falta la cotización del dólar de ese día (pesos por dólar).",
+  "arqueo sin nota: true | Hay una diferencia de $ 90.431 con lo que da la app ($ 809.569). Escribí el motivo en la nota."
+ ],
+ "A": {
+  "app": {
+   "ARS": 809569.45,
+   "GAL": 3050000,
+   "USD": 800
+  },
+  "arqueosARS": 1,
+  "dic": {
+   "entro": 1300000,
+   "salio": 95430.55,
+   "entroUsd": 100,
+   "salioUsd": 200
+  },
+  "esperado": {
+   "ARS": 809569.45,
+   "GAL": 3050000,
+   "USD": 800
+  },
+  "esperadoMes": {
+   "entro": 1300000,
+   "salio": 95430.55,
+   "entroUsd": 100,
+   "salioUsd": 200
+  },
+  "ok": true
+ },
+ "B_toasts": [
+  "F1: Factura guardada.",
+  "F1 repetida (otro formato de número): Ya hay una factura 00001-00000001 de GF Sur ($ 160.300, 01/12/26). Si es otra factura, tocá Guardar de nuevo.",
+  "F2 USD: Factura guardada.",
+  "NC: Nota de crédito guardada: se descuenta de lo que se le debe a GF Sur.",
+  "detalle no suma: El detalle de impuestos suma $ 72.600 y el total es $ 80.000. Revisalo."
+ ],
+ "B": {
+  "facs": [
+   {
+    "nro": "00001-00000001",
+    "total": 160300,
+    "imp": {
+     "n21": 100000,
+     "n27": 10000,
+     "cuit": "30-71234567-1",
+     "n105": 20000,
+     "piva": 3000,
+     "iva21": 21000,
+     "iva27": 2700,
+     "letra": "A",
+     "piibb": 1500,
+     "iva105": 2100
+    },
+    "anul": false
+   },
+   {
+    "nro": "00001-00000002",
+    "total": 1796902.08,
+    "usd": 1234.56,
+    "tc": 1455.5,
+    "imp": {
+     "n21": 1485046.65,
+     "cuit": "30-71234567-1",
+     "iva21": 311855.43
+    },
+    "anul": false
+   },
+   {
+    "nro": "00001-00000009",
+    "total": 30000,
+    "imp": {
+     "cuit": "30-71234567-1",
+     "tipo": "Nota de crédito",
+     "letra": "A"
+    },
+    "anul": false
+   }
+  ],
+  "pend": [
+   [
+    "00001-00000001",
+    130300
+   ],
+   [
+    "00001-00000002",
+    1796902.08
+   ]
+  ],
+  "esperado": {
+   "F1": 130300,
+   "F2_pesos": 1796902.08,
+   "F2_neto": 1485046.65,
+   "F2_iva": 311855.43,
+   "F2_sumaDetalle": 1796902.08,
+   "F2_difDetalleVsTotal": 0
+  }
+ },
+ "B2_toasts": [
+  "campos de pago en dólares o cotización del pago: false",
+  "pago F2 a la cotización nueva (1er toque): El pago ($ 1.851.840) es mayor que lo que falta pagar de esta factura ($ 1.796.902). Si está bien, tocá de nuevo.",
+  "2do toque: Pago registrado."
+ ],
+ "B2": {
+  "f2total": 1796902.08,
+  "pagado": 1851840,
+  "saldoF2": -54937.92,
+  "pend": [
+   [
+    "00001-00000001",
+    130300
+   ]
+  ],
+  "saldoProveedor": 75362.08,
+  "esperado": {
+   "difDeCambio": 54937.92,
+   "nota": "el pago a 1.500 supera el total guardado a 1.455,50: la diferencia de cambio queda como \"pago de más\" (saldo negativo) que se resta de la deuda con el proveedor"
+  }
+ },
+ "B3": {
+  "t": [
+   "Pago registrado en 1 factura(s).",
+   "anular F1 con pago: Esta factura tiene 1 pago(s) por $ 130.300. Primero anulá esos pagos (o registralos en la factura correcta) y después anulá la factura."
+  ],
+  "pagos": [
+   [
+    1851840,
+    "Transferencia",
+    "2026-12-10",
+    null
+   ],
+   [
+    130300,
+    "E-cheq",
+    "2026-12-11",
+    "2027-01-15"
+   ]
+  ],
+  "GAL": {
+   "s": 1198160,
+   "porDebitar": 130300
+  },
+  "pend": 0,
+  "esperado": {
+   "pagoF1": 130300,
+   "GAL": 1198160,
+   "porDebitar": 130300
+  }
+ }
+}

@@ -1,0 +1,18 @@
+== T1 lectura automática al arrancar (60 s después) ==
+pedidos recibidos: 124 · primeros: ["GET /treelan/index.php","POST /treelan/logme.php [TLuser=usrprueba&TLpass=<oculta>&Submit.x=20&Submit.y=10]","GET /treelan/home.php","GET /treelan/turnos.php"]
+lecturas registradas: [{"ok":true,"dias":120,"msg":null,"origen":"automática"}]
+lo guardado de un día: {"f":"2026-11-01","turnos":[{"c":"v","h":"08:00","q":"1","an":"LOCAL","cj":"DR PRUEBA A","cx":"FACO OD - PACIENTE PRUEBA UNO (HC 990001) alergica a penicilina"},{"c":"r","h":"09:00","q":"1","an":"GENERAL","cj":"DR PRUEBA B","cx":"LIPO"}]}
+días guardados: {"n":120,"a":"2026-11-01","b":"2027-02-28"}
+== T2 quién puede verlo ==
+sin Dirección: 403 · con Dirección: 200
+resumen (un mes): 2026-11 {"dias":30,"hasta":"2026-11-30","g":{"of":{"hechas":30,"agen":30,"rojos":0},"dev":{"hechas":0,"agen":0,"rojos":0},"pl":{"hechas":0,"agen":0,"rojos":30}},"cj":{"DR PRUEBA A":{"hechas":30,"agen":30},"DR PRUEBA B":{"hechas":0,"agen":0}}}
+¿el resumen expone el texto de la cirugía/paciente? false
+¿la copia de seguridad incluye la agenda de Treelan? false · tamaño copia 20144
+== T3 usuario o clave de Treelan mal ==
+502 {"ok":false,"dias":0,"error":"Treelan no aceptó el usuario o la clave (o ese usuario no ve la agenda de turnos)"}
+== T4 Treelan corta la sesión en el día 10: ¿qué queda? ==
+502 {"ok":false,"dias":10,"error":"Treelan cerró la sesión o cambió la página de la agenda (día 11/11/2026)"}
+días con lectura nueva vs vieja: [{"nueva":false,"n":110},{"nueva":true,"n":10}]
+resumen tras la falla: ultima {"ok":false,"dias":10,"msg":"Treelan cerró la sesión o cambió la página de la agenda (día 11/11/2026)"} ultimaOk true
+== T5 dos pedidos de lectura a la vez ==
+200 {"ok":true,"dias":120} 200 {"ok":true,"dias":120} pedidos a Treelan: 124

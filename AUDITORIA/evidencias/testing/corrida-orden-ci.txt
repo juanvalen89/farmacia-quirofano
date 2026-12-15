@@ -1,0 +1,26 @@
+== paso CI: unitarias
+✖ TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto (2.247326ms) # HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500
+✖ TST-15: una cirugía que cruza la medianoche debería calcular su duración (2.299749ms) # HALLAZGO TST-15: cxDur da null ("sin horario") y no se cobra el tiempo excedido
+ℹ tests 25
+ℹ pass 23
+ℹ fail 0
+ℹ todo 2
+ℹ duration_ms 429.351925
+✖ failing tests:
+✖ TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto (2.247326ms) # HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500
+✖ TST-15: una cirugía que cruza la medianoche debería calcular su duración (2.299749ms) # HALLAZGO TST-15: cxDur da null ("sin horario") y no se cobra el tiempo excedido
+== paso CI: API, permisos y concurrencia (orden alfabético del comodín)
+✖ TST-14 (clave del equipo): /salir debería invalidar la sesión en el servidor (5.301764ms) # Con la clave del equipo la sesión no se puede revocar una por una: se corta cambiando APP_PASSWORD o apagando la clave del equipo. Con usuario propio sí (ver usuarios.test.js)
+ℹ tests 79
+ℹ pass 78
+ℹ fail 0
+ℹ todo 1
+ℹ duration_ms 49276.911629
+✖ failing tests:
+✖ TST-14 (clave del equipo): /salir debería invalidar la sesión en el servidor (5.301764ms) # Con la clave del equipo la sesión no se puede revocar una por una: se corta cambiando APP_PASSWORD o apagando la clave del equipo. Con usuario propio sí (ver usuarios.test.js)
+== paso CI: E2E
+ℹ tests 15
+ℹ pass 15
+ℹ fail 0
+ℹ todo 0
+ℹ duration_ms 25679.866511

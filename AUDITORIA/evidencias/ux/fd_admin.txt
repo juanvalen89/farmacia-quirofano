@@ -1,0 +1,32 @@
+Compras abre en pestaña: fac | y del formulario de factura: 1267 px
+lectura en vivo: Total con IVA | Se guarda: $ 1.250.000,5
+TOQUES factura manual (sin foto): 6 | Factura guardada.
+REPETIDA 1er toque: Ya hay una factura 00003-00004567 de Dnfarma ($ 1.250.001, 13/12/26). Si es otra factura, tocá Guardar de nuevo. | largo 112 caracteres
+  toast tapa el botón Guardar? {
+  toast: [ 72, 222 ],
+  boton: [ 515, 563 ],
+  campoNro: 76,
+  foco: 'fac-nro'
+}
+  ¿queda algo escrito en pantalla además del toast? false | aria-invalid en nro: null
+  a los 9,5 s toast: null | facturas guardadas de más: 0
+  2° toque 10 s después (ya sin aviso a la vista): Factura guardada. | facturas de más: 1
+USD: etiqueta total: Total con IVA (en dólares) | Se guarda: U$S 1.500
+USD sin cotización -> Falta la cotización del dólar de la factura. | foco: fac-tc | aria-invalid tc: true
+  lectura cotización: Cotización del dólar de la factura | Se guarda: $ 1.480
+  guardada -> Factura guardada.
+  en la lista: Covidien · 00002-00000099 | 13/12/26 · Sin orden para comparar | $ 2.220.000 | Debe $ 2.220.000
+  en saldo por proveedor: Covidien | Facturado $ 5.479.000 · pagado $ 0 | $ 5.479.000 | Pendiente
+  hoja: Factura 00002-00000099 · Covidien | ✕ | $ 2.220.000 | total · 13/12/26 · U$S 1.500 a $ 1.480 | $ 2.220.000 | pendiente de pago | Sin orden para comparar | Sin orden asociada: no hay contra qué comparar. | Cargó Agustina Piccoli el 14/12/26. | XUBIO | Xubio todavía no está configurado en el servidor (faltan las claves en Render). | PAGOS | Sin pagos registrados. | Monto | Fecha | Medio de pago | Transferencia | Cheque | E-cheq | Efectivo | Registrar pago | Motivo para anular la factura | Anular factura
+NC: ¿"Nota de crédito" visible sin abrir el desplegable? true | opciones: Factura, Nota de débito, Nota de crédito, Recibo, Otro
+  ¿cambia algún texto del formulario al elegir NC? botón: Guardar factura | título: SALDO CON CADA PROVEEDOR / CARGAR UNA FACTURA / FACTURAS
+  -> Nota de crédito guardada: se descuenta de lo que se le debe a Dnfarma.
+  en la lista: Dnfarma · 00003-00000011 | 13/12/26 · Sin orden para comparar | $ 250.000 | Pagada
+PAGO: factura: GF Sur · 0001-00011623 | 26/10/26 · Sin orden para comparar | $ 1.730.000 | Debe $ 1.730.000
+  monto precargado:  (formato)
+  1er toque: El pago ($ 99.000.000) es mayor que lo que falta pagar de esta factura ($ 1.730.000). Si está bien, tocá de nuevo.
+  a los 9 s: null | botón dice: Registrar pago
+  pago normal (3 toques: abrir, registrar + monto ya puesto) -> Pago registrado.
+campos entrada: i.tipo:SELECT i.fecha:INPUT i.med:INPUT i.pac:INPUT i.moneda:SELECT i.monto:INPUT i.medio:SELECT i.chB:INPUT i.chN:INPUT i.chF:INPUT i.fact:SELECT i.nota:INPUT
+MÉDICO PARECIDO 1er toque: “Dr. Prueva G” no tiene cuenta y se parece a Dr. Prueba A o Dr. Prueba B. Si es otro médico, tocá Guardar de nuevo.
+  2° toque: Entrada guardada. | cobros nuevos: 1 | cuentas con "Prueva": [ 'Dr. Prueva G' ]

@@ -1,0 +1,19 @@
+== backup.sh contra la base local a2_sec (copia del script en /tmp/a2sec_bk, sin tocar el repo)
+-rw-r--r-- 1 root root 40387 Dec 14 00:36 farmacia_2026-12-14_0036.dump
+primeros bytes del archivo: PGDMP  (PGDMP = formato pg_dump sin cifrar)
+cadenas legibles dentro del dump (¿comprimido?): 0
+NOTICE:  database "a2_sec_restore" does not exist, skipping
+pg_restore exit 0
+docs: origen 150  restaurada 150
+doc_history: origen 233  restaurada 233
+blobs: origen 6  restaurada 6
+usuarios: origen 16  restaurada 16
+sesiones: origen 7  restaurada 7
+medicos: origen 4  restaurada 4
+ajustes: origen 1  restaurada 1
+dir_log: origen 1  restaurada 1
+treelan_dia: origen 0  restaurada 0
+secuencias: doc_seq origen 171 restaurada 171; oc_seq origen 5 restaurada 5
+el dump incluye huellas de claves (usuarios.clave_hash) y sesiones vigentes (sesiones.id = sha256 del token): 7 sesiones
+== /api/backup (JSON) frente a la base
+/api/backup (JSON): incluye docs y dir_log; NO incluye blobs (archivos), doc_history, usuarios, medicos, ajustes ni treelan_*; no existe forma de restaurarlo desde la app (server.js:720-727).

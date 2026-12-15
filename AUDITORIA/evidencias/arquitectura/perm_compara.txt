@@ -1,0 +1,44 @@
+circ   IGUAL (10 permisos)
+circ2  IGUAL (1 permisos)
+adm    IGUAL (8 permisos)
+jefa   IGUAL (19 permisos)
+dirv   IGUAL (1 permisos)
+dir    IGUAL (22 permisos)
+usuarios app.html vs server.js: IGUAL
+permisos distintos: 0 · permisos definidos: 22
+
+Matriz rol × permiso (app.html):
+permiso   circ  circ2 adm   jefa  dirv  dir   
+cx        sí    sí    ·     sí    ·     sí    
+farm      sí    ·     ·     sí    ·     sí    
+stock     sí    ·     sí    sí    ·     sí    
+ing       sí    ·     ·     sí    ·     sí    
+aj        sí    ·     ·     sí    ·     sí    
+ped       sí    ·     ·     sí    ·     sí    
+armaoc    sí    ·     ·     ·     ·     sí    
+pedir     ·     ·     ·     sí    ·     sí    
+compra    ·     ·     ·     sí    ·     sí    
+admin     ·     ·     sí    sí    ·     sí    
+fact      ·     ·     sí    sí    ·     sí    
+rep       ·     ·     sí    sí    ·     sí    
+kits      sí    ·     ·     sí    ·     sí    
+precios   sí    ·     sí    sí    ·     sí    
+libro     sí    ·     ·     sí    ·     sí    
+ctrl      ·     ·     ·     sí    ·     sí    
+control   ·     ·     ·     sí    ·     sí    
+verctrl   ·     ·     sí    sí    ·     sí    
+min       ·     ·     ·     sí    ·     sí    
+anultodo  ·     ·     ·     sí    ·     sí    
+caja      ·     ·     sí    ·     ·     sí    
+cajaver   ·     ·     sí    ·     sí    sí    
+
+Grupos del servidor (tipo de registro → quién lee / quién escribe):
+caja         egr,ingr,transf,arqueo,sueliq            leer: caja|cajaver  escribir: caja
+medicos      mcargo,mcobro,mhist,mficha,mmail,cierre  leer: fact|caja|cajaver  escribir: admin|caja
+proveedores  fac,pago,xubio                           leer: admin|caja|cajaver  escribir: admin|caja
+precios      modpr,ivapl,fuspr,saltomg                leer: todos  escribir: rol:dir
+vencidos     vencd                                    leer: todos  escribir: admin
+padron       prov                                     leer: todos  escribir: admin|compra
+
+Permisos de pantalla que el servidor NO usa en ninguna regla: cx, farm, stock, ing, aj, rep, kits, precios, libro, ctrl, control, verctrl, min
+NEED (acción → permiso de pantalla): 48 acciones

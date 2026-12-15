@@ -1,0 +1,18 @@
+== Juan | pantallas: 22 | hojas de movimiento abiertas: 39 | errores de página: 0
+    (caja: 9 pestañas)
+    (dirección: 10 pestañas)
+== Agustina Piccoli | pantallas: 22 | hojas de movimiento abiertas: 39 | errores de página: 0
+    (caja: 9 pestañas)
+    (dirección: 0 pestañas)
+== Paula | pantallas: 22 | hojas de movimiento abiertas: 39 | errores de página: 0
+    (caja: 0 pestañas)
+    (dirección: 0 pestañas)
+== Johana | pantallas: 22 | hojas de movimiento abiertas: 27 | errores de página: 0
+    (caja: 0 pestañas)
+    (dirección: 0 pestañas)
+== Otra circulante | pantallas: 22 | hojas de movimiento abiertas: 27 | errores de página: 0
+    (caja: 0 pestañas)
+    (dirección: 0 pestañas)
+== Directores (solo ver) | pantallas: 22 | hojas de movimiento abiertas: 39 | errores de página: 0
+    (caja: 5 pestañas)
+    (dirección: 0 pestañas)

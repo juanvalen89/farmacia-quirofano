@@ -1,0 +1,57 @@
+{
+ "prod": [
+  "Jeringa 10 cc pico comun",
+  "p0=418.5",
+  "ivaDef=21"
+ ],
+ "A": {
+  "pr": 1500,
+  "prF": "2026-12-01",
+  "prH": [
+   [
+    "2026-10-05",
+    1000
+   ],
+   [
+    "2026-12-01",
+    1500
+   ]
+  ],
+  "al0930": 418.5,
+  "al1015": 1000,
+  "al1110": 1000,
+  "al1201": 1500,
+  "stock": 30
+ },
+ "B_ivaNuevo": {
+  "al1015": 1000,
+  "pr": 1500,
+  "cIva": 1657.5
+ },
+ "C_legado": {
+  "antes": 1000,
+  "despuesDeCambiarIVA": 1095.0226244343892
+ },
+ "D_noche": {
+  "prF": "2026-12-11",
+  "costoAl_10dic": 418.5,
+  "costoAl_11dic": 2000
+ },
+ "E_ultimo_vs_promedio": {
+  "costoApp": 2000,
+  "promedioPonderadoAparte": 1009.9009900990098
+ },
+ "F_ocConIva": {
+  "costo": 1210,
+  "cobro26": 1524.6
+ },
+ "G_anulado": {
+  "pr": 418.5,
+  "p0": 418.5
+ },
+ "H_float": {
+  "pr": 2479.3388429752067,
+  "cIva": 3000,
+  "esperado": 2479.3388429752067
+ }
+}

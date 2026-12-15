@@ -1,0 +1,35 @@
+
+=== Historia de Propofol (id 321) — saldo final recalculado: 153 ===
+┌─────────┬────────────────────┬───────────────────────────────────────────────────────────┬────────┬───────┬────────────────┬────────────────┬────────────┬─────────────────────────────────────────────────────────────────────┐
+│ (index) │ fecha              │ tipo                                                      │ cant   │ saldo │ lote           │ venc           │ usuario    │ motivo                                                              │
+├─────────┼────────────────────┼───────────────────────────────────────────────────────────┼────────┼───────┼────────────────┼────────────────┼────────────┼─────────────────────────────────────────────────────────────────────┤
+│ 0       │ '2026-11-26'       │ 'Stock inicial (Excel)'                                   │ 137    │ 137   │ '—'            │ '—'            │ '(código)' │ '—'                                                                 │
+│ 1       │ '2026-12-14 (UTC)' │ 'Ingreso manual'                                          │ 20     │ 157   │ 'L1'           │ '2027-06-30'   │ 'Johana'   │ 'GF Sur R-0001'                                                     │
+│ 2       │ '2026-12-14 (UTC)' │ 'Ingreso manual (precio estimado)'                        │ 5      │ 162   │ 'L1b'          │ '2027-07-31'   │ 'Johana'   │ 'GF Sur R-0002'                                                     │
+│ 3       │ '2026-12-14 (UTC)' │ 'Ingreso por orden'                                       │ 4      │ 166   │ 'L2'           │ '2027-09-30'   │ 'Johana'   │ 'GF Sur R-0100'                                                     │
+│ 4       │ '2026-12-14 (UTC)' │ 'Ingreso por orden (precio estimado)'                     │ 6      │ 172   │ 'FALTA'        │ 'FALTA'        │ 'Johana'   │ 'GF Sur s/remito'                                                   │
+│ 5       │ '2026-12-14'       │ 'Cirugía (directa) — ANULADO: cargada por error (Johana)' │ '(-3)' │ 172   │ 'NO SE GUARDA' │ 'NO SE GUARDA' │ 'Johana'   │ 'Paciente Prueba 001 / Dr. Prueba A'                                │
+│ 6       │ '2026-12-14'       │ 'Cirugía (cerrada)'                                       │ -2     │ 170   │ 'NO SE GUARDA' │ 'NO SE GUARDA' │ 'Johana'   │ 'Paciente Prueba 002 / Dra. Ficticia Dos | volvió 3 | corregido 1x' │
+│ 7       │ '2026-12-14 (UTC)' │ 'Ajuste: Rotura'                                          │ -1     │ 169   │ 'NO SE GUARDA' │ 'NO SE GUARDA' │ 'Johana'   │ 'se cayó'                                                           │
+│ 8       │ '2026-12-14 (UTC)' │ 'Ajuste: Conteo de inventario'                            │ -16    │ 153   │ 'NO SE GUARDA' │ 'NO SE GUARDA' │ 'Johana'   │ 'conteo mensual'                                                    │
+└─────────┴────────────────────┴───────────────────────────────────────────────────────────┴────────┴───────┴────────────────┴────────────────┴────────────┴─────────────────────────────────────────────────────────────────────┘
+Movimientos: 8 | sin lote: 5 | sin vencimiento: 5 | sin usuario: 0 | sin fecha: 0 | sin motivo/referencia: 0
+
+=== Historia de Fentanilo (id 291) — saldo final recalculado: 42 ===
+┌─────────┬──────────────┬─────────────────────────┬──────┬───────┬────────────────┬────────────────┬────────────┬─────────────────────────────────────────────────────────────────────┐
+│ (index) │ fecha        │ tipo                    │ cant │ saldo │ lote           │ venc           │ usuario    │ motivo                                                              │
+├─────────┼──────────────┼─────────────────────────┼──────┼───────┼────────────────┼────────────────┼────────────┼─────────────────────────────────────────────────────────────────────┤
+│ 0       │ '2026-11-26' │ 'Stock inicial (Excel)' │ 43   │ 43    │ '—'            │ '—'            │ '(código)' │ '—'                                                                 │
+│ 1       │ '2026-12-14' │ 'Cirugía (cerrada)'     │ -1   │ 42    │ 'NO SE GUARDA' │ 'NO SE GUARDA' │ 'Johana'   │ 'Paciente Prueba 002 / Dra. Ficticia Dos | volvió 3 | corregido 1x' │
+└─────────┴──────────────┴─────────────────────────┴──────┴───────┴────────────────┴────────────────┴────────────┴─────────────────────────────────────────────────────────────────────┘
+Movimientos: 1 | sin lote: 1 | sin vencimiento: 1 | sin usuario: 0 | sin fecha: 0 | sin motivo/referencia: 0
+
+=== Historia de Aguja 21 G (id 12) — saldo final recalculado: 1511 ===
+┌─────────┬────────────────────┬───────────────────────────────────────┬──────┬───────┬───────┬──────────────┬────────────┬─────────────────┐
+│ (index) │ fecha              │ tipo                                  │ cant │ saldo │ lote  │ venc         │ usuario    │ motivo          │
+├─────────┼────────────────────┼───────────────────────────────────────┼──────┼───────┼───────┼──────────────┼────────────┼─────────────────┤
+│ 0       │ '2026-11-26'       │ 'Stock inicial (Excel)'               │ 411  │ 411   │ '—'   │ '—'          │ '(código)' │ '—'             │
+│ 1       │ '2026-12-14 (UTC)' │ 'Ingreso manual'                      │ 1000 │ 1411  │ 'AG1' │ '2029-01-31' │ 'Johana'   │ 'GF Sur R-0003' │
+│ 2       │ '2026-12-14 (UTC)' │ 'Ingreso por orden (precio estimado)' │ 100  │ 1511  │ 'AG2' │ 'FALTA'      │ 'Johana'   │ 'GF Sur R-0100' │
+└─────────┴────────────────────┴───────────────────────────────────────┴──────┴───────┴───────┴──────────────┴────────────┴─────────────────┘
+Movimientos: 2 | sin lote: 0 | sin vencimiento: 1 | sin usuario: 0 | sin fecha: 0 | sin motivo/referencia: 0

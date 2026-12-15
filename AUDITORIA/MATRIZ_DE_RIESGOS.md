@@ -1,269 +1,251 @@
-# Matriz de riesgos
+# Matriz de riesgos · Segunda auditoría (13/12/2026)
 
-**Auditoría integral, 12/12/2026. Versión auditada: `main` 297cc43.**
+Los 199 hallazgos de los 11 informes, agrupados en 18 problemas de fondo (D-01 a D-18). La tabla 1 es para decidir; la tabla 2 es el índice completo para buscar cada hallazgo en su informe.
 
-## Cómo leer esta matriz
+**Gravedad:** P0 crítico (seguridad, pérdida de información o error económico grave) · P1 alto · P2 medio · P3 bajo.
 
-- Los 11 auditores registraron **192 hallazgos**. Muchos son el mismo problema visto desde especialidades distintas.
-- La dirección de auditoría los agrupó en **30 problemas de fondo (C-01 a C-30)**. Esos 30 son los que hay que gestionar. Los hallazgos individuales sirven de evidencia y de lista de verificación.
-- Gravedad: **P0** crítico (seguridad, pérdida de información o error económico grave), **P1** alto, **P2** medio, **P3** bajo.
-- Probabilidad: con qué facilidad ocurre en el uso normal de la clínica.
-- Impacto operativo y económico: Bajo / Medio / Alto / Muy alto, a juicio de la dirección de auditoría y con base en la evidencia de cada informe.
-- La gravedad de un problema de fondo es la de su hallazgo más grave. Hay una excepción: **C-05**, que la dirección consolidó como P1 aunque contiene un hallazgo P0 (BI-01). La explicación está en el informe ejecutivo.
-- PR abierto: el **#38** (backup diario a la Mac) mitiga en parte **C-04** (DAT-02, DAT-08, SEG-12, RND-12). Ningún otro hallazgo cambia con un PR abierto.
+## 1. Problemas de fondo
 
-## Mapa de calor de los problemas de fondo
+| # | Problema | Gravedad | Dónde pega | Hallazgos | Etapa del plan |
+|---|---|---|---|---|---|
+| D-01 | La clave común sigue encendida y apagarla es peligroso | P0 | Seguridad | SEC2-01, SEC2-02, QA2-02, UX2-01 | A |
+| D-02 | El servidor aplica menos de la mitad de los permisos y controla por tipo, no por campo | P1 | Seguridad, todos los módulos | SEC2-03, SEC2-04, SEC2-05, SEC2-06, SEC2-07, SEC2-10, STK2-02, FIN2-03, ARQ2-05, INT2-02, DAT2-07, TST2-02 | A |
+| D-03 | Validación del servidor apagada e incompleta; un registro malo rompe pantallas | P1 | Todos | DAT2-03, DAT2-06, QA2-04, QA2-05, TST2-07, TST2-04, STK2-05, STK2-16, INT2-17, DAT2-08 | A |
+| D-04 | El cierre de semana no congela la plata; el servidor no puede comprobar los cálculos | P1 | Liquidación, cuentas de médicos | FIN2-01, FIN2-09, ARQ2-01, ARQ2-02, DAT2-09, DAT2-17, QA2-07, INT2-10, BI2-05 | B |
+| D-05 | Una cirugía cerrada se reabre desde otro celular | P1 | Cirugías, stock | QA2-01, STK2-01 | A |
+| D-06 | Arqueos y conciliación no ven lo cargado con fecha anterior | P1 | Caja | FIN2-02, FIN2-04 | B |
+| D-07 | Backup sin prueba de restauración en producción; recuperación manual | P1 (bloquea) | Operación | DAT2-01, DAT2-02, DAT2-14, PERF2-05, PERF2-07 | 0 y A |
+| D-08 | Dirección muestra un modelo, no el resultado real | P1 | Dirección, Reportes | BI2-01, BI2-02, BI2-03, BI2-04, BI2-07, BI2-08, QA2-08 | C |
+| D-09 | Xubio: duplicados, dólares como pesos y sin control de perfil | P1 | Integración contable | INT2-01, INT2-03, INT2-04, INT2-05, DAT2-11 | B |
+| D-10 | Publicar no tiene red: sin ensayo, sin freno de las pruebas, sin versión del cliente | P1 | Proceso | ARQ2-03, ARQ2-04, TST2-01, TST2-03 | B |
+| D-11 | Lentitud y disco con el paso del tiempo | P1 | Rendimiento | PERF2-01, PERF2-02, PERF2-03, PERF2-04, PERF2-06, PERF2-08 | B |
+| D-12 | Confirmaciones que se saltean y rechazos que no se ven | P2 | Pantalla | QA2-03, UX2-02, UX2-03, STK2-21 | A |
+| D-13 | Lotes, vencimientos, trazabilidad por paciente y libro de psicotrópicos | P1 | Farmacia | STK2-03, STK2-04, STK2-12 | C |
+| D-14 | Cola sin conexión: sin dueño, dos pestañas se pisan, aviso falso de no guardado | P1 | Celular | DAT2-04, DAT2-05, DAT2-18, QA2-09 | B |
+| D-15 | Importaciones de Excel que duplican, descartan o aceptan fechas imposibles | P1 | Caja, historial | INT2-13, INT2-14, INT2-15 | B |
+| D-16 | Treelan: la clave viaja sin cifrar y se guarda texto libre de la agenda | P1 | Integración clínica | INT2-06, INT2-07 | B |
+| D-17 | Médicos y productos sin identificador propio; falta la base para facturar | P1 | Modelo de datos | INT2-18, INT2-20, STK2-14 | C |
+| D-18 | Fechas y cortes en hora de Londres (UTC) después de las 21 | P2 | Todos | STK2-15 | A |
 
-| Probabilidad \ Gravedad | P0 Crítico | P1 Alto | P2 Medio |
-|---|---|---|---|
-| **Alta** | C-01, C-03 | C-05, C-12, C-15, C-16, C-18, C-19, C-20, C-22, C-25, C-26 | C-29, C-30 |
-| **Media** | C-02 | C-08, C-09, C-10, C-13, C-14, C-17, C-21, C-23, C-24 | C-27, C-28 |
-| **Baja** | C-04 | C-06, C-07, C-11 | — |
+## 2. Resumen por gravedad y por informe
 
-**Prioridad absoluta:** C-01, C-02 y C-03, que son críticos y probables. **C-04** es poco probable, pero su impacto (perder la base) es irreparable.
+| Informe | P0 | P1 | P2 | P3 | Total |
+|---|---:|---:|---:|---:|---:|
+| AUDITORIA_ARQUITECTURA.md | 0 | 5 | 9 | 3 | 17 |
+| AUDITORIA_FARMACIA_STOCK.md | 0 | 4 | 13 | 5 | 22 |
+| AUDITORIA_FINANCIERA.md | 0 | 3 | 10 | 10 | 23 |
+| AUDITORIA_FUNCIONAL.md | 0 | 2 | 11 | 5 | 18 |
+| AUDITORIA_INTEGRACIONES.md | 0 | 8 | 12 | 1 | 21 |
+| AUDITORIA_INTEGRIDAD_DATOS.md | 0 | 4 | 13 | 2 | 19 |
+| AUDITORIA_RENDIMIENTO.md | 0 | 5 | 5 | 2 | 12 |
+| AUDITORIA_RENTABILIDAD.md | 0 | 4 | 11 | 5 | 20 |
+| AUDITORIA_SEGURIDAD.md | 1 | 6 | 10 | 3 | 20 |
+| AUDITORIA_TESTING.md | 0 | 3 | 7 | 2 | 12 |
+| AUDITORIA_UX_UI.md | 0 | 2 | 8 | 5 | 15 |
+| **Total** | **1** | **46** | **109** | **43** | **199** |
 
-## Los 30 problemas de fondo
+## 3. Índice completo de hallazgos
 
-| ID | Problema | Módulos | Gravedad | Probabilidad | Impacto operativo | Impacto económico | Hallazgos que lo prueban |
-|---|---|---|---|---|---|---|---|
-| C-01 | Acceso sin identidad ni permisos en el servidor | Seguridad, todos los módulos | **P0** | Alta | Alto | Alto | SEG-01, ARQ-02, TST-02, FUN-06, SEG-14, SEG-06, UX-01, TST-11, SEG-09, DAT-16, ARQ-16 |
-| C-02 | Archivos SVG que ejecutan código | Portal médico, archivos | **P0** | Media | Alto | Alto | SEG-02, TST-04, SEG-17, SEG-10 |
-| C-03 | Copia local llena: la app abre casi vacía y pisa datos | Todos (celulares) | **P0** | Alta | Alto | Alto | DAT-01, ARQ-01, RND-01, RND-02, RND-10, INT-14 |
-| C-04 | Backups y restauración | Infraestructura | **P0** | Baja | Muy alto | Muy alto | DAT-02, DAT-07, DAT-08, SEG-12, RND-12, RND-08 |
-| C-05 | Dirección: resultado modelado que decide aportes | Dirección | **P1** | Alta | Medio | Alto | BI-01, BI-03, BI-05, BI-10, BI-11, BI-12, BI-16, FIN-22, BI-13 |
-| C-06 | Sincronización: registros que un celular nunca recibe | Sincronización | **P1** | Baja | Alto | Medio | INT-01, DAT-03 |
-| C-07 | Cola sin conexión que descarta o traba registros | Sincronización, Caja | **P1** | Baja | Alto | Medio | DAT-04, TST-06, INT-04, FIN-02, TST-05, DAT-09, TST-09, TST-10 |
-| C-08 | El servidor acepta datos inválidos; uno malo traba la app | Todos | **P1** | Media | Alto | Medio | DAT-05, INT-05, ARQ-03, FUN-01, TST-12, UX-02, DAT-15, FUN-17, ARQ-11 |
-| C-09 | Escrituras concurrentes que se pisan; "nada se borra" no protegido | Cirugía, stock | **P1** | Media | Medio | Medio | DAT-06, INT-09, ARQ-12, STK-01, STK-02, FUN-02, TST-07, DAT-10, STK-10, DAT-18 |
-| C-10 | Sesiones y login | Acceso | **P1** | Media | Medio | Medio | SEG-04, SEG-05, TST-03, TST-14, SEG-15, SEG-16, SEG-18 |
-| C-11 | Mails a cualquier destino desde la cuenta de la clínica | Cuenta de médicos, mail | **P1** | Baja | Medio | Alto | SEG-03, INT-10 |
-| C-12 | Datos sensibles en los celulares y Ley 25.326 | Celulares, legal | **P1** | Alta | Medio | Medio | SEG-07, SEG-13, INT-11, SEG-11 |
-| C-13 | Facturas y pagos a proveedores | Facturas y pagos | **P1** | Media | Medio | Alto | FIN-03, FIN-04, FUN-03, FUN-05, FUN-08, INT-06, DAT-14, FIN-14 |
-| C-14 | Plata registrada dos veces o descartada | Caja, importación | **P1** | Media | Medio | Alto | FIN-01, INT-02, INT-03, FIN-20, FIN-12, FIN-21 |
-| C-15 | Médicos y proveedores identificados por nombre escrito | Cuenta de médicos, Dirección | **P1** | Alta | Medio | Alto | FIN-05, FUN-21, DAT-11, BI-04, BI-15, INT-07, FUN-22, FIN-23 |
-| C-16 | Caja: arqueos, pases, cheques y dólares | Caja | **P1** | Alta | Medio | Alto | FUN-04, FIN-07, FIN-08, FIN-09, FIN-10, BI-17 |
-| C-17 | Cantidades y montos mal leídos o sin control | Stock, compras | **P1** | Media | Medio | Medio | STK-03, FUN-07, FUN-10, FUN-11, FUN-15, STK-07, STK-08, STK-11, FUN-12, FIN-16, TST-13, FUN-14 |
-| C-18 | Lotes, vencimientos, trazabilidad ANMAT y libro de psicotrópicos | Farmacia, legal | **P1** | Alta | Alto | Medio | STK-04, STK-06, STK-12, FUN-13, STK-09 |
-| C-19 | Costo de los insumos (base del costo + 26 %) | Stock, cobro a médicos | **P1** | Alta | Bajo | Alto | STK-05, FUN-09, FIN-13, BI-06, STK-15, STK-16 |
-| C-20 | Precios de módulos y reglas de cobro desalineadas | Liquidación, Dirección | **P1** | Alta | Bajo | Alto | BI-02, FIN-06, FIN-15, FIN-19, BI-07, BI-08, BI-09, BI-14 |
-| C-21 | Períodos que no se cierran | Liquidación, Dirección | **P1** | Media | Medio | Alto | ARQ-06, FIN-11 |
-| C-22 | Lentitud creciente y descarga completa | Todos | **P1** | Alta | Alto | Bajo | RND-03, RND-06, ARQ-04, ARQ-14, ARQ-15, RND-13, RND-09 |
-| C-23 | Caídas del servidor | Servidor | **P1** | Media | Alto | Bajo | RND-04, RND-05, RND-11, SEG-15 |
-| C-24 | Disco de 1 GB y archivos dentro de la base | Servidor, archivos | **P1** | Media | Alto | Bajo | RND-07, SEG-08, DAT-13 |
-| C-25 | Sin pruebas automáticas; código difícil de mantener | Mantenimiento | **P1** | Alta | Medio | Medio | TST-01, TST-16, ARQ-07, ARQ-08, ARQ-18, ARQ-19, ARQ-05, DAT-17 |
-| C-26 | Facturación electrónica, Xubio y QR de ARCA | Facturación | **P1** | Alta | Medio | Alto | INT-08, INT-12, INT-13, ARQ-13 |
-| C-27 | Números de orden de compra calculados en el celular | Compras | **P2** | Media | Bajo | Bajo | ARQ-09, DAT-12, FUN-16, TST-08 |
-| C-28 | Fechas, husos horarios y medianoche | Caja, liquidación, balance | **P2** | Media | Bajo | Medio | ARQ-17, FIN-17, STK-13, FIN-18, TST-15 |
-| C-29 | Catálogo y datos maestros fijos en el código | Catálogo | **P2** | Alta | Medio | Bajo | FUN-20, STK-14, ARQ-10, INT-15 |
-| C-30 | Experiencia de uso de los módulos nuevos | Pantallas | **P2** | Alta | Medio | Bajo | UX-03, UX-04, UX-05, UX-06, UX-07, UX-08, UX-09, UX-10, UX-11, UX-12, UX-13, UX-14, FUN-18, FUN-19 |
+Ordenado por gravedad. "Tema" es el problema de fondo de la tabla 1 (vacío = hallazgo suelto, se trata en la etapa que indica su informe).
 
-## Problemas que cruzan varios módulos
-
-| Causa raíz | Problemas que genera |
-|---|---|
-| El servidor guarda cualquier cosa que le manden y no sabe quién la manda | C-01, C-08, C-09, C-11, C-13, C-14 y la trazabilidad (SEG-06) |
-| Toda la base baja a cada celular y se calcula ahí | C-03, C-06, C-12, C-22 y el portal médico con la app completa (ARQ-16) |
-| Médicos, proveedores y productos identificados por texto o fijos en el código | C-15, C-26, C-29 y la rentabilidad por prestación (BI-15) |
-| Montos y cuentas que se recalculan siempre con lo de hoy | C-05, C-19, C-20, C-21 |
-| Sin pruebas automáticas | Cada arreglo puede romper otra cosa (C-25). Por eso la batería de pruebas se adopta en la etapa 0 |
-
-## Los 192 hallazgos individuales
-
-Ordenados por gravedad. El detalle de cada uno (los 16 campos) está en el informe que se indica.
-
-| ID | Hallazgo | Informe | Tipo | Gravedad | Probabilidad | Grupo |
+| ID | Hallazgo | Tipo | Gravedad | Estado vs auditoría anterior | Tema | Informe |
 |---|---|---|---|---|---|---|
-| ARQ-01 | Con la base grande, el celular abre la app casi vacía y pisa datos compartidos | AUDITORIA_ARQUITECTURA | Error comprobado | P0 | Alta | C-03 |
-| ARQ-02 | El servidor es un almacén genérico: no conoce al usuario, no valida ni aplica permisos | AUDITORIA_ARQUITECTURA | Vulnerabilidad confirmada | P0 | Media | C-01 |
-| BI-01 | El resultado ("Gana/Pierde", "pérdida a cubrir") no sale de datos reales y decide los aportes de los socios | AUDITORIA_RENTABILIDAD | Error comprobado | P0 | Alta | C-05 |
-| DAT-01 | Cuando la copia local pasa de ~5 MB, la app "olvida" en silencio todo lo anterior al recargar | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P0 | Alta | C-03 |
-| DAT-02 | No hay ninguna copia de seguridad automática probada en main; `/api/backup` es incompleto y no tiene cómo restaurarse | AUDITORIA_INTEGRIDAD_DATOS | Riesgo potencial | P0 | Baja | C-04 |
-| RND-01 | A los ~7 meses de datos, la copia local no entra en `localStorage`: al reabrir, la app muestra casi todo vacío | AUDITORIA_RENDIMIENTO | Error comprobado | P0 | Alta | C-03 |
-| SEG-01 | Roles solo en el navegador: con la clave común se lee todo y se escribe, pisa o anula cualquier registro | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P0 | Alta | C-01 |
-| SEG-02 | XSS almacenado con archivos SVG (`/_blob` sin sandbox): un médico roba la base y genera códigos de otros médicos | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P0 | Media | C-02 |
-| TST-02 | El servidor no conoce usuarias ni roles ni valida el contenido: cualquiera con la clave común carga, firma como otra, anula o pisa registros de plata | AUDITORIA_TESTING | Vulnerabilidad confirmada | P0 | Media | C-01 |
-| TST-04 | Un adjunto SVG ejecuta código con la sesión de quien lo abre (incluso si lo subió un médico) | AUDITORIA_TESTING | Vulnerabilidad confirmada | P0 | Baja | C-02 |
-| ARQ-03 | Un solo registro mal formado deja la app trabada para todos | AUDITORIA_ARQUITECTURA | Error comprobado | P1 | Baja | C-08 |
-| ARQ-04 | Cada celular baja toda la base y recalcula todo: no escala | AUDITORIA_ARQUITECTURA | Riesgo potencial | P1 | Alta | C-22 |
-| ARQ-05 | Modelo de datos sin esquema ni claves: 31 tipos en una tabla y relaciones por nombre | AUDITORIA_ARQUITECTURA | Riesgo potencial | P1 | Alta | C-25 |
-| ARQ-06 | Las cuentas de plata no quedan "cerradas": se recalculan en cada celular con el código del día | AUDITORIA_ARQUITECTURA | Riesgo potencial | P1 | Media | C-21 |
-| ARQ-07 | Monolito de 430 KB sin módulos, sin pruebas y con nombres crípticos | AUDITORIA_ARQUITECTURA | Riesgo potencial | P1 | Alta | C-25 |
-| BI-02 | Precios de los módulos duplicados y desalineados entre Dirección y Liquidación (oftalmología $ 718.000 contra $ 598.000) | AUDITORIA_RENTABILIDAD | Error comprobado | P1 | Alta | C-20 |
-| BI-03 | Con datos insuficientes los indicadores se muestran como exactos (valores por defecto escondidos en el código) | AUDITORIA_RENTABILIDAD | Error comprobado | P1 | Alta | C-05 |
-| BI-04 | Aportes: la app atribuye a un no socio cirugías de otros médicos (coincidencia parcial de palabras) | AUDITORIA_RENTABILIDAD | Error comprobado | P1 | Media | C-15 |
-| BI-05 | Los meses cerrados se recalculan con los gastos y precios de hoy (no hay historia por período) | AUDITORIA_RENTABILIDAD | Error comprobado | P1 | Alta | C-05 |
-| BI-06 | El costo de insumos se revaloriza al último precio de compra: Insumos y Reportes muestran costos distintos de las mismas cirugías | AUDITORIA_RENTABILIDAD | Error comprobado | P1 | Alta | C-19 |
-| DAT-03 | Lectura incremental por `seq`: un celular puede no recibir nunca un registro si dos escrituras confirman fuera de orden | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P1 | Baja | C-06 |
-| DAT-04 | Un rechazo (400) dentro de un lote descarta un registro válido; cerrar el aviso borra los rechazados para siempre | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P1 | Baja | C-07 |
-| DAT-05 | El servidor no valida el contenido: acepta registros sin cantidad, con cantidad de texto o fechas imposibles, y eso rompe el stock | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P1 | Media | C-08 |
-| DAT-06 | "Nada se borra" no está protegido: `set` reemplaza registros enteros, `update` puede sacar la anulación y el historial no guarda el valor anterior ni quién hizo el cambio | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P1 | Media | C-09 |
-| DAT-07 | Restaurar una copia deja a los celulares "ciegos": la secuencia retrocede y no ven lo nuevo | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P1 | Alta | C-04 |
-| DAT-08 | Backup a la Mac (PR #38): completo y restaurable, pero una sola copia, sin cifrar, con credencial de escritura y sin prueba de restauración | AUDITORIA_INTEGRIDAD_DATOS | Recomendación de mejora | P1 | Media | C-04 |
-| FIN-01 | Doble toque en "Guardar" con comprobante: la plata se registra dos veces | AUDITORIA_FINANCIERA | Error comprobado | P1 | Media | C-14 |
-| FIN-02 | Un registro con un carácter nulo bloquea para siempre la cola del celular (incluidos los pagos siguientes) | AUDITORIA_FINANCIERA | Error comprobado | P1 | Baja | C-07 |
-| FIN-03 | Facturas de proveedor: se acepta la misma factura dos veces, se paga de más y al anular quedan pagos sueltos | AUDITORIA_FINANCIERA | Error comprobado | P1 | Media | C-13 |
-| FIN-04 | Un "pago" con forma "Cuenta corriente" da la factura por pagada y cuenta como salida de caja, sin que salga plata | AUDITORIA_FINANCIERA | Error comprobado | P1 | Media | C-13 |
-| FIN-05 | Cobro cargado en Caja con el nombre del médico escrito distinto: se abre otra cuenta y la deuda queda vencida | AUDITORIA_FINANCIERA | Error comprobado | P1 | Media | C-15 |
-| FUN-01 | Una cirugía guardada sin fecha traba el Inicio de Administración y Dirección | AUDITORIA_FUNCIONAL | Error comprobado | P1 | Media | C-08 |
-| FUN-02 | Un borrador viejo de "Cargar lo usado" pisa el consumo de otra persona y reabre una cirugía cerrada | AUDITORIA_FUNCIONAL | Error comprobado | P1 | Media | C-09 |
-| FUN-03 | Al anular una factura ya pagada, el pago sigue vivo: baja el banco pero no figura con el proveedor | AUDITORIA_FUNCIONAL | Error comprobado | P1 | Media | C-13 |
-| FUN-04 | Caja: lo cargado con la misma fecha del último arqueo no cuenta en el saldo; los pases no controlan el saldo | AUDITORIA_FUNCIONAL | Error comprobado | P1 | Alta | C-16 |
-| FUN-05 | Se puede cargar dos veces la misma factura (mismo proveedor y número) | AUDITORIA_FUNCIONAL | Error comprobado | P1 | Media | C-13 |
-| FUN-06 | Los permisos existen solo en la pantalla: el usuario "solo ver" puede grabar en la base | AUDITORIA_FUNCIONAL | Vulnerabilidad confirmada | P1 | Baja | C-01 |
-| INT-01 | Un celular puede no recibir nunca un registro guardado (hueco en la sincronización por `seq`) | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Baja | C-06 |
-| INT-02 | Importar el mismo Excel desde dos celulares duplica movimientos (incluye cobros a médicos) | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Media | C-14 |
-| INT-03 | La importación descarta en silencio movimientos legítimos iguales (dos cafés el mismo día) | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Media | C-14 |
-| INT-04 | Un registro rechazado en la cola sin conexión arrastra registros buenos del mismo envío | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Baja | C-07 |
-| INT-05 | API genérica sin contrato: el servidor acepta cualquier dato (montos en texto, tipos inventados, pagos a facturas inexistentes) | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Media | C-08 |
-| INT-06 | Facturas de proveedor duplicadas y pagos sin control contra el saldo | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Media | C-13 |
-| INT-07 | Proveedores y médicos identificados por texto; sin padrón ni CUIT obligatorio | AUDITORIA_INTEGRACIONES | Riesgo potencial | P1 | Alta | C-15 |
-| INT-08 | Facturación electrónica (AFIP/ARCA) y exportación a Xubio: inexistentes y sin modelo de datos que las soporte | AUDITORIA_INTEGRACIONES | Funcionalidad pendiente | P1 | Alta | C-26 |
-| INT-09 | Escrituras de reemplazo completo sin control de versión: un `set` tardío deshace una anulación | AUDITORIA_INTEGRACIONES | Error comprobado | P1 | Baja | C-09 |
-| RND-02 | Con el cache roto, la app reescribe faltantes automáticos ya anulados o pedidos | AUDITORIA_RENDIMIENTO | Error comprobado | P1 | Alta | C-03 |
-| RND-03 | Las pantallas tardan cada vez más (curva casi cuadrática) y cada cambio de otra usuaria congela el celular | AUDITORIA_RENDIMIENTO | Error comprobado | P1 | Alta | C-22 |
-| RND-04 | El servidor se cae entero si la base corta las conexiones (falta `pool.on('error')`) | AUDITORIA_RENDIMIENTO | Error comprobado | P1 | Media | C-23 |
-| RND-05 | Si la base no responde, el pool queda colgado para siempre y `/healthz` sigue diciendo "ok" | AUDITORIA_RENDIMIENTO | Error comprobado | P1 | Baja | C-23 |
-| RND-06 | Cada apertura baja todo el historial, sin comprimir (9 MB con 1 año, 45 MB con 5) | AUDITORIA_RENDIMIENTO | Error comprobado | P1 | Alta | C-22 |
-| RND-07 | Disco de 1 GB: las fotos y PDF van dentro de Postgres, sin límite ni limpieza | AUDITORIA_RENDIMIENTO | Riesgo potencial | P1 | Media | C-24 |
-| SEG-03 | Envío de mails desde la cuenta de la clínica a cualquier destino con PDF y texto arbitrarios | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P1 | Media | C-11 |
-| SEG-04 | Sesiones de 180 días no revocables: "Salir" y el cambio de clave no cortan el acceso | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P1 | Alta | C-10 |
-| SEG-05 | El freno de fuerza bruta se saltea con X-Forwarded-For y permite bloquear el login de la clínica | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P1 | Alta | C-10 |
-| SEG-06 | Trazabilidad no confiable: el "usuario" lo pone el celular, el historial no guarda identidad, IP ni sesión | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P1 | Alta | C-01 |
-| SEG-07 | Toda la base (sueldos, caja, pacientes) queda en el localStorage de cada celular y se ve sin red después de "Salir" | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P1 | Alta | C-12 |
-| SEG-08 | Archivos de 8 MB sin límite de cantidad (también desde el portal médico): se puede llenar la base de 1 GB en segundos | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P1 | Media | C-24 |
-| STK-01 | Dos celulares cierran la misma cirugía: el último pisa la devolución sin aviso | AUDITORIA_FARMACIA_STOCK | Error comprobado | P1 | Media | C-09 |
-| STK-02 | Guardar "lo usado" después del cierre reabre la cirugía y descuenta todo lo entregado | AUDITORIA_FARMACIA_STOCK | Error comprobado | P1 | Media | C-09 |
-| STK-03 | "1.000" en una cantidad se guarda como 1 (error por mil en ingresos, recepciones y conteos) | AUDITORIA_FARMACIA_STOCK | Error comprobado | P1 | Media | C-17 |
-| STK-04 | Lotes y vencimientos: no hay stock por lote, ni FEFO, ni aviso al usar o ingresar algo vencido | AUDITORIA_FARMACIA_STOCK | Error comprobado | P1 | Alta | C-18 |
-| STK-05 | El costo de lo comprado con orden de compra queda en el precio estimado de la orden, no en el de la factura | AUDITORIA_FARMACIA_STOCK | Error comprobado | P1 | Alta | C-19 |
-| STK-06 | No hay trazabilidad producto → lote → paciente (ANMAT) | AUDITORIA_FARMACIA_STOCK | Funcionalidad pendiente | P1 | Alta | C-18 |
-| TST-01 | No existe ninguna prueba automatizada ni integración continua | AUDITORIA_TESTING | Riesgo potencial | P1 | Alta | C-25 |
-| TST-03 | El freno de intentos de clave se evade cambiando el encabezado X-Forwarded-For | AUDITORIA_TESTING | Vulnerabilidad confirmada | P1 | Media | C-10 |
-| TST-06 | Si un envío de la cola tiene un registro inválido, el celular descarta un registro válido | AUDITORIA_TESTING | Error comprobado | P1 | Baja | C-07 |
-| TST-12 | Una cirugía guardada con la fecha borrada deja a Administración y a Dirección sin poder entrar a la app | AUDITORIA_TESTING | Error comprobado | P1 | Media | C-08 |
-| UX-01 | Las circulantes y la jefa ven los sueldos y la Caja en "Últimos registros" y Movimientos | AUDITORIA_UX_UI | Error comprobado | P1 | Alta | C-01 |
-| UX-02 | Importar Caja desde Excel guarda fechas imposibles, médicos inexistentes y salidas sin concepto | AUDITORIA_UX_UI | Error comprobado | P1 | Media | C-08 |
-| ARQ-08 | Función `provDe` duplicada: la sugerencia de último proveedor nunca funciona | AUDITORIA_ARQUITECTURA | Error comprobado | P2 | Alta | C-25 |
-| ARQ-09 | Numeración e identificadores se generan en el celular | AUDITORIA_ARQUITECTURA | Riesgo potencial | P2 | Media | C-27 |
-| ARQ-10 | Datos maestros escritos en el código | AUDITORIA_ARQUITECTURA | Recomendación de mejora | P2 | Alta | C-29 |
-| ARQ-11 | Errores tragados en silencio y sin registro centralizado | AUDITORIA_ARQUITECTURA | Riesgo potencial | P2 | Alta | C-08 |
-| ARQ-12 | Escrituras concurrentes: "el último que escribe gana" | AUDITORIA_ARQUITECTURA | Riesgo potencial | P2 | Baja | C-09 |
-| ARQ-13 | Funcionalidades clave pendientes sin lugar en la arquitectura | AUDITORIA_ARQUITECTURA | Funcionalidad pendiente | P2 | Alta | C-26 |
-| ARQ-14 | Recálculo completo múltiple por cada cambio | AUDITORIA_ARQUITECTURA | Error comprobado | P2 | Alta | C-22 |
-| BI-07 | Reportes "Total a facturar por médico" no coincide con la Liquidación (omite el tiempo excedido y agrupa distinto) | AUDITORIA_RENTABILIDAD | Error comprobado | P2 | Alta | C-20 |
-| BI-08 | Insumos: "% de los módulos cobrados" y "cirugías a pérdida" mezclan bases (con y sin IVA, tiempo excedido, liquidado contra cobrado) | AUDITORIA_RENTABILIDAD | Error comprobado | P2 | Alta | C-20 |
-| BI-09 | "Impuestos sobre lo cobrado" (%) se aplica distinto en Break-even y en Precio de módulos | AUDITORIA_RENTABILIDAD | Error comprobado | P2 | Media | C-20 |
-| BI-10 | Dirección no usa la actividad ni la cobranza que la app ya registra | AUDITORIA_RENTABILIDAD | Recomendación de mejora | P2 | Alta | C-05 |
-| BI-11 | "Cuándo se llega" y la proyección dan plazos exactos a partir de una recta y una estacionalidad fija | AUDITORIA_RENTABILIDAD | Riesgo potencial | P2 | Media | C-05 |
-| BI-12 | La importación de datos de Dirección escribe sin validar ni previsualizar y no tiene deshacer | AUDITORIA_RENTABILIDAD | Riesgo potencial | P2 | Media | C-05 |
-| BI-13 | Funcionalidad pendiente: facturación, comparación entre períodos, centros de costo y gasto por categoría en el tiempo | AUDITORIA_RENTABILIDAD | Funcionalidad pendiente | P2 | Alta | C-05 |
-| DAT-09 | Si una cola tiene un registro que da error 500 o 413, se traba entera y la app dice "Sin conexión" | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P2 | Baja | C-07 |
-| DAT-10 | Los flujos de varias escrituras no son atómicos (armar OC, recibir mercadería, anular OC) | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P2 | Media | C-09 |
-| DAT-11 | Relaciones por nombre de texto: un cargo con el nombre del médico mal escrito no le aparece en el portal; alias con reglas distintas en servidor y app | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P2 | Alta | C-15 |
-| DAT-12 | Número de OC calculado en el celular; la renumeración depende de que vuelva a entrar quien la creó, aunque la OC ya se haya mandado | AUDITORIA_INTEGRIDAD_DATOS | Riesgo potencial | P2 | Media | C-27 |
-| DAT-13 | Fotos y PDF dentro de Postgres en un disco de 1 GB, sin control de huérfanos ni de espacio | AUDITORIA_INTEGRIDAD_DATOS | Riesgo potencial | P2 | Media | C-24 |
-| DAT-14 | Registros que quedan colgados: factura anulada con pagos, OC anulada con ingresos, productos y proveedores solo en el código | AUDITORIA_INTEGRIDAD_DATOS | Riesgo potencial | P2 | Media | C-13 |
-| FIN-06 | IVA en plástica: insumos y tiempo excedido van dentro de un total "con IVA" sin sumarles IVA (margen real del 4 %, no del 26 %) | AUDITORIA_FINANCIERA | Riesgo potencial | P2 | Alta | C-20 |
-| FIN-07 | Arqueo: lo cargado tarde con fecha igual o anterior al último arqueo desaparece del saldo sin aviso | AUDITORIA_FINANCIERA | Error comprobado | P2 | Media | C-16 |
-| FIN-08 | E-cheq y cheques diferidos bajan el banco el día que se cargan, no el día que se cobran | AUDITORIA_FINANCIERA | Error comprobado | P2 | Alta | C-16 |
-| FIN-09 | Dólares: cobro sin cotización que nunca descuenta, y exportar/importar Excel lo pasa a pesos | AUDITORIA_FINANCIERA | Error comprobado | P2 | Media | C-16 |
-| FIN-10 | Sueldos: el descuento de adelanto se pierde si el sueldo va solo en sobre, y un adelanto se guarda aunque el aviso diga que no | AUDITORIA_FINANCIERA | Error comprobado | P2 | Baja | C-16 |
-| FIN-11 | Pasar el cobro de una cirugía ya pagada a otra cuenta, o corregirla después, cambia saldos sin aviso (no hay cierre de período) | AUDITORIA_FINANCIERA | Error comprobado | P2 | Media | C-21 |
-| FIN-12 | Cobros duplicados entre Caja, cuenta del médico y "Plástica de hoy: para cobrar ahora" | AUDITORIA_FINANCIERA | Riesgo potencial | P2 | Media | C-14 |
-| FIN-13 | Costos de insumos: un ingreso sin precio "rejuvenece" el costo, y los productos con costo $ 0 se cobran $ 0 sin aviso | AUDITORIA_FINANCIERA | Error comprobado | P2 | Alta | C-19 |
-| FIN-14 | No se pueden cargar notas de crédito ni facturas en dólares | AUDITORIA_FINANCIERA | Funcionalidad pendiente | P2 | Media | C-13 |
-| FIN-15 | La app no arma el renglón mensual de IVA (Devoto y socios); Devoto se cobra con IVA incluido | AUDITORIA_FINANCIERA | Funcionalidad pendiente | P2 | Alta | C-20 |
-| FIN-16 | Parseo de montos: el bug de miles está corregido, pero el formato con coma de miles da montos 1000 veces menores | AUDITORIA_FINANCIERA | Riesgo potencial | P2 | Baja | C-17 |
-| FIN-22 | No hay vista de resultado (devengado): Caja es flujo de fondos y Dirección usa números cargados a mano | AUDITORIA_FINANCIERA | Recomendación de mejora | P2 | Alta | C-05 |
-| FUN-07 | Las cantidades con punto de miles se leen como decimales ("1.000" → 1) y se aceptan textos ("10abc" → 10) | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Baja | C-17 |
-| FUN-08 | Pagos mayores que la deuda, sin aviso (proveedores y médicos) | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Media | C-13 |
-| FUN-09 | Un precio de ingreso mal confirmado se vuelve la referencia y se propaga | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Baja | C-19 |
-| FUN-10 | Cantidad de un insumo en la cirugía: 0, negativos o texto se ignoran en silencio | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Media | C-17 |
-| FUN-11 | Bajas y roturas mayores que el stock se aceptan y dejan stock negativo | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Baja | C-17 |
-| FUN-12 | Recepción de OC: se recibe de más sin aviso, los renglones con texto se ignoran y se puede recibir antes de pedirla | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Media | C-17 |
-| FUN-13 | Ingreso con vencimiento ya pasado o sin lote: se acepta sin aviso | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Media | C-18 |
-| FUN-14 | Anular una OC recibida en parte devuelve todo a "pendiente", incluido lo que ya llegó | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Baja | C-17 |
-| FUN-20 | No existe el alta de producto desde la app | AUDITORIA_FUNCIONAL | Funcionalidad pendiente | P2 | Alta | C-29 |
-| FUN-21 | Médicos con nombre parecido: cuentas separadas sin aviso al cargar | AUDITORIA_FUNCIONAL | Error comprobado | P2 | Media | C-15 |
-| INT-10 | Mail de liquidaciones: sin registro del lado del servidor, sin idempotencia y con PDF armado por el cliente | AUDITORIA_INTEGRACIONES | Riesgo potencial | P2 | Media | C-11 |
-| INT-11 | Lectura de facturas con IA: datos a un tercero, costo y errores sin registro | AUDITORIA_INTEGRACIONES | Riesgo potencial | P2 | Media | C-12 |
-| INT-12 | El QR AFIP se acepta sin validar CUIT, receptor, CAE ni tipo de comprobante | AUDITORIA_INTEGRACIONES | Error comprobado | P2 | Media | C-26 |
-| INT-13 | Registro de eventos insuficiente para auditoría e integraciones | AUDITORIA_INTEGRACIONES | Riesgo potencial | P2 | Alta | C-26 |
-| INT-14 | La copia local crece sin límite y puede impedir guardar la cola sin conexión | AUDITORIA_INTEGRACIONES | Riesgo potencial | P2 | Media | C-03 |
-| RND-08 | `/api/backup` arma todo en memoria: con 5 años, dos descargas a la vez matan el proceso | AUDITORIA_RENDIMIENTO | Error comprobado | P2 | Baja | C-04 |
-| RND-09 | Portal de médicos: cada consulta de 5 s recorre toda la tabla (sin índices sobre `data->>'t'`) | AUDITORIA_RENDIMIENTO | Riesgo potencial | P2 | Media | C-22 |
-| RND-10 | Con cola sin conexión y `localStorage` casi lleno, lo pendiente no queda guardado aunque el aviso diga que sí | AUDITORIA_RENDIMIENTO | Error comprobado | P2 | Baja | C-03 |
-| RND-11 | Aperturas en frío simultáneas y blobs de 8 MB: picos de memoria cerca de los 512 MB | AUDITORIA_RENDIMIENTO | Riesgo potencial | P2 | Media | C-23 |
-| RND-12 | Disponibilidad: una sola instancia, base sin réplica y respaldo externo todavía pendiente | AUDITORIA_RENDIMIENTO | Recomendación de mejora | P2 | Baja | C-04 |
-| SEG-09 | Portal médico: cualquiera del equipo puede unir alias y hacer que un médico vea la cuenta de otro | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P2 | Baja | C-01 |
-| SEG-10 | Faltan cabeceras de seguridad (CSP, HSTS, frame-ancestors) y los archivos quedan un año en la caché del celular | AUDITORIA_SEGURIDAD | Riesgo potencial | P2 | Media | C-02 |
-| SEG-11 | Lectura de facturas con IA sin tope real de gasto (límite por IP salteable) | AUDITORIA_SEGURIDAD | Riesgo potencial | P2 | Baja | C-12 |
-| SEG-12 | Backups: `/api/backup` incompleto y abierto a todo el equipo; el dump del PR #38 sale sin cifrar y usa una credencial con escritura | AUDITORIA_SEGURIDAD | Riesgo potencial | P2 | Media | C-04 |
-| SEG-13 | Datos de salud y financieros: brechas frente a la Ley 25.326 (seguridad, registro, transferencia internacional) | AUDITORIA_SEGURIDAD | Recomendación de mejora | P2 | Media | C-12 |
-| SEG-14 | Clave de Dirección compartida: "Directores (solo ver)" escribe igual, y `dir_log` no guarda quién | AUDITORIA_SEGURIDAD | Riesgo potencial | P2 | Media | C-01 |
-| STK-07 | Se puede consumir más de lo que hay: stock negativo sin aviso y fuera de la valorización | AUDITORIA_FARMACIA_STOCK | Error comprobado | P2 | Alta | C-17 |
-| STK-08 | Anular un ingreso ya consumido deja el stock negativo sin aviso | AUDITORIA_FARMACIA_STOCK | Error comprobado | P2 | Media | C-17 |
-| STK-09 | No hay unidad de medida ni conversión (caja, unidad, ampolla, frasco) | AUDITORIA_FARMACIA_STOCK | Riesgo potencial | P2 | Media | C-18 |
-| STK-10 | Un conteo hecho con datos desactualizados deja el stock mal | AUDITORIA_FARMACIA_STOCK | Error comprobado | P2 | Media | C-09 |
-| STK-11 | Se puede recibir más de lo pedido en una OC sin aviso | AUDITORIA_FARMACIA_STOCK | Error comprobado | P2 | Media | C-17 |
-| STK-12 | El libro de psicotrópicos y estupefacientes no sirve como registro oficial | AUDITORIA_FARMACIA_STOCK | Recomendación de mejora | P2 | Alta | C-18 |
-| STK-13 | "Stock para el balance" corta los ingresos y ajustes por fecha UTC | AUDITORIA_FARMACIA_STOCK | Error comprobado | P2 | Media | C-28 |
-| STK-14 | Catálogo y stock inicial fijos en el código | AUDITORIA_FARMACIA_STOCK | Funcionalidad pendiente | P2 | Alta | C-29 |
-| TST-05 | Un registro que el server no puede guardar (500, o cuerpo > 2 MB) traba para siempre la cola de ese celular | AUDITORIA_TESTING | Error comprobado | P2 | Baja | C-07 |
-| TST-07 | Dos personas que agregan a la misma lista de un registro a la vez: se pierde una | AUDITORIA_TESTING | Error comprobado | P2 | Baja | C-09 |
-| TST-08 | Un número de OC repetido solo se corrige si la autora de la más nueva vuelve a abrir la app | AUDITORIA_TESTING | Error comprobado | P2 | Media | C-27 |
-| TST-11 | Cualquiera con la clave del equipo puede unir dos médicos y que uno vea los pacientes y la cuenta del otro | AUDITORIA_TESTING | Vulnerabilidad confirmada | P2 | Baja | C-01 |
-| TST-14 | Salir no cierra la sesión: una cookie copiada sigue sirviendo 180 días | AUDITORIA_TESTING | Vulnerabilidad confirmada | P2 | Baja | C-10 |
-| TST-16 | La lógica de negocio no se puede probar en Node sin un navegador: está en un único script de 408 KB con estado global | AUDITORIA_TESTING | Recomendación de mejora | P2 | Alta | C-25 |
-| UX-03 | Pagar varias facturas: al marcar no pasa nada visible y el botón queda varias pantallas abajo | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-04 | Caja: 9 pestañas en 5 renglones, el resumen del mes repetido abajo y un mes que manda desde el pie | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-05 | Sueldos: planilla de 16 personas con un botón por persona (5.743 px) y "Cargar pago" que salta arriba sin foco | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-06 | Stock para el balance: 339 productos sin paginar y el precio de reposición se carga de a uno | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-07 | Facturas: el formulario quedó debajo del saldo por proveedor y la lectura de QR habla en jerga | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-08 | Cuenta del médico y portal: el saldo parcial no sigue el orden visual y el portal no dice qué está vencido ni cómo pagar | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-09 | Inicio por perfil incompleto: la jefa y el director abren con "Entregar un canasto" y administración con stock | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| UX-10 | Listas que siguen sin paginar o desplegadas: Vencimientos, "Sin proveedor", Stock mínimo y Movimientos | AUDITORIA_UX_UI | Recomendación de mejora | P2 | Alta | C-30 |
-| ARQ-15 | Sin compresión HTTP y sin caché del HTML | AUDITORIA_ARQUITECTURA | Recomendación de mejora | P3 | Alta | C-22 |
-| ARQ-16 | El portal del médico recibe la app entera | AUDITORIA_ARQUITECTURA | Riesgo potencial | P3 | Alta | C-01 |
-| ARQ-17 | Fechas locales y horas UTC mezcladas | AUDITORIA_ARQUITECTURA | Riesgo potencial | P3 | Media | C-28 |
-| ARQ-18 | Importes en coma flotante con redondeos dispersos | AUDITORIA_ARQUITECTURA | Recomendación de mejora | P3 | Media | C-25 |
-| ARQ-19 | Dirección: configuración clave-valor y supuestos financieros escritos en el código | AUDITORIA_ARQUITECTURA | Recomendación de mejora | P3 | Media | C-25 |
-| BI-14 | Reportes: serie fija "Salidas según el Excel 2026" y rótulo ambiguo "N cirugías · $X" | AUDITORIA_RENTABILIDAD | Recomendación de mejora | P3 | Alta | C-20 |
-| BI-15 | La especialidad (grupo) se decide por el nombre del cirujano | AUDITORIA_RENTABILIDAD | Riesgo potencial | P3 | Baja | C-15 |
-| BI-16 | La regla de reparto de aportes está en el código sin confirmación explícita de los socios | AUDITORIA_RENTABILIDAD | Recomendación de mejora | P3 | Media | C-05 |
-| BI-17 | Caja: "diferencia en pesos" ignora los dólares y se puede leer como resultado | AUDITORIA_RENTABILIDAD | Recomendación de mejora | P3 | Media | C-16 |
-| DAT-15 | Un `update` sobre un id inexistente crea un registro a medias | AUDITORIA_INTEGRIDAD_DATOS | Error comprobado | P3 | Baja | C-08 |
-| DAT-16 | Hora y autor los pone el celular; el servidor no expone su propia hora; `/api/backup` lo descarga cualquiera con la clave común | AUDITORIA_INTEGRIDAD_DATOS | Riesgo potencial | P3 | Media | C-01 |
-| DAT-17 | Migraciones sin versionar (`CREATE … IF NOT EXISTS`) | AUDITORIA_INTEGRIDAD_DATOS | Recomendación de mejora | P3 | Media | C-25 |
-| DAT-18 | Accesos de médicos: `DELETE` físico y sin autor (excepción a "nada se borra") | AUDITORIA_INTEGRIDAD_DATOS | Recomendación de mejora | P3 | Baja | C-09 |
-| FIN-17 | La fecha de las cargas depende del huso horario del celular | AUDITORIA_FINANCIERA | Riesgo potencial | P3 | Baja | C-28 |
-| FIN-18 | Una cirugía que pasa la medianoche no se puede cargar con horario (no cobra tiempo excedido) | AUDITORIA_FINANCIERA | Error comprobado | P3 | Baja | C-28 |
-| FIN-19 | El módulo incluye primero lo más barato (se cobra aparte lo más caro): regla no visible para los médicos | AUDITORIA_FINANCIERA | Recomendación de mejora | P3 | Alta | C-20 |
-| FIN-20 | Importación de Caja: dos movimientos iguales del mismo día se toman como uno | AUDITORIA_FINANCIERA | Riesgo potencial | P3 | Baja | C-14 |
-| FIN-21 | Pagos del historial importado aparecen como plata que entró en meses pasados y como movimiento de banco | AUDITORIA_FINANCIERA | Error comprobado | P3 | Media | C-14 |
-| FIN-23 | "Farmacia: consumo y cobro" agrupa por cirujano y no por la cuenta a la que se cobra | AUDITORIA_FINANCIERA | Error comprobado | P3 | Media | C-15 |
-| FUN-15 | Cierre de cirugía: se acepta "volvió" mayor que lo entregado | AUDITORIA_FUNCIONAL | Error comprobado | P3 | Baja | C-17 |
-| FUN-16 | Número de OC: se renumera después, en silencio, y el aviso mostró el número viejo | AUDITORIA_FUNCIONAL | Riesgo potencial | P3 | Baja | C-27 |
-| FUN-17 | Fechas futuras o raras aceptadas sin aviso; el año se muestra con 2 cifras | AUDITORIA_FUNCIONAL | Error comprobado | P3 | Media | C-08 |
-| FUN-18 | Mensajes y confirmaciones que confunden | AUDITORIA_FUNCIONAL | Recomendación de mejora | P3 | Media | C-30 |
-| FUN-19 | Búsqueda y listados: casos que todavía no encuentran o se cortan | AUDITORIA_FUNCIONAL | Error comprobado | P3 | Media | C-30 |
-| FUN-22 | "Generar código de acceso" anula el código anterior del médico sin pedir confirmación | AUDITORIA_FUNCIONAL | Error comprobado | P3 | Baja | C-15 |
-| INT-15 | Treelan: datos cargados a mano en el código e importación JSON sin esquema ni trazabilidad | AUDITORIA_INTEGRACIONES | Funcionalidad pendiente | P3 | Alta | C-29 |
-| RND-13 | `app.html` (431 KB) se baja entera, sin comprimir, en cada apertura | AUDITORIA_RENDIMIENTO | Recomendación de mejora | P3 | Alta | C-22 |
-| SEG-15 | El mapa del freno por IP crece sin límite (consumo de memoria) | AUDITORIA_SEGURIDAD | Vulnerabilidad confirmada | P3 | Baja | C-10, C-23 |
-| SEG-16 | CSRF: hoy lo frena SameSite=Lax, pero el servidor no valida Origin ni Content-Type; "Salir" se dispara desde otro sitio | AUDITORIA_SEGURIDAD | Riesgo potencial | P3 | Baja | C-10 |
-| SEG-17 | Portal médico: puede apuntar su ficha a cualquier blob, y lo que se ignora devuelve "hecho" | AUDITORIA_SEGURIDAD | Riesgo potencial | P3 | Baja | C-02 |
-| SEG-18 | Conexión a Postgres externo con TLS sin verificar certificado | AUDITORIA_SEGURIDAD | Riesgo potencial | P3 | Baja | C-10 |
-| STK-15 | Cambiar el IVA de un producto recalcula el costo de todas sus compras pasadas | AUDITORIA_FARMACIA_STOCK | Riesgo potencial | P3 | Baja | C-19 |
-| STK-16 | Valorización solo a "última compra", sin depósitos ni transferencias | AUDITORIA_FARMACIA_STOCK | Recomendación de mejora | P3 | Media | C-19 |
-| STK-17 | Lo que está bien (para no romperlo) | AUDITORIA_FARMACIA_STOCK | Recomendación de mejora | P3 | Baja | — |
-| TST-09 | Un JSON mal formado devuelve 500 "error del servidor" en vez de 400 | AUDITORIA_TESTING | Error comprobado | P3 | Baja | C-07 |
-| TST-10 | El portal del médico guarda parte de un envío aunque responda error | AUDITORIA_TESTING | Error comprobado | P3 | Baja | C-07 |
-| TST-13 | `pm()` convierte en silencio formatos ambiguos en otro monto | AUDITORIA_TESTING | Error comprobado | P3 | Baja | C-17 |
-| TST-15 | Una cirugía que cruza la medianoche queda "sin horario" y no se cobra el tiempo excedido | AUDITORIA_TESTING | Error comprobado | P3 | Baja | C-28 |
-| UX-11 | Las fichas del médico aparecen como "?" en Últimos registros y Movimientos | AUDITORIA_UX_UI | Error comprobado | P3 | Alta | C-30 |
-| UX-12 | Accesibilidad residual: chip de 40 px, campos sin etiqueta, Enter que no envía y foco que no acompaña los saltos | AUDITORIA_UX_UI | Recomendación de mejora | P3 | Media | C-30 |
-| UX-13 | El sistema de diseño se volvió a desordenar con los módulos nuevos | AUDITORIA_UX_UI | Riesgo potencial | P3 | Alta | C-30 |
-| UX-14 | Otra circulante: explicación de 5 renglones, lista mezclada con lo que no le toca y cabecera larga antes de los insumos | AUDITORIA_UX_UI | Recomendación de mejora | P3 | Alta | C-30 |
-
-STK-17 no figura en la tabla porque no es un problema: es la lista de lo que funciona bien en stock.
+| SEC2-01 | Con la clave común encendida (configuración por defecto) el servidor no restringe nada: todos leen y cambian todo | Vulnerabilidad confirmada | P0 | Sigue (SEG-01 / C-01), reducido: ya exis | D-01 | SEGURIDAD |
+| ARQ2-01 | Las cuentas de plata se siguen haciendo en cada celular: el servidor guarda el cierre sin poder comprobarlo | Error comprobado | P1 | Sigue (ARQ-02 y ARQ-06), con evidencia n | D-04 | ARQUITECTURA |
+| ARQ2-02 | Un cambio en el código cambia plata de semanas cerradas, y no queda dicho con qué reglas se cerró | Riesgo potencial | P1 | Nuevo (mecanismo del PR 52); es la forma | D-04 | ARQUITECTURA |
+| ARQ2-03 | Los celulares no saben que hay una versión nueva: siguen trabajando con reglas viejas | Error comprobado | P1 | Nuevo (la auditoría anterior lo menciona | D-10 | ARQUITECTURA |
+| ARQ2-04 | Publicar no tiene red: `main` es producción, sin ensayo, sin freno de las pruebas y con migraciones al arrancar | Riesgo potencial | P1 | Nuevo en este informe (el anterior no cu | D-10 | ARQUITECTURA |
+| ARQ2-05 | Los permisos están escritos dos veces y el servidor aplica menos de la mitad; la identidad sigue atada al nombre "Juan" | Error comprobado | P1 | Sigue (ARQ-02), parcialmente corregido.  | D-02 | ARQUITECTURA |
+| BI2-01 | El "resultado del mes" y la "pérdida a cubrir" siguen saliendo de un modelo que no lee lo liquidado, lo cobrado ni la caja | Error comprobado | P1 | Sigue (BI-01 y BI-10). Mejoró el aviso,  | D-08 | RENTABILIDAD |
+| BI2-02 | Dirección calcula con un módulo de oftalmología de $ 718.000 y la liquidación cobra $ 598.000; el tarifario de plástica está duplicado | Error comprobado | P1 | Sigue (BI-02). | D-08 | RENTABILIDAD |
+| BI2-03 | El semáforo se pone verde y las demás pestañas muestran cifras exactas con valores que salen del código | Error comprobado | P1 | Sigue en parte (BI-03: PARCIAL). | D-08 | RENTABILIDAD |
+| BI2-04 | Los meses pasados se recalculan con los gastos y márgenes de hoy | Error comprobado | P1 | Sigue (BI-05). | D-08 | RENTABILIDAD |
+| DAT2-01 | El backup de producción sigue sin evidencia: una sola copia, sin cifrar, sin alerta y sin prueba de restauración | Riesgo potencial | P1 | Sigue (DAT-02 y DAT-08; bloqueante C-04) | D-07 | INTEGRIDAD_DATOS |
+| DAT2-02 | Restaurar una copia: el instructivo no dice que hay que parar la app, y los celulares que vuelven tarde quedan con datos mezclados | Error comprobado | P1 | Sigue (DAT-07, parcial). La parte (a) es | D-07 | INTEGRIDAD_DATOS |
+| DAT2-03 | La validación del servidor viene apagada: guardó los 62 registros inválidos y el stock sigue quedando en "NaN" | Error comprobado | P1 | Sigue (DAT-05, parcial). | D-03 | INTEGRIDAD_DATOS |
+| DAT2-04 | Con dos pestañas abiertas sin conexión, una pisa la cola de la otra y un registro se pierde sin aviso | Error comprobado | P1 | Nuevo (el defecto existía; no se había p | D-14 | INTEGRIDAD_DATOS |
+| FIN2-01 | El cierre de semana o mes no congela la plata: la cuenta corriente, el PDF y el portal siguen usando lo recalculado | Error comprobado | P1 | Sigue en parte (FIN-11): hay cierre, per | D-04 | FINANCIERA |
+| FIN2-02 | Lo que se carga o se anula con fecha anterior al último arqueo no mueve el saldo; solo una pantalla avisa y el mes sigue «Conciliado» | Error comprobado | P1 | Sigue en parte (FIN-07): se corrigió sol | D-06 | FINANCIERA |
+| FIN2-03 | Con usuarios personales, una circulante puede cambiar por fuera de la pantalla lo que se cobra y a quién; cualquier perfil puede cambiar el costo; se aceptan montos inválidos | Vulnerabilidad confirmada | P1 | Nuevo (la auditoría anterior lo señaló c | D-02 | FINANCIERA |
+| INT2-01 | Xubio puede recibir dos veces la misma factura de compra | Error comprobado | P1 | Nuevo (PR 46) | D-09 | INTEGRACIONES |
+| INT2-02 | Cualquier usuario envía a Xubio, incluso "solo lectura"; el autor se puede falsear y el historial queda sin firma | Vulnerabilidad confirmada | P1 | Nuevo | D-02 | INTEGRACIONES |
+| INT2-06 | Treelan: usuario y clave viajan sin cifrar por Internet | Vulnerabilidad confirmada | P1 | Nuevo (PR posterior a la auditoría) | D-16 | INTEGRACIONES |
+| INT2-13 | Importar el mismo Excel de caja desde dos celulares duplica los movimientos | Error comprobado | P1 | Sigue (INT-02) | D-15 | INTEGRACIONES |
+| INT2-14 | La importación descarta en silencio un movimiento legítimo igual a otro, y acepta médicos que no existen | Error comprobado | P1 | Sigue (INT-03) | D-15 | INTEGRACIONES |
+| INT2-17 | API propia: sin versión ni contrato; el servidor todavía acepta datos sin sentido y referencias rotas | Error comprobado | P1 | Sigue (INT-05, INT-06; parcial) | D-03 | INTEGRACIONES |
+| INT2-18 | Identificadores: médicos y productos siguen sin id propio; el padrón de proveedores quedó a mitad de camino | Riesgo potencial | P1 | Sigue (INT-07, parcial) | D-17 | INTEGRACIONES |
+| INT2-20 | Facturación electrónica (ARCA): falta la estructura; el "cierre" no alcanza como base de una factura | Funcionalidad pendiente | P1 | Sigue (INT-08, parcial) | D-17 | INTEGRACIONES |
+| PERF2-01 | Al abrir en un celular nuevo, la app baja los mismos datos varias veces a la vez | Error comprobado | P1 | Nuevo (el código ya existía; no se había | D-11 | RENDIMIENTO |
+| PERF2-02 | Inicio, Caja y Control de stock se vuelven inutilizables con el paso del tiempo; cada cambio ajeno congela la pantalla | Error comprobado | P1 | Sigue (RND-03). Solo se sacó `anomalos`  | D-11 | RENDIMIENTO |
+| PERF2-03 | La página y los datos viajan sin comprimir, y la página no se guarda en el celular | Error comprobado | P1 | Sigue (RND-06 y RND-13). La página creci | D-11 | RENDIMIENTO |
+| PERF2-04 | El disco de 1 GB se puede llenar en meses: fotos e historial dentro de la base, sin limpieza ni alarma | Riesgo potencial | P1 | Sigue (RND-07), parcial: se agregó la cu | D-11 | RENDIMIENTO |
+| PERF2-05 | Disponibilidad: un solo servidor, una sola base, sin monitoreo ni alertas, y recuperación manual | Riesgo potencial | P1 | Sigue (RND-12), parcial: ahora existe el | D-07 | RENDIMIENTO |
+| QA2-01 | Una cirugía cerrada se reabre y se pisa desde otro celular que tenía la carga abierta | Error comprobado | P1 | Sigue (FUN-02). Coincide con STK2-01. | D-05 | FUNCIONAL |
+| QA2-02 | "Apagar la clave del equipo" deja a todos afuera si nadie tiene clave personal | Error comprobado | P1 | Nuevo (función agregada en el PR 43) | D-01 | FUNCIONAL |
+| SEC2-02 | Apagar la clave común sin que Dirección tenga clave personal deja a toda la clínica afuera | Error comprobado | P1 | Nuevo (introducido por los PR de usuario | D-01 | SEGURIDAD |
+| SEC2-03 | Con la clave apagada, cualquier perfil cambia stock, libro de psicotrópicos y cirugías ajenas, y anula lo de otro en dos pasos | Vulnerabilidad confirmada | P1 | Sigue (resto de SEG-01). Coincide con ST | D-02 | SEGURIDAD |
+| SEC2-04 | La clave de Dirección es una sola: con ella, una circulante o el usuario de solo lectura bajan toda la base y generan códigos de médicos | Vulnerabilidad confirmada | P1 | Sigue (SEG-14), agravado en un punto: ah | D-02 | SEGURIDAD |
+| SEC2-05 | Una circulante hace que un médico vea pacientes y cuenta de otro médico | Vulnerabilidad confirmada | P1 | Sigue (SEG-09), parcial: se cerró la cre | D-02 | SEGURIDAD |
+| SEC2-06 | Cualquier usuario, incluso solo lectura, envía facturas a Xubio con firma ajena y sin rastro | Vulnerabilidad confirmada | P1 | Nuevo (PR 46). Coincide con INT2-02 y DA | D-02 | SEGURIDAD |
+| SEC2-07 | Jefa o Administración pueden mandar un mail de la clínica con cualquier PDF a cualquier casilla | Vulnerabilidad confirmada | P1 | Sigue (SEG-03), parcial. Ver también INT | D-02 | SEGURIDAD |
+| STK2-01 | Guardar "lo usado" después del cierre reabre la cirugía y descuenta todo el canasto | Error comprobado | P1 | Sigue (STK-02), corregido solo cuando el | D-05 | FARMACIA_STOCK |
+| STK2-02 | Con la clave común apagada, un perfil sin permiso puede cambiar el stock salteando la pantalla | Vulnerabilidad confirmada | P1 | Sigue en parte (C-01: los permisos del s | D-02 | FARMACIA_STOCK |
+| STK2-03 | Lotes y vencimientos: no hay stock por lote, ni "primero lo que vence primero", ni aviso de vencido | Error comprobado | P1 | Sigue (STK-04) | D-13 | FARMACIA_STOCK |
+| STK2-04 | No se puede saber qué lote recibió cada paciente (trazabilidad) | Funcionalidad pendiente | P1 | Sigue (STK-06) | D-13 | FARMACIA_STOCK |
+| TST2-01 | Las pruebas no frenan nada: la rama principal no está protegida y Render publica aunque fallen | Riesgo potencial | P1 | Sigue (TST-01, la parte de "bloquear el  | D-10 | TESTING |
+| TST2-02 | La batería da por bueno "permisos en el servidor" mirando 7 de 20 tipos y una sola forma de escribir | Error comprobado | P1 | Sigue (TST-02, parcial) | D-02 | TESTING |
+| TST2-03 | Reglas rotas a propósito que la batería no detecta (mutaciones que sobreviven) | Error comprobado | P1 | Nuevo | D-10 | TESTING |
+| UX2-01 | Apagar la clave del equipo no avisa quién queda afuera, y un doble toque la apaga | Error comprobado | P1 | Nuevo (pantalla de los PR 41–53) | D-01 | UX_UI |
+| UX2-02 | Un registro rechazado se sigue viendo como guardado y no hay dónde ver "lo que no se guardó" | Error comprobado | P1 | Nuevo (la cola que aparta registros es d | D-12 | UX_UI |
+| ARQ2-06 | Toda la base viaja a cada celular y todo se recalcula; con red lenta la app pide lo mismo varias veces | Error comprobado | P2 | Sigue (ARQ-04, ARQ-14, ARQ-15). Lo de lo |  | ARQUITECTURA |
+| ARQ2-07 | Un registro mal formado ya no traba todo, pero apaga 6 pantallas y deja el stock viejo sin decir cuál es | Error comprobado | P2 | Sigue (ARQ-03), parcialmente corregido.  |  | ARQUITECTURA |
+| ARQ2-08 | La validación del servidor es una segunda copia de las reglas, cubre 13 de 36 tipos, viene apagada y ya no coincide con la página | Error comprobado | P2 | Nuevo (código del PR 48). Relacionado: S |  | ARQUITECTURA |
+| ARQ2-09 | El archivo único sigue creciendo: 469 KB, 365 funciones, nombres de 1 a 3 letras y un servidor con una función de 380 líneas | Riesgo potencial | P2 | Sigue (ARQ-07), parcialmente corregido ( |  | ARQUITECTURA |
+| ARQ2-10 | Modelo de datos: 36 tipos en una tabla, cero claves y vínculos por nombre; historial y fotos crecen dentro de la misma base de 1 GB | Riesgo potencial | P2 | Sigue (ARQ-05). Relacionado: DAT2-08, DA |  | ARQUITECTURA |
+| ARQ2-11 | Catálogo, precios y reglas siguen escritos dentro del programa | Riesgo potencial | P2 | Sigue (ARQ-10, ARQ-19). |  | ARQUITECTURA |
+| ARQ2-12 | Los errores siguen sin llegar a nadie: sin registro central, sin alertas, con fallas calladas | Riesgo potencial | P2 | Sigue (ARQ-11), parcialmente corregido.  |  | ARQUITECTURA |
+| ARQ2-13 | Deuda nueva de los PR 41 a 53: dos modos de funcionamiento y funciones nuevas por fuera del camino común | Riesgo potencial | P2 | Nuevo. Relacionado: INT2-01, INT2-02, SE |  | ARQUITECTURA |
+| ARQ2-17 | La facturación electrónica todavía no tiene dónde apoyarse | Funcionalidad pendiente | P2 | Sigue (ARQ-13), parcialmente avanzado. R |  | ARQUITECTURA |
+| BI2-05 | Dirección y Reportes no leen los meses cerrados: cambian después del cierre | Error comprobado | P2 | Nuevo (los cierres llegaron con los PR 4 | D-04 | RENTABILIDAD |
+| BI2-06 | Aportes: cuando la cuenta de cirugías sale de la agenda de Treelan, compara pedazos de palabras | Error comprobado | P2 | Sigue en parte (BI-04: PARCIAL). |  | RENTABILIDAD |
+| BI2-07 | Caja: la "diferencia en pesos" suma los aportes de los socios y cuenta cheques sin acreditar | Error comprobado | P2 | Sigue en parte (BI-17: PARCIAL). | D-08 | RENTABILIDAD |
+| BI2-08 | Reportes: el "total a facturar por médico" no coincide con la Liquidación | Error comprobado | P2 | Sigue (BI-07). | D-08 | RENTABILIDAD |
+| BI2-09 | Insumos: el "% que absorbe el módulo" mezcla bases y los rótulos dicen "cobrado" donde es "liquidado" | Error comprobado | P2 | Sigue (BI-08). Los textos desactualizado |  | RENTABILIDAD |
+| BI2-10 | Dirección acepta cualquier valor: cobranza de 900 %, cantidades negativas, texto en un monto | Error comprobado | P2 | Sigue (BI-12). |  | RENTABILIDAD |
+| BI2-11 | El "impuesto parejo sobre lo cobrado" baja el precio mínimo en vez de subirlo, y no toca el margen | Error comprobado | P2 | Sigue (BI-09). |  | RENTABILIDAD |
+| BI2-12 | La "parte del cobro que lleva IVA" está en dos lugares con efecto opuesto, y los gastos fijos no dicen si van con o sin IVA | Error comprobado | P2 | Nuevo. |  | RENTABILIDAD |
+| BI2-13 | "Stock para el balance" valúa con otro criterio que el costo de la app | Error comprobado | P2 | Nuevo. Tema compartido con Farmacia y st |  | RENTABILIDAD |
+| BI2-15 | Faltan las herramientas básicas de análisis: comparación entre períodos, inflación, centros de costo, presupuesto | Funcionalidad pendiente | P2 | Sigue (BI-13). |  | RENTABILIDAD |
+| BI2-20 | Los datos del tablero no registran quién los cargó, cualquier perfil con la clave de Dirección los puede cambiar y un segundo director no ve el tablero | Riesgo potencial | P2 | Nuevo (los usuarios personales llegaron  |  | RENTABILIDAD |
+| DAT2-05 | Si se pierde una respuesta del servidor, el celular dice "No se guardó" de una cirugía que sí se guardó | Error comprobado | P2 | Regresión (aparece con la regla "set sob | D-14 | INTEGRIDAD_DATOS |
+| DAT2-06 | Aun con la validación en "rechazar", pasan 44 de 62 registros inválidos | Error comprobado | P2 | Sigue (DAT-05 y DAT-15). | D-03 | INTEGRIDAD_DATOS |
+| DAT2-07 | Con `update` se puede reescribir cualquier campo de cualquier registro, incluso el autor, la hora y los registros anulados | Error comprobado | P2 | Sigue (DAT-06, parcial). | D-02 | INTEGRIDAD_DATOS |
+| DAT2-08 | El servidor acepta registros huérfanos y duplicados de negocio; las relaciones siguen siendo por nombre | Error comprobado | P2 | Sigue (DAT-11 y DAT-14). | D-03 | INTEGRIDAD_DATOS |
+| DAT2-09 | Cierres de semana: pueden quedar dos cierres vivos del mismo período y un cierre guardado se puede modificar | Error comprobado | P2 | Nuevo (función del PR 52). | D-04 | INTEGRIDAD_DATOS |
+| DAT2-10 | El control de escrituras simultáneas depende de lo que declare el celular; y dos cargas distintas de una lista vacía se suman | Error comprobado | P2 | Nuevo (mecanismo del PR 48). El pisado s |  | INTEGRIDAD_DATOS |
+| DAT2-11 | "Enviar a Xubio" puede mandar dos veces la misma factura, lo puede usar cualquier perfil y no deja registro de quién fue | Error comprobado | P2 | Nuevo (función del PR 46). | D-09 | INTEGRIDAD_DATOS |
+| DAT2-12 | Los flujos de varias escrituras no viajan juntos: un corte deja la operación a medias | Error comprobado | P2 | Sigue (DAT-10). |  | INTEGRIDAD_DATOS |
+| DAT2-13 | Historial de cambios: mejoró mucho, pero tiene huecos, no tiene pantalla, crece sin límite y cualquiera puede llenarlo | Error comprobado | P2 | Sigue (DAT-06 y DAT-18, parciales). `/ap |  | INTEGRIDAD_DATOS |
+| DAT2-14 | La "copia de seguridad completa en JSON" no es completa y no tiene cómo restaurarse | Error comprobado | P2 | Sigue (DAT-02, la parte del JSON). El ac | D-07 | INTEGRIDAD_DATOS |
+| DAT2-15 | La fecha y la hora de cada registro las pone el celular; el servidor no las controla ni muestra la suya | Error comprobado | P2 | Sigue (DAT-16, parcial). |  | INTEGRIDAD_DATOS |
+| DAT2-16 | Archivos (fotos y PDF): quedan huérfanos, los registros pueden apuntar a archivos que no existen y todo vive en un disco de 1 GB | Error comprobado | P2 | Sigue (DAT-13, parcial: se agregó la cuo |  | INTEGRIDAD_DATOS |
+| DAT2-17 | Todos los saldos se calculan en cada navegador y no hay control de versión de la app | Riesgo potencial | P2 | Nuevo en este informe. | D-04 | INTEGRIDAD_DATOS |
+| FIN2-04 | Un cheque o e-cheq cuya fecha de cobro es anterior al último arqueo no baja el banco y no avisa; y hay un aviso que dice lo contrario de lo que pasa | Error comprobado | P2 | Nuevo (función nueva de cheques por acre | D-06 | FINANCIERA |
+| FIN2-05 | Facturas en dólares: el pago no admite moneda ni cotización, y la diferencia de cambio queda como «pago de más» que baja la deuda con el proveedor | Error comprobado | P2 | Nuevo (las facturas en dólares son funci |  | FINANCIERA |
+| FIN2-06 | Saldos a favor con proveedores que no se ven, y dos pantallas que dan totales distintos | Error comprobado | P2 | Sigue en parte (FIN-03: pagos de más) y  |  | FINANCIERA |
+| FIN2-07 | Notas de crédito sin factura asociada, y Excel de facturas que no sirve directo como Libro IVA Compras | Riesgo potencial | P2 | Nuevo |  | FINANCIERA |
+| FIN2-08 | La factura acepta un detalle de IVA incoherente y un CUIT inválido | Error comprobado | P2 | Nuevo (el detalle de impuestos es funció |  | FINANCIERA |
+| FIN2-09 | Dos cierres de la misma semana duplican el ajuste | Error comprobado | P2 | Nuevo | D-04 | FINANCIERA |
+| FIN2-10 | Sueldos: el descuento de adelanto se pierde si el sueldo va solo en sobre, y un adelanto se guarda aunque el aviso diga que no corresponde | Error comprobado | P2 | Sigue (FIN-10) |  | FINANCIERA |
+| FIN2-11 | El mismo pago de un médico se puede cargar dos veces sin aviso | Error comprobado | P2 | Sigue (FIN-12) |  | FINANCIERA |
+| FIN2-12 | El Excel de Caja pierde centavos, suma lo anulado y, si se vuelve a importar, duplica todo y pasa los dólares a pesos | Error comprobado | P2 | Sigue en parte (FIN-09: el Excel ahora t |  | FINANCIERA |
+| FIN2-23 | Definiciones pendientes de directores y contador (no son errores de la app) | Funcionalidad pendiente | P2 | Sigue (FIN-06, FIN-15, FIN-19, FIN-22):  |  | FINANCIERA |
+| INT2-03 | Una factura en dólares se manda a Xubio como factura en pesos | Error comprobado | P2 | Nuevo | D-09 | INTEGRACIONES |
+| INT2-04 | Lo que cambia después de enviar no llega a Xubio y nadie lo concilia | Error comprobado | P2 | Nuevo | D-09 | INTEGRACIONES |
+| INT2-05 | Xubio: se envía sin validar los datos fiscales y con supuestos fijos | Error comprobado | P2 | Nuevo | D-09 | INTEGRACIONES |
+| INT2-07 | Treelan: se guarda el texto libre de la agenda, fuera del backup, y un cambio de formato borra días en silencio | Riesgo potencial | P2 | Nuevo (reemplaza a INT-15) | D-16 | INTEGRACIONES |
+| INT2-08 | Mail de liquidación: duplicados, envíos sin registro y fallos que no quedan anotados | Error comprobado | P2 | Sigue (INT-10, parcial) |  | INTEGRACIONES |
+| INT2-09 | El mail puede salir a una casilla distinta de la que muestra la pantalla | Error comprobado | P2 | Nuevo |  | INTEGRACIONES |
+| INT2-10 | La liquidación que se envía la arma el navegador y no queda atada al cierre | Riesgo potencial | P2 | Sigue (INT-10 d) | D-04 | INTEGRACIONES |
+| INT2-11 | Lectura de facturas con IA: cualquier perfil gasta, no hay registro de uso ni aviso de que la foto sale a un tercero | Vulnerabilidad confirmada | P2 | Sigue (INT-11) |  | INTEGRACIONES |
+| INT2-12 | El QR de ARCA se acepta sin validar emisor, receptor, CAE ni tipo | Error comprobado | P2 | Sigue (INT-12) |  | INTEGRACIONES |
+| INT2-15 | La planilla que exporta Caja no vuelve a entrar igual: pierde centavos, convierte dólares en pesos y se duplica | Error comprobado | P2 | Nuevo | D-15 | INTEGRACIONES |
+| INT2-16 | Los CSV que exporta la app no neutralizan fórmulas y Facturas sale con punto decimal | Vulnerabilidad confirmada | P2 | Nuevo |  | INTEGRACIONES |
+| INT2-19 | Portal del médico: recibe el registro interno completo y puede cargar un CUIT inválido sin aprobación | Riesgo potencial | P2 | Nuevo |  | INTEGRACIONES |
+| PERF2-06 | Una escritura lenta frena a todos: el candado global más un pool de 5 conexiones bloquea también las lecturas y hace fallar `/healthz` | Error comprobado | P2 | Nuevo (el candado es de la etapa 1). | D-11 | RENDIMIENTO |
+| PERF2-07 | `/api/backup` arma toda la base en memoria: varias descargas juntas matan el servidor | Error comprobado | P2 | Sigue (RND-08), parcial: ahora pide Dire | D-07 | RENDIMIENTO |
+| PERF2-08 | La copia local se reescribe entera en cada cambio | Error comprobado | P2 | Nuevo (viene del arreglo de RND-01; lo s | D-11 | RENDIMIENTO |
+| PERF2-09 | El portal de médicos recorre toda la tabla en cada consulta de 5 segundos | Error comprobado | P2 | Sigue (RND-09). |  | RENDIMIENTO |
+| PERF2-10 | Si la base de datos está caída, la app ni siquiera abre, aunque el celular tenga todo guardado | Error comprobado | P2 | Nuevo. |  | RENDIMIENTO |
+| QA2-03 | Un doble toque rápido se saltea todas las confirmaciones de "tocá de nuevo" | Error comprobado | P2 | Nuevo (debilita la corrección de FUN-05  | D-12 | FUNCIONAL |
+| QA2-04 | Un solo registro incompleto deja sin pantalla a Compras, al Inicio o a Control de stock | Error comprobado | P2 | Sigue en parte (FUN-01). Relacionado con | D-03 | FUNCIONAL |
+| QA2-05 | Las importaciones cargan fechas imposibles y montos mal leídos | Error comprobado | P2 | Nuevo (las importaciones no se habían au | D-03 | FUNCIONAL |
+| QA2-06 | Crear un usuario con el mismo nombre en otra mayúscula bloquea el ingreso del original | Error comprobado | P2 | Nuevo (PR 43) |  | FUNCIONAL |
+| QA2-07 | El cierre de semana no congela lo que ve el médico, y muestra la fecha de cierre un día después | Error comprobado | P2 | Nuevo (PR 52). Ver también DAT2-09. | D-04 | FUNCIONAL |
+| QA2-08 | Reportes muestra un "total a facturar por médico" distinto del de Liquidación | Error comprobado | P2 | Nuevo | D-08 | FUNCIONAL |
+| QA2-09 | En un celular compartido, lo que una persona dejó sin enviar sale con el nombre de la siguiente | Error comprobado | P2 | Nuevo | D-14 | FUNCIONAL |
+| QA2-10 | Caja: los pases entre cuentas no avisan del arqueo del mismo día ni del saldo negativo | Error comprobado | P2 | Sigue en parte (FUN-04) |  | FUNCIONAL |
+| QA2-11 | El aviso de "médico parecido" falta en tres lugares que crean cuentas nuevas | Error comprobado | P2 | Sigue en parte (FUN-21) |  | FUNCIONAL |
+| QA2-12 | Cantidades: siguen aceptándose de más, en negativo o ignoradas en silencio | Error comprobado | P2 | Sigue (FUN-10, FUN-11, FUN-12, FUN-14, F |  | FUNCIONAL |
+| QA2-13 | Fechas: se aceptan futuras, de años imposibles, vencimientos pasados y facturas sin fecha | Error comprobado | P2 | Sigue (FUN-13, FUN-17) |  | FUNCIONAL |
+| SEC2-08 | Clave común, Dirección y portal médico: "Salir" no corta la sesión y dura 180 días | Vulnerabilidad confirmada | P2 | Sigue (SEG-04), parcial: corregido para  |  | SEGURIDAD |
+| SEC2-09 | Se puede dejar afuera a una persona 15 minutos sabiendo su nombre; el login delata qué usuarios existen | Vulnerabilidad confirmada | P2 | Nuevo (resto de SEG-05, que quedó correg |  | SEGURIDAD |
+| SEC2-10 | La firma `por` se puede falsear con `create` y `update`; quien puede escribir plata cambia montos ya guardados sin motivo | Vulnerabilidad confirmada | P2 | Sigue (SEG-06), parcial. Coincide con DA | D-02 | SEGURIDAD |
+| SEC2-11 | Historial: huecos (accesos, backup, Xubio, códigos), sin pantalla, y cualquiera puede llenarlo | Vulnerabilidad confirmada | P2 | Sigue (SEG-06), parcial y muy mejorado.  |  | SEGURIDAD |
+| SEC2-12 | En el celular queda la copia de datos después de "Salir" | Vulnerabilidad confirmada | P2 | Sigue (SEG-07), parcial. El punto 4 (col |  | SEGURIDAD |
+| SEC2-13 | Los perfiles sin permiso de precios reciben igual precios de módulos y costos | Vulnerabilidad confirmada | P2 | Sigue (resto de SEG-01) |  | SEGURIDAD |
+| SEC2-14 | Backups: el archivo sale sin cifrar con huellas de claves y sesiones; el JSON de la app es incompleto | Riesgo potencial | P2 | Sigue (SEG-12), parcial |  | SEGURIDAD |
+| SEC2-15 | Archivos: no se mira el contenido, cualquier perfil lee cualquier archivo, y la cuota alcanza para llenar el disco | Riesgo potencial | P2 | Sigue (SEG-08), parcial. C-02 corregido. |  | SEGURIDAD |
+| SEC2-17 | Lectura de facturas con IA: cualquier perfil gasta y no hay tope diario | Riesgo potencial | P2 | Sigue (SEG-11). Coincide con INT2-11 |  | SEGURIDAD |
+| SEC2-18 | Datos personales y de salud (Ley 25.326 / 26.529): brechas que siguen | Recomendación de mejora | P2 | Sigue (SEG-13) |  | SEGURIDAD |
+| STK2-05 | La validación del servidor está mal armada para los ajustes: en modo estricto rechaza todas las roturas, bajas y conteos | Error comprobado | P2 | Nuevo (código de la etapa 1) | D-03 | FARMACIA_STOCK |
+| STK2-06 | "Stock para el balance" no coincide con Stock: toma precios estimados y el IVA de hoy | Error comprobado | P2 | Regresión (aparece con el cambio de cost |  | FARMACIA_STOCK |
+| STK2-07 | Se puede consumir más de lo que hay: stock negativo sin aviso | Error comprobado | P2 | Sigue (STK-07) |  | FARMACIA_STOCK |
+| STK2-08 | Anular un ingreso ya consumido deja el stock negativo sin aviso | Error comprobado | P2 | Sigue (STK-08) |  | FARMACIA_STOCK |
+| STK2-09 | Recepción de órdenes: de más, dos veces y sobre órdenes anuladas | Error comprobado | P2 | Sigue (STK-11) para (a); Nuevo para (b), |  | FARMACIA_STOCK |
+| STK2-10 | Costo de lo comprado por orden: quedó a medias | Error comprobado | P2 | Sigue en parte (STK-05) |  | FARMACIA_STOCK |
+| STK2-11 | Un conteo hecho con datos viejos deja el stock mal | Error comprobado | P2 | Sigue (STK-10) |  | FARMACIA_STOCK |
+| STK2-12 | El libro de psicotrópicos y estupefacientes no sirve como registro oficial | Riesgo potencial | P2 | Sigue (STK-12); (b) y el reparto 0,33 so | D-13 | FARMACIA_STOCK |
+| STK2-13 | No hay unidad de medida ni presentaciones (caja, ampolla, frasco) | Riesgo potencial | P2 | Sigue (STK-09) |  | FARMACIA_STOCK |
+| STK2-14 | El catálogo sigue fijo en el código: no se puede dar de alta un producto | Funcionalidad pendiente | P2 | Sigue (STK-14) | D-17 | FARMACIA_STOCK |
+| STK2-15 | Los cortes por fecha usan la hora de Londres (UTC), no la de Argentina | Error comprobado | P2 | Sigue (STK-13) | D-18 | FARMACIA_STOCK |
+| STK2-16 | En el modo por defecto el servidor acepta cantidades inválidas y el stock se rompe en pantalla | Riesgo potencial | P2 | Nuevo (relacionado con C-08, validación) | D-03 | FARMACIA_STOCK |
+| STK2-17 | No hay conteo ciego ni rutina de conteo: el "Conteo del día" está apagado | Funcionalidad pendiente | P2 | Nuevo (antes solo se había leído el códi |  | FARMACIA_STOCK |
+| TST2-04 | La batería nunca corre en modo "rechazar": al activarlo fallan 3 pruebas oficiales y los huecos de la validación no se ven | Error comprobado | P2 | Nuevo (la validación es de la etapa 1) | D-03 | TESTING |
+| TST2-05 | Todas las pruebas por pantalla entran con la clave común: el modo con usuario personal no se prueba de punta a punta | Riesgo potencial | P2 | Nuevo |  | TESTING |
+| TST2-06 | Una prueba oficial pasa con la pantalla rota (falso verde en TST-12) | Error comprobado | P2 | Nuevo (sobre la prueba de TST-12) |  | TESTING |
+| TST2-07 | Un solo registro de cirugía incompleto, que el servidor acepta sin aviso, deja sin Control, Farmacia y Reportes a jefa, Administración y Dirección | Error comprobado | P2 | Sigue (TST-12, mismo patrón en otras pan | D-03 | TESTING |
+| TST2-08 | Caja y cierres: las reglas nuevas de la etapa 2 tienen prueba del caso feliz y no de los casos donde hoy fallan | Error comprobado | P2 | Nuevo (funciones de la etapa 2) |  | TESTING |
+| TST2-09 | Integraciones, backup y carga: ninguna prueba | Riesgo potencial | P2 | Nuevo (Xubio y Treelan son posteriores); |  | TESTING |
+| TST2-10 | La lógica de negocio sigue sin poder probarse ni medirse fuera de un navegador | Recomendación de mejora | P2 | Sigue (TST-16) |  | TESTING |
+| UX2-03 | Las confirmaciones son un cartel de 2,6 segundos que corta el texto, y el botón queda armado sin límite | Error comprobado | P2 | Nuevo en esta forma. Relacionado con P13 | D-12 | UX_UI |
+| UX2-04 | Recibir una orden: el precio por renglón no se confirma, mezcla "con IVA" y "sin IVA" y acepta cualquier valor | Error comprobado | P2 | Nuevo (precio por renglón de los PR 41–5 |  | UX_UI |
+| UX2-05 | Sin wifi, al reabrir la app queda "Conectando…" para siempre | Error comprobado | P2 | Sigue (UX-12 punto 6 y nota de P14) |  | UX_UI |
+| UX2-06 | Usuarios y permisos e ingreso: desvío de 9 toques, clave sin "copiar", lista repetida y campos sin etiqueta | Recomendación de mejora | P2 | Nuevo (PR 41–53). El Enter en la clave d |  | UX_UI |
+| UX2-07 | Nota de crédito y factura en dólares: la nota de crédito está escondida y en la lista parece una factura pagada | Recomendación de mejora | P2 | Nuevo (PR 41–53); el formulario lejos si |  | UX_UI |
+| UX2-08 | Entrada de caja con médico parecido: sugiere otros nombres y crea la cuenta nueva al segundo toque | Error comprobado | P2 | Nuevo en esta forma (el aviso es de los  |  | UX_UI |
+| UX2-09 | Saldos y arqueo: los saldos quedan debajo de 830 px de pestañas y resumen, y la conciliación no tiene un botón propio | Recomendación de mejora | P2 | Sigue (UX-04) en la estructura; nuevo en |  | UX_UI |
+| UX2-10 | Listas muy largas sin paginar y acción principal lejos (Pagar facturas, balance, vencimientos, compras) | Recomendación de mejora | P2 | Sigue (UX-03, UX-06, UX-10) |  | UX_UI |
+| ARQ2-14 | Tres memorias dependen de que la lista de registros se reemplace entera: funciona hoy, pero es un contrato que nadie escribió | Recomendación de mejora | P3 | Nuevo (PR 50, 52, 53). |  | ARQUITECTURA |
+| ARQ2-15 | Código y textos que quedaron viejos: avisos que ya no son ciertos, piezas sin uso y documentación desfasada | Recomendación de mejora | P3 | Nuevo en parte; `mesTxt` y el conteo apa |  | ARQUITECTURA |
+| ARQ2-16 | Deuda heredada sin cambios: portal médico con la app entera, hora del celular y redondeos dispersos | Recomendación de mejora | P3 | Sigue (ARQ-16, ARQ-17, ARQ-18). Relacion |  | ARQUITECTURA |
+| BI2-14 | Detalles que quedan del costo con historia: cirugías cargadas tarde, productos sin compras previas | Error comprobado | P3 | Resto de BI-06 (que quedó CORREGIDO en l |  | RENTABILIDAD |
+| BI2-16 | "Cuándo se llega" proyecta con una recta y el texto de la tendencia está mal redactado | Recomendación de mejora | P3 | Sigue (BI-11). |  | RENTABILIDAD |
+| BI2-17 | Reportes: serie fija "según el Excel 2026" y rótulo ambiguo "N cirugías · $" | Recomendación de mejora | P3 | Sigue (BI-14). |  | RENTABILIDAD |
+| BI2-18 | La especialidad de una cirugía se decide por el nombre del cirujano | Riesgo potencial | P3 | Sigue (BI-15). |  | RENTABILIDAD |
+| BI2-19 | La regla de reparto de aportes sigue sin confirmar y deja casos sin resolver | Funcionalidad pendiente | P3 | Sigue (BI-16), pendiente de directores. |  | RENTABILIDAD |
+| DAT2-18 | Si el almacenamiento chico del celular está lleno, la cola sin conexión no se guarda y la app dice que sí | Error comprobado | P3 | Sigue (resto de DAT-01). | D-14 | INTEGRIDAD_DATOS |
+| DAT2-19 | La base no tiene ninguna restricción propia, las migraciones no llevan versión y volver a una versión vieja del servidor desarma las protecciones | Recomendación de mejora | P3 | Sigue (DAT-17 y DAT-18). |  | INTEGRIDAD_DATOS |
+| FIN2-13 | Ajustes que confunden: el mismo ajuste sale en la liquidación semanal y en la mensual, y unir dos nombres genera ajustes por todo lo cerrado | Riesgo potencial | P3 | Nuevo |  | FINANCIERA |
+| FIN2-14 | Cobro en Caja con el nombre del médico escrito distinto: ahora avisa, pero al segundo toque abre otra cuenta | Riesgo potencial | P3 | Sigue en parte (FIN-05) |  | FINANCIERA |
+| FIN2-15 | Costos de insumos: detalles que mueven el costo sin que nadie lo decida | Riesgo potencial | P3 | Sigue en parte (FIN-13) y nuevo |  | FINANCIERA |
+| FIN2-16 | Lectura de montos: la coma como separador de miles da un monto mil veces menor | Riesgo potencial | P3 | Sigue (FIN-16) |  | FINANCIERA |
+| FIN2-17 | La fecha de carga depende del huso horario del aparato, y una cirugía que pasa la medianoche no cobra tiempo excedido | Error comprobado | P3 | Sigue (FIN-17 y FIN-18) |  | FINANCIERA |
+| FIN2-18 | Cheques: tres detalles de criterio (mes de la salida, cheques de terceros en mano, fechas futuras) | Recomendación de mejora | P3 | Nuevo (FIN-08 quedó corregido en lo prin |  | FINANCIERA |
+| FIN2-19 | Pagos con forma «Otro» y cobros en dólares por transferencia: figuran en una cuenta que no es | Riesgo potencial | P3 | Nuevo |  | FINANCIERA |
+| FIN2-20 | Importaciones: dos movimientos iguales del mismo día se cargan como uno, y los pagos del historial aparecen en la Caja de meses viejos | Error comprobado | P3 | Sigue (FIN-20 y FIN-21) |  | FINANCIERA |
+| FIN2-21 | El valor de la hora de tiempo excedido no queda guardado en cada cirugía | Riesgo potencial | P3 | Nuevo |  | FINANCIERA |
+| FIN2-22 | «Farmacia: consumo y cobro» agrupa por cirujano y no por la cuenta a la que se cobra | Error comprobado | P3 | Sigue (FIN-23) |  | FINANCIERA |
+| INT2-21 | Las integraciones no tienen pruebas automáticas ni un mecanismo común de salida | Recomendación de mejora | P3 | Nuevo |  | INTEGRACIONES |
+| PERF2-11 | El login con clave personal frena a todo el servidor mientras calcula | Error comprobado | P3 | Nuevo (los usuarios personales son de la |  | RENDIMIENTO |
+| PERF2-12 | Sin apagado ordenado y sin limpieza de sesiones | Recomendación de mejora | P3 | Nuevo. |  | RENDIMIENTO |
+| QA2-14 | Stock mínimo: el doble toque en "Aprobar" aprueba también el producto de abajo | Error comprobado | P3 | Nuevo |  | FUNCIONAL |
+| QA2-15 | Padrón de proveedores: CUIT inválidos aceptados y nombres casi iguales duplicados | Error comprobado | P3 | Nuevo (PR 53) |  | FUNCIONAL |
+| QA2-16 | Un registro rechazado se sigue viendo como guardado y el encabezado dice "todo guardado" | Error comprobado | P3 | Nuevo. Coincide con STK2-21. |  | FUNCIONAL |
+| QA2-17 | Acciones de Dirección de un solo toque y sin vuelta atrás | Error comprobado | P3 | Sigue (FUN-22) |  | FUNCIONAL |
+| QA2-18 | Mensajes y detalles que confunden | Recomendación de mejora | P3 | Sigue en parte (FUN-09, FUN-18) |  | FUNCIONAL |
+| SEC2-16 | Cabeceras: `/login` y `/medico` sin protección de marco; no hay `script-src` | Riesgo potencial | P3 | Sigue (SEG-10), parcial |  | SEGURIDAD |
+| SEC2-19 | CSRF: el servidor no valida de dónde viene el pedido; "Salir" es un GET | Riesgo potencial | P3 | Sigue (SEG-16) |  | SEGURIDAD |
+| SEC2-20 | Varios menores: usuarios duplicados por mayúsculas, página de login que se rompe con `$`, errores 500, "hecho" falso en el portal, TLS sin verificar | Error comprobado | P3 | (a), (b), (c), (d) Nuevos (PR 41-53). (e |  | SEGURIDAD |
+| STK2-18 | "0.500" en una cantidad se guarda como 500 | Riesgo potencial | P3 | Nuevo (efecto secundario del arreglo de  |  | FARMACIA_STOCK |
+| STK2-19 | Cargas repetidas a mano que la app no detecta | Riesgo potencial | P3 | Nuevo para (a) y (c); Sigue (STK-16) par |  | FARMACIA_STOCK |
+| STK2-20 | No hay depósitos ni transferencias de mercadería | Funcionalidad pendiente | P3 | Sigue (STK-16) |  | FARMACIA_STOCK |
+| STK2-21 | Un registro rechazado por el servidor se sigue viendo en pantalla y el aviso no dice cuál fue | Error comprobado | P3 | Nuevo (código de la etapa 0) | D-12 | FARMACIA_STOCK |
+| STK2-22 | Productos con costo $ 0: la app los lista, pero deja cargar la cirugía sin aviso | Recomendación de mejora | P3 | Nuevo (la tarjeta "Costos para revisar"  |  | FARMACIA_STOCK |
+| TST2-11 | Fragilidades de la propia batería | Riesgo potencial | P3 | Nuevo |  | TESTING |
+| TST2-12 | Los 3 pendientes conocidos siguen abiertos y no bloquean nada | Error comprobado | P3 | Sigue (TST-13, TST-14 parcial, TST-15) |  | TESTING |
+| UX2-11 | Inicio por perfil: Paula y Juan siguen con la pantalla de una circulante; los directores de solo lectura no tienen resumen | Recomendación de mejora | P3 | Sigue (UX-09), con mejora para administr |  | UX_UI |
+| UX2-12 | Accesibilidad y zonas táctiles: chip de 40 px, 4 a 8 px entre botones, campos sin etiqueta, Enter que no entra | Recomendación de mejora | P3 | Sigue (UX-12) |  | UX_UI |
+| UX2-13 | Proveedores y "Costos para revisar": informan, pero no llevan a la acción | Recomendación de mejora | P3 | Nuevo (PR 41–53) |  | UX_UI |
+| UX2-14 | Cierre de semana: "6 para revisar" sin enlace, botón poco visible y fecha de cierre corrida un día | Recomendación de mejora | P3 | Nuevo (cierre de semana de los PR 41–53) |  | UX_UI |
+| UX2-15 | Portal del médico: sigue sin "vencido" ni "cómo pagar" | Recomendación de mejora | P3 | Sigue (UX-08) |  | UX_UI |

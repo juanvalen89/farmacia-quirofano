@@ -1,0 +1,34 @@
+apagar clave común: 200 · la cookie vieja de clave común ahora: 401
+
+== VALIDACION=rechazar ==
+factura con total en texto                       → 400 Datos incompletos o inválidos: proveedor (""), total mayor que 0 ("mil pesos"), fecha ("no-fecha").
+pago a factura inexistente                       → 200 
+factura con CUIT de 3 dígitos y total que no suma → 200 
+cobro de médico inexistente                      → 200 
+
+== Xubio con la clave común apagada: quién puede enviar ==
+jefa   → 200 enviada
+circ   → 200 enviada
+circ2  → 200 enviada
+adm    → 200 enviada
+dir    → 200 enviada
+dirv   → 200 enviada
+comprobantes creados en Xubio: 6
+historial de los registros xubio (usuario/ip): [{"usuario":null,"ip":null}]
+== registro t:xubio escrito a mano (marca 'enviada' sin enviar) por perfil ==
+circ   → 403
+jefa   → 200
+adm    → 200
+
+== Xubio con percepciones, 10,5 % y exento configurados ==
+200 {"ok":true,"tx":1039,"numero":"A-00005-00000007","proveedorNuevo":false}
+renglones: [["PRODUCTO_AL_21",100000,21000,121000,"exento 0"],["PRODUCTO_AL_105",50000,5250,55250,"exento 0"],["PRODUCTO_EXENTO",8000,0,8000,"exento 8000"]] percepciones: [{"percepcionImpuesto":{"codigo":"PERC_IVA"},"descripcion":"Percepción de IVA","importe":3000},{"percepcionImpuesto":{"codigo":"PERC_IIBB_CABA"},"descripcion":"Percepción de Ingresos Brutos","importe":2500}] importeMonPrincipal 189750
+== otros impuestos (impuestos internos) ==
+422 {"error":"Le falta: los otros impuestos no se mandan solos: cargá esa factura a mano en Xubio."}
+== factura B/C sin IVA discriminado (solo total) ==
+422 {"error":"Le falta: detalle de netos e IVA."}
+== factura C cargada como exento ==
+200 categoría fiscal del proveedor creado: {"codigo":"RI"} renglón: [["PRODUCTO_EXENTO",50000,50000,50000]]
+
+== factura modificada después de enviada ==
+cambiar total e impuestos: 200 · pedidos nuevos a Xubio: 0 · reenvío: Esta factura ya se mandó a Xubio el 2026-12-14.

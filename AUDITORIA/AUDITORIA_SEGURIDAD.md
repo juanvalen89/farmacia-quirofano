@@ -1,484 +1,647 @@
-# Auditoría de ciberseguridad — Farmacia de Quirófano (2026-12-12)
+# Auditoría de ciberseguridad — Farmacia de Quirófano (segunda auditoría, 2026-12-14)
 
-Agente 2 — Seguridad. Código auditado: `/home/user/farmacia-quirofano`, commit `297cc43` (main, PR #37 mergeado). PR #38 revisado solo en la parte de backup.
-Todas las pruebas se hicieron contra un servidor local propio (`http://localhost:4002`, base `audit_seguridad`) con datos sintéticos. Ningún request salió a producción ni a hosts externos.
+Agente 2 — Auditor de ciberseguridad. Trabajo defensivo, autorizado por el dueño. Todas las pruebas se hicieron contra una copia local (`127.0.0.1:4102`, bases `a2_sec*`) con datos sintéticos. No se tocó producción, ni Xubio, ni Treelan, ni el mail (se usaron simuladores en memoria).
 
 ## Resumen para directores
 
-1. **Hoy la clave del equipo es la llave de todo.** Quien la tenga (cualquier circulante, un ex empleado, alguien que la vio anotada) puede leer desde su celular, sin abrir la app, sueldos, caja, saldos y cobros de cada médico, pacientes y precios, y también **cambiar o anular cualquier registro a nombre de otra persona**. Los perfiles ("circulante", "administración", "Juan") solo esconden botones en la pantalla. El servidor no los controla.
-2. **Un médico puede robar toda la base** subiendo un "título" o "seguro" como imagen SVG con código oculto en su portal. Cuando alguien del equipo lo abre, el archivo lee todos los datos, y si Juan tiene abierta la sección Dirección, además genera códigos de acceso de otros médicos. Lo probamos y funcionó.
-3. **La app puede mandar mails desde la cuenta de la clínica a cualquier dirección**, con un PDF y un texto que elige quien la usa. Sirve para un fraude tipo "cambiamos el CBU": el mail sale de la cuenta real de la clínica.
-4. **Cambiar la clave no echa a nadie.** Una sesión dura 180 días, "Salir" no la anula y cambiar la clave en Render tampoco. En un celular compartido, después de "Salir", sin wifi, la app sigue abriendo con todos los datos.
-5. **No se puede saber de verdad quién hizo qué.** El historial guarda el nombre que manda el celular, no una identidad comprobada.
-6. Hay controles bien hechos: no encontramos inyección SQL, la pantalla escapa bien los textos (2355 clics sin XSS), las dependencias no tienen vulnerabilidades conocidas y el portal médico impide escribir fichas ajenas.
-7. Prioridad: usuarios con clave propia y permisos controlados en el servidor, bloquear los SVG, y atar el envío de mails a destinatarios aprobados. Son entre 3 y 6 semanas de trabajo en total.
+1. La seguridad mejoró mucho desde el 12 de diciembre. Ahora existen usuarios con clave propia, sesiones que se pueden cortar, permisos aplicados por el servidor, archivos que ya no ejecutan código y un historial que guarda quién, desde dónde y cómo estaba el dato antes.
+2. **Pero casi todas esas protecciones están apagadas hoy.** La app sale configurada con la "clave del equipo" encendida. Mientras esa clave sirva, cualquier persona que la conozca lee sueldos, caja y cuentas de médicos, cambia montos, anula registros y firma con el nombre de otro. Lo comprobé de nuevo (SEC2-01). El bloqueante C-01 de la auditoría anterior **sigue abierto en la configuración por defecto**.
+3. Apagar la clave común es un botón. Sin embargo, si se aprieta antes de que alguien de Dirección tenga su clave personal, **nadie puede volver a entrar** y solo se arregla tocando la base de datos (SEC2-02). Hay que corregir eso antes de pedirle a Juan que la apague.
+4. Con la clave común apagada, lo que es plata queda bien protegido: una circulante ya no recibe sueldos, caja ni cuentas de médicos, y no puede escribirlos.
+5. Aun así quedan agujeros reales con la clave apagada. "Otra circulante" (que en pantalla solo carga cirugías) puede cambiar por fuera de la pantalla el stock, el libro de psicotrópicos y las cirugías de otras personas, y puede anular lo ajeno con un truco de dos pasos (SEC2-03).
+6. La clave de Dirección sigue siendo una sola y compartida. Quien la conozca, aunque su usuario sea de "solo lectura" o una circulante, baja la base completa y genera códigos de acceso de médicos (SEC2-04).
+7. Una circulante puede hacer que un médico vea los pacientes y la cuenta de otro médico, cambiando una unión de nombres ya existente (SEC2-05).
+8. Cualquier usuario, incluso el de solo lectura, puede mandar facturas a la contabilidad (Xubio) con la firma de otra persona (SEC2-06). Y Jefa o Administración pueden hacer salir un mail de la clínica, con cualquier PDF, a cualquier casilla (SEC2-07).
+9. El bloqueante C-02 (un archivo SVG ejecutaba código) está **cerrado**: lo verifiqué subiendo archivos y recorriendo la app con un navegador real.
+10. No encontré inyección SQL, ni secretos en el repositorio o en su historial, ni código ejecutado a partir de datos cargados (43 registros con carga maliciosa, 3 perfiles recorridos).
+11. En el celular sigue quedando una copia de los datos después de "Salir" (ahora filtrada por perfil). Detalle en SEC2-12.
+12. **Nota propuesta: 13 / 25** (antes 28/100, equivalente a 7/25). Con la clave común apagada y SEC2-02 a SEC2-06 corregidos subiría a 18-19.
+13. **Bloqueo de salida a producción: SÍ, uno.** SEC2-01 bloquea mientras la clave común siga encendida. No hace falta programar para levantarlo: hay que dar claves personales, corregir SEC2-02 (2-3 horas) y apagar la clave común. Los demás hallazgos son P1 o menores y no bloquean, pero SEC2-03 a SEC2-06 deberían cerrarse en la misma tanda.
 
 ## Alcance y método
 
-- Lectura completa de `server.js` (488 líneas), `public/shim.js`, `public/sw.js`, `render.yaml`, `package.json`, y búsqueda dirigida en `public/app.html` (innerHTML, `esc()`, `can()`, `USERS`, `PERM`, `BLOB`, ficha del médico).
-- Servidor propio levantado con `/home/user/audit/env/start.sh seguridad 4002`. Para las pruebas de sesión y mail lo reinicié con variables distintas usando `/home/user/audit/work/seguridad/run.sh` (mismo puerto y base).
-- Pruebas con `curl`. Todos los comandos y salidas están en este informe. Scripts en `/home/user/audit/work/seguridad/`:
-  - `crawl2.js`: Playwright, 2355 clics como "Juan" sobre registros con payloads XSS en 44 campos (`gen_xss.py`, `xss_seed.json`).
-  - `xss_check.js`: confirma que los payloads se muestran como texto en el equipo y en el portal médico.
-  - `xss_blob.js` y `xss_blob_dir.js`: XSS por SVG subido por un médico.
-  - `csrf.js`: CSRF y framing desde un sitio ajeno simulado con `page.route`, sin abrir puertos.
-  - `ls_logout.js`: localStorage, "Salir" y uso sin red.
-  - `fake_smtp_preload.js`: SMTP simulado en memoria, sin red ni puertos, para ver a quién se mandaría un mail.
-- `npm audit` (registro público de npm, sin datos del proyecto).
-- PR #38: extraje `backup.sh` a `work/seguridad/pr38/`, lo corrí contra mi base y restauré la copia en una base temporal (`audit_seguridad_restore`, borrada después).
+- Código revisado: `server.js` (822 líneas, completo), `permisos.js`, `validar.js` (por arriba), `public/shim.js`, `public/sw.js`, `public/login.html`, partes de `public/app.html` (pantalla de usuarios, función `esc`, lista de tipos de registro), `render.yaml`, `scripts/backup-mac/`, `package.json` y `package-lock.json`, historial de git (139 commits).
+- Pruebas reales: 13 scripts en `AUDITORIA/scripts/seguridad/` con salida guardada en `AUDITORIA/evidencias/seguridad/`. Se probó en los dos modos: clave común encendida (por defecto) y apagada con un usuario por cada perfil (`jefa`, `circ`, `circ2`, `adm`, `dir`, `dirv`), más dos médicos de prueba en el portal.
+- Navegador real (Chromium con Playwright) para: ejecución de código en datos cargados (XSS, "cross-site scripting": cuando un texto cargado por alguien se ejecuta como programa en la pantalla de otro), archivos subidos y lo que queda guardado en el celular.
+- Mail y Xubio: con simuladores en memoria (`preload_falsos.js`). Nada salió a internet.
 
-**Preparación común de los PoC** (la usan todos los hallazgos):
+### Cobertura real y lo que NO se pudo auditar
 
-```bash
-B=http://localhost:4002
-curl -s -c /tmp/fq.txt -o /dev/null -X POST $B/login -d clave=prueba
-C="fq=$(awk '$6=="fq"{print $7}' /tmp/fq.txt)"
-```
+| Tema | Estado |
+|---|---|
+| Autenticación (clave común, usuarios, Dirección, portal médico), freno de intentos, IP | Probado (01, 03, 07) |
+| Sesiones y cookies | Probado (01, 03, 04, 07) |
+| Permisos por rol en el servidor, tipos fuera de grupos, endpoints fuera del filtro | Probado (02, 05, 06, 11) |
+| Acceso de un médico a datos o archivos de otro | Probado (04, 05) |
+| XSS almacenado y reflejado, archivos subidos | Probado (04, 09, 10, 11, 03 punto 12). El recorrido automático no cubrió la vista del portal del médico ni pantallas a más de dos clics |
+| CSRF (pedido falsificado desde otro sitio) | Probado a nivel servidor (03 punto 13). No se probó en navegadores viejos |
+| Inyección SQL | Revisión de todo `server.js` + sondas (11) |
+| Cabeceras de seguridad | Probado (03 punto 11, 07) |
+| Secretos en repo e historial | Búsqueda por patrones en árbol e historial |
+| Dependencias | Solo inventario de versiones. **No** se corrió `npm audit` (necesita internet, prohibido por las reglas) |
+| Copia local en el celular | Probado (10) |
+| Trazabilidad (`doc_history`) | Probado (05) |
+| Backups | `backup.sh` corrido contra la base local y restaurado (08). **No** se verificó que exista un backup real de producción |
+| Configuración real de Render (variables, si la clave común está encendida hoy, largo de las claves, backups del proveedor, si el origen acepta tráfico sin pasar por Cloudflare) | **No auditado**: no se accede a producción. Se asume la configuración por defecto del código |
+| Treelan (`treelan.js`) y `xubio.js` por dentro | No auditado acá (ver informe de Integraciones) |
+| Lectura de facturas con IA | Solo control de acceso; sin clave de IA en local |
+| Cumplimiento legal (Ley 25.326 y 26.529) | Revisión técnica; no reemplaza a un asesor legal |
 
-## Cobertura
+## Estado de los hallazgos de la auditoría anterior
 
-**Auditado y comprobado ejecutando:** autenticación (clave común, fuerza bruta, freno por IP, X-Forwarded-For), autorización (lectura y escritura con la cookie común, pisar y anular registros, falsificar `por`), sesiones (duración, "Salir", rotación de clave, secreto por defecto), CSRF (SameSite, Content-Type, Origin), XSS almacenado (app y archivos), IDOR (`/_blob`, `/m/_blob`, alias del portal), inyección SQL (`since`, `nk`, JSONB), inyección CRLF en SMTP, relay de mails, límites de tamaño (blobs, `/api/write`), memoria del freno por IP, cabeceras, localStorage y service worker, backup `/api/backup` y PR #38 (dump y restauración).
+| ID anterior | Estado | Evidencia en una línea |
+|---|---|---|
+| **C-01 / SEG-01** Permisos solo en pantalla | **PARCIAL — SIGUE en la configuración por defecto** | Con clave común: lee `sueliq`, firma como otra persona, cambia un cobro de 500000 a 5000, anula un sueldo (`01_clave_comun.txt`). Con clave apagada: `circ2` recibe solo `cx,ing,libro,modpr` y recibe 403 al escribir caja (`02_roles.txt` B y C) |
+| **C-02 / SEG-02** SVG ejecuta código | **CORREGIDO** | Subir `image/svg+xml` → 415 en equipo y portal; un SVG viejo se sirve como `application/octet-stream`, `attachment`, `sandbox` (`04_archivos_medico.txt` 1, 2 y 7). Recorrido con 43 cargas maliciosas: ninguna se ejecutó (`09_xss.txt`) |
+| SEG-03 Mail a cualquier destino | PARCIAL | Circulantes y solo-lectura → 403; el mail cargado por el propio médico → 409; queda registro. Pero Jefa/Adm todavía mandan PDF libre a un "médico" inventado (`06_mail_xubio.txt` 3 y 4) → SEC2-07 |
+| SEG-04 Sesiones no revocables | PARCIAL | Sesión personal: "Salir", clave nueva y desactivar → 401 (`03_sesiones.txt` 3-5). Clave común, Dirección y médico: la cookie copiada sigue sirviendo después de "Salir" y dura 180 días → SEC2-08 |
+| SEG-05 Freno salteable con X-Forwarded-For | CORREGIDO (con un resto) | Rotar el primer valor ya no sirve: 429 (`03` punto 8, `07` A-B). Resto: se puede bloquear a una persona por su nombre → SEC2-09 |
+| SEG-06 Trazabilidad no confiable | PARCIAL | `doc_history` ahora guarda `usuario`, `ip` y `antes`; no se puede alterar por la API. Huecos: Xubio y códigos de médicos sin usuario, firma `por` falsificable, sin pantalla → SEC2-10, SEC2-11 |
+| SEG-07 Base completa en el celular | PARCIAL | Ver SEC2-12 (`10_celular.txt`) |
+| SEG-08 Archivos sin cuota | PARCIAL | Hay cuota por persona y día (150 archivos / 300 MB; médico 20 / 40 MB). Un registro de 1,9 MB todavía entra; con 4 usuarios se llena el disco de 1 GB en un día → SEC2-15 |
+| SEG-09 Cualquiera une alias de médicos | PARCIAL | Crear alias sin Dirección → 403. Cambiar uno existente → 200 y el médico ve datos ajenos (`05_alias_historial.txt` a) → SEC2-05 |
+| SEG-10 Faltan cabeceras | PARCIAL | La app tiene `frame-ancestors`, `X-Frame-Options`, `Referrer-Policy`, HSTS en Render. `/login` y `/medico` no; no hay `script-src` → SEC2-16 |
+| SEG-11 IA sin tope de gasto | SIGUE | `/api/factura/leer` no mira el rol ni lleva tope diario (`02` H; `server.js:560-562`) → SEC2-17 |
+| SEG-12 Backups | PARCIAL | `/api/backup` pide Dirección (403 sin ella). Sigue incompleto y sin restauración; el `.dump` sale sin cifrar (`08_backup.txt`) → SEC2-14 |
+| SEG-13 Ley 25.326 | SIGUE | Mismo alojamiento (Virginia, EE. UU.), sin registro de lecturas → SEC2-18 |
+| SEG-14 Clave de Dirección compartida | SIGUE | `dirv` con la clave de Dirección escribe `dir_log`, genera códigos y baja el backup (`02` F y G) → SEC2-04 |
+| SEG-15 Mapa de intentos crece sin límite | CORREGIDO | Limpieza cada 15 minutos (`server.js:144`). No se midió memoria |
+| SEG-16 CSRF sin validar Origin | SIGUE | POST con `Origin` ajeno y `text/plain` → 200 (`03` punto 13) → SEC2-19 |
+| SEG-17 Médico apunta a cualquier archivo | CORREGIDO (con un resto) | M1 apunta su ficha al archivo de M2 → se guarda vacío y lee 404 (`04` punto 7). Resto: lo ignorado sigue devolviendo "hecho" (`04` punto 6) → SEC2-20 |
+| SEG-18 TLS a la base sin verificar | SIGUE | `rejectUnauthorized: false` (`server.js:38`) → SEC2-20 |
 
-**Revisado solo leyendo código (no ejecutado):** `/api/factura/leer` (no hay `ANTHROPIC_API_KEY` en el entorno local), comportamiento de `X-Forwarded-For` detrás del proxy de Render, cifrado y respaldo nativo de Render Postgres, TLS de producción.
+Resumen: de 18 hallazgos anteriores, 4 quedaron corregidos (C-02/SEG-02, SEG-05, SEG-15, SEG-17), 9 parciales (incluido C-01/SEG-01) y 5 siguen (SEG-11, 13, 14, 16 y 18). Ninguno quedó sin verificar.
 
-**No auditado:** configuración real de Render (variables, control de acceso a la base, logs), la cuenta de Gmail/SMTP, los celulares reales (bloqueo de pantalla, navegadores), la Mac de Juan, ni pruebas de carga sostenida. No se tocó producción.
+## Qué protege HOY el servidor y qué cambia al apagar la clave común
 
----
+"Clave común" es la clave del equipo (`APP_PASSWORD`). Viene **encendida** salvo que alguien la apague en Más › Usuarios y permisos (en la base: sin fila en `ajustes` = encendida, `server.js:154`).
 
-## Hallazgos (ordenados por gravedad)
+| Control | Clave común ENCENDIDA (hoy, por defecto) | Clave común APAGADA (solo usuarios personales) |
+|---|---|---|
+| Quién entra | Cualquiera que sepa la clave del equipo, sin usuario. También quien tenga usuario personal puede elegir entrar con la clave común | Solo usuario + clave personal. La cookie común ya emitida deja de servir (401) |
+| Lectura (`/api/docs`) | Todo, para todos: sueldos, caja, cuentas de médicos, facturas | Filtrada por perfil: `circ`/`circ2` no reciben caja, sueldos, cuentas de médicos ni facturas; `jefa` no recibe caja ni sueldos |
+| Escritura de plata | Sin control | 403 según perfil (tabla C de `02_roles.txt`) |
+| Escritura operativa (cirugías, stock, libro, órdenes, kits) | Sin control | **Sin control por perfil** salvo "solo lectura" (SEC2-03) |
+| Firma `por` | La escribe el celular: se puede firmar como cualquiera | La pone el servidor solo en `set`; en `create` y `update` sigue libre (SEC2-10) |
+| Anular lo de otro | Libre | Controlado, pero se saltea cambiando antes el `por` (SEC2-03) |
+| "Solo lectura" (`dirv`) | No existe: es solo de pantalla | `/api/write` → 403. Pero sube archivos, escribe en el historial y envía a Xubio (SEC2-04, SEC2-06) |
+| Historial | `usuario` = "clave común" (no se sabe quién fue) | `usuario` = nombre real + IP |
+| Sesión | Cookie de 180 días que "Salir" no corta | Sesión de 60 días que "Salir", clave nueva o desactivar cortan |
+| Reemplazar entero un registro, quitar una anulación | Bloqueado (409) en los dos modos | Igual |
+| `/api/backup` | Pide la clave de Dirección en los dos modos | Igual |
+| Mail de liquidación | Cualquiera con la clave común | Solo `jefa`, `adm`, `dir` |
+| Enviar a Xubio, leer factura con IA, subir archivos, `/api/rechazo` | Cualquiera | Cualquiera con sesión, incluso solo lectura |
+| Portal del médico | No depende de la clave común | Igual |
+
+Conclusión: apagar la clave común es el cambio que más seguridad agrega, y no requiere programar. Pero no cierra SEC2-03 a SEC2-07.
+
+## Hallazgos actuales (ordenados por gravedad)
 
 | ID | Título | Gravedad | Tipo |
 |---|---|---|---|
-| SEG-01 | Roles solo en el navegador: con la clave común se lee todo y se escribe, pisa o anula cualquier registro | P0 | Vulnerabilidad confirmada |
-| SEG-02 | XSS almacenado con archivos SVG (`/_blob` sin sandbox): un médico roba la base y genera códigos de otros médicos | P0 | Vulnerabilidad confirmada |
-| SEG-03 | Envío de mails desde la cuenta de la clínica a cualquier destino con PDF y texto arbitrarios | P1 | Vulnerabilidad confirmada |
-| SEG-04 | Sesiones de 180 días no revocables: "Salir" y el cambio de clave no cortan el acceso | P1 | Vulnerabilidad confirmada |
-| SEG-05 | El freno de fuerza bruta se saltea con X-Forwarded-For y permite bloquear el login de la clínica | P1 | Vulnerabilidad confirmada |
-| SEG-06 | Trazabilidad no confiable: el "usuario" lo pone el celular, el historial no guarda identidad, IP ni sesión | P1 | Vulnerabilidad confirmada |
-| SEG-07 | Toda la base (sueldos, caja, pacientes) queda en el localStorage de cada celular y se ve sin red después de "Salir" | P1 | Vulnerabilidad confirmada |
-| SEG-08 | Archivos de 8 MB sin límite de cantidad (también desde el portal médico): se puede llenar la base de 1 GB en segundos | P1 | Vulnerabilidad confirmada |
-| SEG-09 | Portal médico: cualquiera del equipo puede unir alias y hacer que un médico vea la cuenta de otro | P2 | Vulnerabilidad confirmada |
-| SEG-10 | Faltan cabeceras de seguridad (CSP, HSTS, frame-ancestors) y los archivos quedan un año en la caché del celular | P2 | Riesgo potencial |
-| SEG-11 | Lectura de facturas con IA sin tope real de gasto (límite por IP salteable) | P2 | Riesgo potencial |
-| SEG-12 | Backups: `/api/backup` incompleto y abierto a todo el equipo; el dump del PR #38 sale sin cifrar y usa una credencial con escritura | P2 | Riesgo potencial |
-| SEG-13 | Datos de salud y financieros: brechas frente a la Ley 25.326 (seguridad, registro, transferencia internacional) | P2 | Recomendación de mejora |
-| SEG-14 | Clave de Dirección compartida: "Directores (solo ver)" escribe igual, y `dir_log` no guarda quién | P2 | Riesgo potencial |
-| SEG-15 | El mapa del freno por IP crece sin límite (consumo de memoria) | P3 | Vulnerabilidad confirmada |
-| SEG-16 | CSRF: hoy lo frena SameSite=Lax, pero el servidor no valida Origin ni Content-Type; "Salir" se dispara desde otro sitio | P3 | Riesgo potencial |
-| SEG-17 | Portal médico: puede apuntar su ficha a cualquier blob, y lo que se ignora devuelve "hecho" | P3 | Riesgo potencial |
-| SEG-18 | Conexión a Postgres externo con TLS sin verificar certificado | P3 | Riesgo potencial |
-
-Controles que funcionan bien (comprobado): consultas SQL parametrizadas, escape de HTML en `app.html`, cabeceras SMTP saneadas, médico sin acceso a `/api/*` del equipo ni a fichas ajenas, `/m/_blob` con `CSP: sandbox`, cookies `HttpOnly`, comparación de claves en tiempo constante, códigos de médico de unos 50 bits guardados como hash, `npm audit` sin vulnerabilidades. Detalle en "Recomendaciones".
+| SEC2-01 | Con la clave común encendida (configuración por defecto) el servidor no restringe nada: todos leen y cambian todo | P0 | Vulnerabilidad confirmada |
+| SEC2-02 | Apagar la clave común sin que Dirección tenga clave personal deja a toda la clínica afuera | P1 | Error comprobado |
+| SEC2-03 | Con la clave apagada, cualquier perfil cambia stock, libro de psicotrópicos y cirugías ajenas, y anula lo de otro en dos pasos | P1 | Vulnerabilidad confirmada |
+| SEC2-04 | La clave de Dirección es una sola: con ella, una circulante o el usuario de solo lectura bajan toda la base y generan códigos de médicos | P1 | Vulnerabilidad confirmada |
+| SEC2-05 | Una circulante hace que un médico vea pacientes y cuenta de otro médico | P1 | Vulnerabilidad confirmada |
+| SEC2-06 | Cualquier usuario, incluso solo lectura, envía facturas a Xubio con firma ajena y sin rastro | P1 | Vulnerabilidad confirmada |
+| SEC2-07 | Jefa o Administración pueden mandar un mail de la clínica con cualquier PDF a cualquier casilla | P1 | Vulnerabilidad confirmada |
+| SEC2-08 | Clave común, Dirección y portal médico: "Salir" no corta la sesión y dura 180 días | P2 | Vulnerabilidad confirmada |
+| SEC2-09 | Se puede dejar afuera a una persona 15 minutos sabiendo su nombre; el login delata qué usuarios existen | P2 | Vulnerabilidad confirmada |
+| SEC2-10 | La firma `por` se puede falsear con `create` y `update`; quien puede escribir plata cambia montos ya guardados sin motivo | P2 | Vulnerabilidad confirmada |
+| SEC2-11 | Historial: huecos (accesos, backup, Xubio, códigos), sin pantalla, y cualquiera puede llenarlo | P2 | Vulnerabilidad confirmada |
+| SEC2-12 | En el celular queda la copia de datos después de "Salir" | P2 | Vulnerabilidad confirmada |
+| SEC2-13 | Los perfiles sin permiso de precios reciben igual precios de módulos y costos | P2 | Vulnerabilidad confirmada |
+| SEC2-14 | Backups: el archivo sale sin cifrar con huellas de claves y sesiones; el JSON de la app es incompleto | P2 | Riesgo potencial |
+| SEC2-15 | Archivos: no se mira el contenido, cualquier perfil lee cualquier archivo, y la cuota alcanza para llenar el disco | P2 | Riesgo potencial |
+| SEC2-16 | Cabeceras: `/login` y `/medico` sin protección de marco; no hay `script-src` | P3 | Riesgo potencial |
+| SEC2-17 | Lectura de facturas con IA: cualquier perfil gasta y no hay tope diario | P2 | Riesgo potencial |
+| SEC2-18 | Datos personales y de salud (Ley 25.326 / 26.529): brechas que siguen | P2 | Recomendación de mejora |
+| SEC2-19 | CSRF: el servidor no valida de dónde viene el pedido; "Salir" es un GET | P3 | Riesgo potencial |
+| SEC2-20 | Varios menores: usuarios duplicados por mayúsculas, página de login que se rompe con `$`, errores 500, "hecho" falso en el portal, TLS sin verificar | P3 | Error comprobado |
 
 ---
 
-### SEG-01 — Roles solo en el navegador: con la clave común se lee todo y se escribe, pisa o anula cualquier registro
-| Campo | Valor |
-|---|---|
-| Agente | Seguridad |
-| Módulo | Servidor / API (`/api/docs`, `/api/write`, `/api/backup`) |
-| Tipo | Vulnerabilidad confirmada |
-| Gravedad | P0 Crítico |
-| Probabilidad | Alta (la clave la conoce todo el equipo y no hay claves individuales) |
-| Descripción | El servidor solo verifica que la cookie `fq` sea válida. Esa cookie es la misma para todos y sale de una clave común. No sabe quién es la persona ni su rol. Los permisos (`PERM`, `can()`) y la lista de usuarios (`USERS`) existen solo en `app.html` y se eligen sin clave. Por eso cualquier persona con la clave del equipo puede: (a) leer toda la base, con sueldos, caja, cobros y cargos de cada médico, pacientes con HC, precios y facturas; (b) crear registros de cualquier tipo con cualquier `por` y `ts`; (c) pisar un registro existente con `op:"set"`; (d) "anular" o modificar registros ajenos con `op:"update"`; (e) bajar todo con `/api/backup` sin la clave de Dirección. Se escriben las colecciones `mov` y `kits` sin validar campos. |
-| Evidencia | Con la cookie común (sería "Otra circulante", perfil sin caja ni precios): `curl -b "$C" "$B/api/docs?since=0"` devolvió `sueliq {'neto':1200000,'total':1500000,'persona':'Empleada Prueba 1'}`, `mcobro {'med':'Dr. Prueba B','monto':500000}`, `egr {'monto':2000000}` y `cx {'pac':'Paciente Prueba 001 HC 90001'}`. Pisar: `seed-mcobro-b` pasó de 500000 a 5000000 con `por:"Agustina Piccoli"` (`{"done":["x1"]}`). Anular: `update` de `seed-sueliq` → `anul {'por':'Juan','motivo':'duplicado'}`. Forjar: egreso de caja de 750000 con `por:"Agustina Piccoli"` y `ts:"2026-11-15"`. `/api/backup` → `HTTP 200` y `Content-Disposition: attachment; filename="farmacia-backup-2026-12-12.json"` sin cookie `fqd`. |
-| Archivo y ubicación | server.js:250-253 (único control), server.js:260-265 (`/api/docs`), server.js:268-292 (`/api/write`, `set`=upsert l.279-280, `update`=merge l.282-283), server.js:405-410 (`/api/backup`); public/app.html:450 (`USERS`), :456 (`PERM`), :462 (`can()` en el cliente), :464-466 ("Por ahora no pide clave"), :335-336 (`por:S.user` lo pone el cliente) |
-| Pasos para reproducir | Preparación común, y después: `curl -s -b "$C" "$B/api/docs?since=0"` (lectura total). `curl -s -b "$C" -H 'Content-Type: application/json' -X POST $B/api/write -d '{"ops":[{"k":"x1","op":"set","col":"mov","id":"seed-mcobro-b","data":{"t":"mcobro","med":"Dr. Prueba B","fecha":"2026-12-03","monto":5000000,"medio":"Transferencia","por":"Agustina Piccoli","ts":"2026-12-03T13:00:00Z"}}]}'` (pisar). `curl -s -b "$C" -H 'Content-Type: application/json' -X POST $B/api/write -d '{"ops":[{"k":"x2","op":"update","col":"mov","id":"seed-sueliq","data":{"anul":{"por":"Juan","ts":"2026-12-05T10:00:00Z","motivo":"duplicado"}}}]}'` (anular ajeno). `curl -s -D - -o bk.json -b "$C" $B/api/backup` (backup sin Dirección). |
-| Resultado esperado | Cada persona se identifica con su clave. El servidor sabe su rol y solo deja leer lo que el rol permite (por ejemplo, una circulante no ve sueldos ni caja). Solo se agregan registros del tipo que el rol puede crear, `por` y `ts` los pone el servidor, y no se puede pisar ni anular lo ajeno sin permiso. |
-| Resultado observado | Todo permitido con `200 {"done":[...]}`. El servidor guarda lo que recibe. |
-| Impacto operativo | No hay separación de funciones. Una circulante, o cualquiera que vea la clave, puede ver sueldos y saldos de los socios, o alterar la caja y la cuenta corriente de médicos haciéndose pasar por Agustina o Juan. Un error o un sabotaje no se puede atribuir. |
-| Impacto económico | Alto: manipular cobros o cargos de médicos, egresos de caja y pagos a proveedores cambia directamente cuánto se le cobra o paga a cada uno. La filtración de sueldos y márgenes también tiene costo. |
-| Solución propuesta | 1) Usuarios con clave propia, o PIN de 6 dígitos por persona más la clave del equipo, y una sesión en el servidor con `user_id` y rol. 2) Copiar `PERM` al servidor: filtrar `/api/docs` por tipo (`t`) según el rol (por ejemplo, `sueliq`, `egr`, `ingr`, `arqueo`, `transf`, `mcargo` y `mcobro` solo para adm, dir y dirv) y validar en `/api/write` el `t` permitido para cada rol. 3) `por` y `ts` los pone el servidor. 4) Prohibir `set` sobre ids existentes. Las anulaciones, con un `op:"anular"` que solo agrega `anul` con `motivo` obligatorio y verifica el permiso `anultodo` o que el registro sea propio. 5) `/api/backup` solo con Dirección. |
-| Complejidad | Alta (40-60 h: sesiones y usuarios, tabla de permisos en el servidor, filtros por tipo, adaptar shim y app) |
-| Verificación de la corrección | Repetir los 4 curl con la cookie de un usuario "circ2". Esperado: `/api/docs` sin `sueliq`, `egr` ni `mcobro`; `set` sobre id existente → 403/409; `update` ajeno → 403; `por` guardado = usuario real; `/api/backup` → 403. |
-| Estado vs auditoría previa / PR abierto | Ya reportado en parte y sigue: la auditoría UX (6-tester.md #16, 1-ux.md) señaló que se cambia de perfil sin clave. Lo nuevo es la demostración de lectura y escritura directa por API. |
+### SEC2-01 — Con la clave común encendida (configuración por defecto) el servidor no restringe nada: todos leen y cambian todo
 
-### SEG-02 — XSS almacenado con archivos SVG (`/_blob` sin sandbox): un médico roba la base y genera códigos de otros médicos
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Archivos (`/api/blob`, `/m/api/blob`, `/_blob/:id`), ficha del médico |
+| Identificador | SEC2-01 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Servidor / API (`/api/docs`, `/api/write`), `permisos.js`, login |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P0 Crítico |
-| Probabilidad | Media (requiere que alguien del equipo abra el archivo, y la app le ofrece "Ver el archivo" en la ficha del médico) |
-| Descripción | Los dos endpoints de subida aceptan cualquier `Content-Type` que empiece con `image/`, incluido `image/svg+xml`, y lo guardan tal cual. `/_blob/:id` (equipo) lo devuelve con ese tipo y **sin** `Content-Security-Policy: sandbox`, en el mismo origen que la app. Un SVG con `<script>` se ejecuta con la sesión de quien lo abre. Un médico, que es un actor externo y solo tiene su código, sube el SVG como "Título de médico" desde su portal. En la ficha (app.html:1263) aparece el enlace "Ver el archivo" a `/_blob/<id>`. Cuando Agustina o Juan lo abren, el script lee `/api/docs` (toda la base). Si Juan tiene la cookie de Dirección, también puede llamar a `/api/dir/medico` y generar el código de otro médico, que anula el anterior y le da el acceso al atacante. `/m/_blob` sí tiene `sandbox`, pero esa ruta es la del portal y no la que usa el equipo. Un integrante del equipo puede hacer lo mismo con la "foto de factura" de caja o proveedores. |
-| Evidencia | `xss_blob.js` (equipo abre el SVG del médico A): `title = ROBADO:12 docs; ej:{"t":"sueliq",...}`. `xss_blob_dir.js` (Juan con Dirección abierta): `title = dir_ok=true codigoB=E9T7X-79YUK`. Después, el código anterior de B devolvió `401`. Cabeceras: `/_blob/<id>` → `Content-Type: image/svg+xml`, sin CSP; `/m/_blob/<id>` → `Content-Security-Policy: sandbox`. |
-| Archivo y ubicación | server.js:331-338 (`/api/blob`, regex `^(image\/\|application\/pdf)`), server.js:339-345 (`/_blob`, sin sandbox), server.js:462-469 (`/m/api/blob`), server.js:455 (el médico guarda `blob`); public/app.html:1263 (enlace "Ver el archivo" en la ficha), :1531 y :2212 (fotos de facturas y caja) |
-| Pasos para reproducir | 1) Médico: `curl -s -c m.txt -X POST $B/medico -d codigo=<código>`, `M="fqm=$(awk '$6=="fqm"{print $7}' m.txt)"`. 2) `ID=$(curl -s -b "$M" -H 'Content-Type: image/svg+xml' -X POST $B/m/api/blob --data-binary @evil.svg \| python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")` (evil.svg en work/seguridad: hace `fetch('/api/docs')` y `fetch('/api/dir/medico',{method:'POST',...})`). 3) `curl -s -b "$M" -H 'Content-Type: application/json' -X POST $B/m/api/write -d "{\"ops\":[{\"k\":\"1\",\"op\":\"set\",\"col\":\"mov\",\"id\":\"m-ficha-tmed-a\",\"data\":{\"t\":\"mficha\",\"med\":\"Dr. Prueba A\",\"campo\":\"tmed\",\"blob\":\"$ID\"}}]}"`. 4) Con sesión del equipo abrir `$B/_blob/$ID` (`node xss_blob.js` / `node xss_blob_dir.js`). |
-| Resultado esperado | Solo se aceptan JPEG, PNG, WebP y PDF verificados por sus primeros bytes. Lo que se sirve va con `Content-Disposition: attachment` o `CSP: sandbox`, en un origen separado. |
-| Resultado observado | El script del SVG corre en el origen de la app y lee y escribe con la sesión del equipo y de Dirección. |
-| Impacto operativo | Un médico, o cualquiera que consiga un código de médico, obtiene la base completa y puede tomar el portal de otros médicos. Si el script escribe, también puede alterar registros (SEG-01) sin dejar rastro distinguible. |
-| Impacto económico | Alto: filtración de datos de pacientes (Ley 25.326, datos sensibles) y de la información financiera de los socios, además del riesgo de fraude. |
-| Solución propuesta | 1) Lista blanca de tipos (`image/jpeg`, `image/png`, `image/webp`, `application/pdf`) verificada por los primeros bytes; rechazar SVG y HTML. 2) En `/_blob` agregar `Content-Security-Policy: sandbox; default-src 'none'`, como ya hace `/m/_blob`, y `Content-Disposition: attachment` para lo que no sea imagen rasterizada. 3) CSP general en la app (SEG-10). 4) Para Dirección, pedir la clave otra vez al generar códigos y no dejar `fqd` abierta 180 días. |
-| Complejidad | Baja (2-4 h para 1 y 2) |
-| Verificación de la corrección | Repetir el paso 2: esperado `415`. Si ya hay SVG cargados, abrir `/_blob/<id>` y comprobar que no se ejecuta (`document.title` no cambia) y que la respuesta trae `CSP: sandbox`. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P0 crítico |
+| Probabilidad | Alta. Es la configuración con la que arranca la app y la clave la conoce todo el equipo |
+| Descripción | Los permisos del servidor solo rigen cuando la persona entró con usuario propio. Si entró con la clave del equipo, el servidor "no sabe quién es" y deja pasar todo (`permisos.js:36` y `:47` devuelven "sin restricción"). La clave común viene encendida. Además, quien ya tiene usuario personal con un perfil limitado puede entrar con la clave común (dejando vacío el usuario) y ver todo. Es decir: mientras la clave común exista, los usuarios personales no protegen nada. |
+| Evidencia concreta | `01_clave_comun.txt`: `1) LECTURA con clave común -> 11 registros; tipos: sueliq,egr,mcobro,mcargo,fac,...` · `sueldo visible: {"t":"sueliq",...,"neto":1200000,...,"persona":"Empleada Prueba 1"}` · `2) FIRMA FALSA egreso por 'Agustina Piccoli' -> 200` · `historial: {"op":"set","usuario":"clave común",...}` · `3) CAMBIAR cobro de médico 500000 -> 5000 -> 200` · `4) ANULAR sueldo con por:'Juan' -> 200` · `5) PRECIO de módulo cargado con clave común -> 200` · `8) usuario personal circ2 ve tipos: cx,modpr,ing,libro \| la misma persona con la clave común ve: egr,mcargo,fac,cx,cierre,modpr,ing,libro,mcobro,sueliq` |
+| Archivo y ubicación | `permisos.js:36` (`ocultos`: clave común → null), `permisos.js:47` (`puedeEscribir`), `permisos.js:54` (`puedeAnular`); `server.js:154` (encendida por defecto), `server.js:168` (`quien` → `{comun:true}`), `server.js:388-391` (login con clave común), `server.js:440` (firma solo con usuario) |
+| Pasos para reproducir | `./srv.sh a2_sec && node 01_clave_comun.js` (en `AUDITORIA/scripts/seguridad/`). A mano: entrar en `/login` con usuario vacío y la clave del equipo; `GET /api/docs?since=0` devuelve sueldos; `POST /api/write` con `{"ops":[{"k":"1","op":"update","col":"mov","id":"<id de un cobro>","data":{"monto":"5000"}}]}` → 200 |
+| Resultado esperado | Cada persona entra con su usuario. El servidor entrega y acepta solo lo que su perfil permite |
+| Resultado observado | Lectura y escritura totales. El historial dice "clave común": no se puede saber quién fue |
+| Impacto operativo | No hay separación de funciones. Cualquiera del equipo (o quien vea la clave) altera caja, cobros a médicos, precios de módulos y sueldos, o los lee |
+| Impacto económico | Alto. En la prueba un cobro de $ 500.000,00 pasó a $ 5.000,00 con un solo pedido. Exposición de sueldos y datos de pacientes (Ley 25.326) |
+| Solución propuesta | 1) Corregir SEC2-02. 2) Generar la clave personal de cada integrante (ya existe la pantalla). 3) Apagar la clave común. 4) En el código: que la app avise en un cartel fijo "Clave del equipo encendida: los permisos no rigen" y, a futuro, quitar la clave común del todo (o que con ella solo se pueda leer lo operativo). 5) Cambiar `APP_PASSWORD` en Render después de apagarla |
+| Complejidad (horas) | 0 h de programación para apagarla (es operativo: 1-2 h de Juan repartiendo claves). 2-3 h para el cartel. Depende de SEC2-02 |
+| Verificación de la corrección | `node 02_roles.js`, puntos A y B: la cookie común → 401; `circ2` no recibe `sueliq`, `egr`, `mcobro`, `fac` |
+| Estado vs auditoría anterior | Sigue (SEG-01 / C-01), reducido: ya existe el mecanismo para cerrarlo, pero viene apagado |
 
-### SEG-03 — Envío de mails desde la cuenta de la clínica a cualquier destino con PDF y texto arbitrarios
+### SEC2-02 — Apagar la clave común sin que Dirección tenga clave personal deja a toda la clínica afuera
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
+| Identificador | SEC2-02 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Usuarios y permisos (`/api/dir/usuario`, acción `clave-comun`) |
+| Tipo | Error comprobado |
+| Gravedad | P1 alto |
+| Probabilidad | Media. Es exactamente el paso que esta auditoría recomienda dar, y la pantalla solo pide un "¿seguro?" |
+| Descripción | El servidor apaga la clave común sin revisar que exista al menos un usuario de Dirección activo, con clave generada. Los 7 usuarios iniciales se crean sin clave. Si Juan aprieta "Apagar la clave del equipo" antes de generarse su propia clave (o si la perdió), nadie puede entrar: ni con la clave común, ni con usuario. Tampoco se puede volver a encender, porque para eso hay que estar adentro. La disponibilidad también es seguridad: un quirófano sin farmacia en pantalla. |
+| Evidencia concreta | `07_ip_y_secreto.txt` F: `usuarios con clave antes: 0` · `apagar -> {"ok":true}` · `volver a encender con las mismas cookies -> {"error":"login"} 401` · `login con clave común -> 401 ; login usuario Juan sin clave asignada -> 401` · `resultado: nadie puede entrar ni revertirlo desde la app; solo se arregla tocando la base` |
+| Archivo y ubicación | `server.js:688-691` (sin ninguna comprobación); `public/app.html:1711` (solo `confirmar(...)`); `server.js:677` (para revertir hay que tener sesión) |
+| Pasos para reproducir | `./07_ip_y_secreto.sh` (parte F). A mano en una base nueva: entrar con la clave común, abrir Dirección, Más › Usuarios y permisos › "Apagar la clave del equipo" |
+| Resultado esperado | El servidor se niega (409) si quien lo pide no está usando un usuario personal de perfil `dir`, o si no queda ningún `dir` activo con clave. Debe existir una salida de emergencia documentada |
+| Resultado observado | Lo apaga. Todos quedan afuera |
+| Impacto operativo | Corte total de la app hasta que alguien con acceso a la base de Render borre una fila. Hoy esa persona no está definida |
+| Impacto económico | Medio: horas o un día de quirófano cargando en papel, y recarga posterior |
+| Solución propuesta | En `server.js:688`: permitir `activa:false` solo si `yo.rol === "dir"` (sesión personal, no clave común) y existe ese usuario activo con `clave_hash`. Impedir además desactivar o dejar sin sesión al último `dir`. Agregar variable de emergencia `CLAVE_COMUN=1` en Render que la vuelva a encender, y escribirlo en el README |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | Repetir la parte F: `apagar` debe devolver 409 con un mensaje claro; después de crear y usar un usuario `dir`, 200 |
+| Estado vs auditoría anterior | Nuevo (introducido por los PR de usuarios personales) |
+
+### SEC2-03 — Con la clave apagada, cualquier perfil cambia stock, libro de psicotrópicos y cirugías ajenas, y anula lo de otro en dos pasos
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-03 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | `permisos.js` (escritura por grupo), `/api/write` |
+| Tipo | Vulnerabilidad confirmada |
+| Gravedad | P1 alto |
+| Probabilidad | Media. Hace falta mandar el pedido por fuera de la pantalla (consola del navegador), pero no requiere ninguna clave extra |
+| Descripción | El servidor solo controla la escritura de los tipos "de plata" (caja, médicos, proveedores, precios, vencidos, padrón). Todo lo demás lo puede escribir cualquier perfil que no sea solo lectura: cirugías, ingresos y ajustes de stock, libro de psicotrópicos, órdenes, mínimos, controles, kits, e incluso tipos inventados o registros sin tipo. La tabla de permisos de la pantalla (por ejemplo, "Otra circulante" solo tiene `cx`) no se aplica a esos tipos. Además: (a) con `update` se cambia cualquier campo de un registro ajeno sin anularlo; (b) la regla "no anular lo de otro" se saltea cambiando primero el campo `por` a mi nombre y anulando después. |
+| Evidencia concreta | `02_roles.txt` C: fila `ing 200 200 200 ...`, `aj`, `libro`, `oc`, `min`, `kits/col`, `inventado` y `(sin t)` dan 200 para `circ2`. E: `anular directo -> 403 "Tu usuario no puede anular registros de otra persona."` · `cambiar cirujano/paciente/procedimiento sin anular -> 200 {"pac":"Paciente Cambiado","por":"Paula",...,"cirujano":"Dr. Prueba B"}` · `cambiar 'por' a mi nombre y después anular -> 200` · `cambiar cantidad de un ingreso de stock de Brenda (10 -> 1000) -> 200 {"c":"1000"}` · `cambiar renglón del libro de psicotrópicos -> 200 {"t":"libro",...,"pac":"Otro paciente","por":"Brenda","cant":0,...}` |
+| Archivo y ubicación | `permisos.js:19-29` (solo 6 grupos), `permisos.js:46-51` (`if (!g ...) return ""`), `permisos.js:54-62` (confía en `antes.por`), `server.js:440` (no protege `por` en `update`), `server.js:465-471` |
+| Pasos para reproducir | `node 01_clave_comun.js && node 02_roles.js` (secciones C y E) |
+| Resultado esperado | Cada tipo de registro tiene un permiso de escritura (el mismo de la pantalla: `ing`, `aj`, `libro`, `armaoc`, `min`, `ctrl`, `kits`, `cx`). Un tipo desconocido se rechaza. `por`, `ts` y `t` no se cambian con `update`. Corregir un registro ajeno pide el mismo permiso que anularlo |
+| Resultado observado | 200 en todos los casos |
+| Impacto operativo | Una persona con el perfil más bajo puede alterar existencias (10 → 1000), el libro de psicotrópicos y estupefacientes (que es un registro con valor legal ante ANMAT) y la cirugía de otro (cirujano y paciente, lo que cambia a quién se le cobra). Queda en el historial con su nombre, pero nadie lo mira (SEC2-11). Además, un registro mal formado cargado por cualquier perfil (por ejemplo una cirugía sin fecha) rompe la pantalla de Inicio de todos los usuarios: "No se pudo mostrar esta pantalla … Invalid time value" (`10_celular.txt`, punto 4) |
+| Impacto económico | Medio a alto: cambiar el cirujano de una cirugía mueve el cargo a otra cuenta; alterar stock tapa faltantes |
+| Solución propuesta | En `permisos.js`: agregar un mapa tipo → permiso para todos los tipos operativos y rechazar tipos desconocidos (lista blanca). En `server.js`: en `update`, borrar de `o.data` los campos `por`, `ts` de creación y `t`; exigir para modificar un registro ajeno lo mismo que `puedeAnular`. Aplicar el mismo control a la colección `kits` (permiso `kits`) |
+| Complejidad (horas) | 6-10 (incluye ajustar la batería `pruebas/permisos`) |
+| Verificación de la corrección | `node 02_roles.js`: en C, `circ2` debe dar 403 en todo menos `cx`; en E, los cinco casos deben dar 403 |
+| Estado vs auditoría anterior | Sigue (resto de SEG-01). Coincide con STK2-02 y DAT2-07 de otros informes |
+
+### SEC2-04 — La clave de Dirección es una sola: con ella, una circulante o el usuario de solo lectura bajan toda la base y generan códigos de médicos
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-04 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Dirección (`/api/dir/*`, `/api/backup`), cookie `fqd` |
+| Tipo | Vulnerabilidad confirmada |
+| Gravedad | P1 alto |
+| Probabilidad | Media. La clave de Dirección la conocen varios directores y se escribe en celulares compartidos |
+| Descripción | La cookie `fqd` (Dirección) no está atada a ningún usuario. El servidor solo mira "¿tiene `fqd` válida?" (`dirOk`). Por eso, cualquier sesión que además conozca la clave de Dirección obtiene: el tablero y su historial (`dir_log`), escribir en él, generar o quitar códigos de médicos, la copia completa `/api/backup` (con sueldos y caja, aunque su perfil no los pueda leer), unir médicos, y Treelan. Solo la administración de usuarios exige además perfil `dir`. El perfil "Directores (solo ver)" con esa clave escribe. La cookie dura 180 días, `/api/dir/salir` no la invalida en el servidor, y `dir_log` no guarda quién escribió. |
+| Evidencia concreta | `02_roles.txt` F (usuario `dirv`): `/api/write -> 403 "Tu usuario es de solo lectura."` pero `/api/dir/write con la clave de Dirección -> 200` · `/api/dir/medico (genera código de médico) -> 200` · `/api/backup -> 200`. G (usuario `circ2`): `/api/backup -> 200 tipos: ...egr,...,mcobro,...,sueliq...` · `generar código del Dr. Prueba A -> 200` · `unir médicos (malias) -> 200` · `/api/dir/usuarios -> 403`. `03_sesiones.txt` 7: `/api/dir/salir -> 200 ; la misma cookie fqd después -> 200`. `04_archivos_medico.txt` 10: `dir_log columnas: id,k,v,at` |
+| Archivo y ubicación | `server.js:136` (`dirOk`), `:105` y `:110` (firma sin usuario), `:29` (180 días), `:629-643`, `:650-664`, `:715-717`, `:720-727`, `:65-66` (tabla `dir_log` sin usuario) |
+| Pasos para reproducir | `node 02_roles.js` (F y G) y `node 03_sesiones.js` (7) |
+| Resultado esperado | Con usuarios personales, Dirección es un perfil (`dir`), no una clave aparte. Si se mantiene la clave como segundo paso: solo vale junto a una sesión `dir` (o `dirv` para leer), dura horas, se revoca al salir y cada renglón de `dir_log` guarda el usuario |
+| Resultado observado | La clave de Dirección convierte a cualquier sesión en Dirección con escritura |
+| Impacto operativo | Un código de médico generado por un tercero le da acceso a la cuenta de ese médico (cirugías con pacientes, cargos, cobros) y además le corta el acceso al médico real. La bajada del backup no queda registrada |
+| Impacto económico | Alto si se filtra la base completa (sueldos, márgenes, pacientes) |
+| Solución propuesta | 1) `dirOk(req, yo)` = `fqd` válida **y** (`yo.rol` es `dir`; o `dirv` solo para los GET; o clave común mientras exista). 2) `fqd` de 12 horas, guardada en la tabla `sesiones` y borrada en `/api/dir/salir` y `/salir`. 3) Columna `usuario` en `dir_log` y en los registros `medico/nuevo-codigo`. 4) Registrar cada bajada de `/api/backup` en `doc_history` |
+| Complejidad (horas) | 4-6 |
+| Verificación de la corrección | `node 02_roles.js`: F y G deben dar 403 en `dir/write`, `dir/medico` y `backup` para `dirv` y `circ2`; `03` punto 7: la cookie después de salir → 403 |
+| Estado vs auditoría anterior | Sigue (SEG-14), agravado en un punto: ahora existe el usuario de solo lectura y la clave lo anula |
+
+### SEC2-05 — Una circulante hace que un médico vea pacientes y cuenta de otro médico
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-05 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Portal del médico (`/m/api/docs`), uniones de nombres (`t:"malias"`), campo `cobra` de la cirugía |
+| Tipo | Vulnerabilidad confirmada |
+| Gravedad | P1 alto |
+| Probabilidad | Baja a media. Requiere que exista al menos una unión hecha por Dirección y mandar un pedido por fuera de la pantalla. También puede pasar por error de carga |
+| Descripción | El control "unir médicos necesita la clave de Dirección" mira solo si el pedido trae `t:"malias"`. Un `update` sobre una unión ya existente, sin mandar el campo `t`, pasa ese control; y como `malias` no está en ningún grupo de permisos, lo puede hacer cualquier perfil. Cambiando el campo `de`, el médico dueño de la unión pasa a recibir en su portal las cirugías (con nombre e historia clínica del paciente), cargos, cobros y ficha del otro médico. Segundo camino, sin unión previa: quien puede escribir cirugías (todos) pone `cobra: <médico>` en una cirugía ajena y ese médico la ve (es el uso previsto del campo, pero sin control de quién lo pone). |
+| Evidencia concreta | `05_alias_historial.txt` a: `circ2 crea alias nuevo -> 403` · `circ2 CAMBIA el alias existente (update sin 't': de -> 'Dr. Prueba B') -> 200 {"done":["k0"]}` · `M1 ve después (nk=Dr. Prueba B\|Dr. Prueba M1): s-cx-b:cx[Paciente Prueba 2 HC 90002], s-mcobro:mcobro[$5000], ...`. `04_archivos_medico.txt` 8: `adm puede poner 'cobra: M1' en una cirugía de M2 ... y M1 la ve` |
+| Archivo y ubicación | `server.js:442` (mira `o.data.t`, no el tipo guardado), `server.js:457-458` (permiso por tipo guardado, pero `malias` sin grupo), `server.js:753-761` (el portal sigue las uniones y `cobra`); `permisos.js:19-29` |
+| Pasos para reproducir | `node 04_archivos_medico.js && node 05_alias_historial.js` |
+| Resultado esperado | Las uniones solo se crean, cambian o anulan con perfil de Dirección, sea cual sea la operación |
+| Resultado observado | Crear → 403; cambiar → 200 |
+| Impacto operativo | Un médico ve datos de pacientes y la cuenta corriente de un colega. Es una fuga de datos de salud entre profesionales (Ley 25.326, Ley 26.529 art. 2 inc. d) |
+| Impacto económico | Bajo directo; alto en confianza y exposición legal |
+| Solución propuesta | Mover el control de `server.js:442` adentro de la transacción y usar `tipo` (el del registro guardado): `if (tipo === "malias" && !esDireccion) 403`. Agregar `malias` a un grupo con `escribir: ["rol:dir"]`. Para `cobra`: aceptar solo nombres del padrón de médicos y registrar el cambio; evaluar que solo `adm`/`jefa` lo editen |
+| Complejidad (horas) | 1-2 (alias); 3-4 con `cobra` |
+| Verificación de la corrección | `node 05_alias_historial.js`: el cambio debe dar 403 y M1 debe seguir viendo solo lo suyo |
+| Estado vs auditoría anterior | Sigue (SEG-09), parcial: se cerró la creación, no la modificación |
+
+### SEC2-06 — Cualquier usuario, incluso solo lectura, envía facturas a Xubio con firma ajena y sin rastro
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-06 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Xubio (`/api/xubio/factura`) |
+| Tipo | Vulnerabilidad confirmada |
+| Gravedad | P1 alto |
+| Probabilidad | Media |
+| Descripción | El endpoint nuevo no consulta el perfil. Una circulante que no puede ver facturas, o el usuario de solo lectura, pueden mandar una factura a la contabilidad con solo conocer (o adivinar) su identificador. El nombre de quien envía (`por`) lo manda el navegador. El registro `t:"xubio"` se guarda por un camino propio que no pasa por los permisos ni por la firma, y su renglón de historial queda sin usuario ni IP. Es una acción **hacia afuera** y no se puede deshacer desde la app. |
+| Evidencia concreta | `06_mail_xubio.txt` 7 (Xubio simulado): `circ2 ve facturas en /api/docs: false` · `POST /api/xubio/factura -> 200 {"ok":true,"tx":12345,...}` · `registro creado: {"t":"xubio",...,"por":"Agustina Piccoli",...}` · `historial de ese registro: {"op":"set","usuario":null,"ip":null}` · `usuario de SOLO LECTURA (dirv) envía otra -> 200` |
+| Archivo y ubicación | `server.js:574-593` (sin `PERMS.can`; `por` del cuerpo en `:576`; historial sin usuario en `:591`); `:576` `JSON.parse` sin control (JSON roto → 500) |
+| Pasos para reproducir | Levantar con el simulador (`./srv.sh a2_sec XUBIO_... NODE_OPTIONS=--require=.../preload_falsos.js`, ver cabecera de `06_mail_xubio.js`) y correr `node 06_mail_xubio.js` |
+| Resultado esperado | Solo quien puede escribir el grupo proveedores (`admin`, `caja`) envía. `por` = usuario de la sesión. Historial con usuario e IP |
+| Resultado observado | 200 para `circ2` y `dirv`, con firma falsa |
+| Impacto operativo | Asientos en la contabilidad oficial hechos por quien no corresponde, atribuidos a Administración |
+| Impacto económico | Medio: comprobantes mal cargados en Xubio afectan IVA crédito y cuentas a pagar; corregirlos es trabajo del estudio contable |
+| Solución propuesta | Al entrar al endpoint: `if (yo.rol === "dirv" \|\| (yo.nombre && !PERMS.can(yo.rol,"admin","caja"))) return 403`. `por = yo.nombre \|\| por`. Insertar el historial con `quienTxt(yo)` y `clientIp(req)`. Usar `jsonBody` |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | `node 06_mail_xubio.js` punto 7: 403 para `circ2` y `dirv` |
+| Estado vs auditoría anterior | Nuevo (PR 46). Coincide con INT2-02 y DAT2-11 |
+
+### SEC2-07 — Jefa o Administración pueden mandar un mail de la clínica con cualquier PDF a cualquier casilla
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-07 |
+| Agente | 2 – Ciberseguridad |
 | Módulo | Mail de liquidación (`/api/mail/liq`), ficha del médico (`mficha`) |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (requiere la clave del equipo o encadenarlo con SEG-02) |
-| Descripción | El servidor manda el PDF y el texto **que le envía el cliente** a la dirección de la ficha (`mficha`, `campo:"mail"`) más reciente por `ts`. Cualquiera con la clave del equipo puede: (a) crear una ficha de un médico real con su propio mail y `ts:"2099-01-01"`, con lo que gana siempre aunque administración la corrija después; o (b) inventar un "médico" con el mail de cualquier víctima. Después llama a `/api/mail/liq` y sale un mail desde la cuenta SMTP real de la clínica, con asunto "Clínica del Golf · Liquidación …", el texto (hasta 1500 caracteres) y el PDF que elija. Sirve para estafas de cambio de CBU a médicos o pacientes. El límite de 60 envíos cada 15 min es por IP y se saltea con X-Forwarded-For. La inyección de cabeceras (CRLF) **no** funciona: el destino se valida con `MAIL_RE`, y el asunto y el adjunto se sanean. |
-| Evidencia | SMTP simulado en memoria (`fake_smtp_preload.js`, sin red): con la ficha forjada, `/api/mail/liq {"med":"Dr. Prueba B",...}` → `{"ok":true,"to":"atacante@example.test"}` y en la conversación SMTP `RCPT TO:<atacante@example.test>`. Con un "médico" inventado: tres envíos con XFF distinto → `3 C: RCPT TO:<victima@example.test>`. Prueba de CRLF: `v` con `\r\nRCPT TO:` → `{"error":"sin-mail"}`; `periodo` con `\r\nBcc:` → asunto codificado en base64 y nombre de archivo `liquidacion-xBcc-otroexample-test.pdf`, sin inyección. |
-| Archivo y ubicación | server.js:297-312 (en particular l.300-305: `med` y `pdf` del cliente, `ORDER BY data->>'ts' DESC`), server.js:299 (límite por `clientIp`), server.js:176-203 (`smtpSend`); public/app.html:1725 (ficha escrita desde el cliente) |
-| Pasos para reproducir | Arrancar el server con `SMTP_HOST=smtp.fake.local SMTP_USER=clinica@example.test SMTP_PASS=x NODE_OPTIONS=--require=/home/user/audit/work/seguridad/fake_smtp_preload.js` (`run.sh`). Después: `curl -s -b "$C" -H 'Content-Type: application/json' -X POST $B/api/write -d '{"ops":[{"k":"r","op":"set","col":"mov","id":"relay-1","data":{"t":"mficha","med":"Contacto Cualquiera","campo":"mail","v":"victima@example.test","ts":"2099-01-01"}}]}'` y `curl -s -H "X-Forwarded-For: 22.0.0.1" -b "$C" -H 'Content-Type: application/json' -X POST $B/api/mail/liq --data @mail2.json`. Ver `smtp_transcript.log`. |
-| Resultado esperado | Solo se puede mandar a médicos que existen en la tabla `medicos`, a un mail que aprobó Dirección (o que el médico confirmó). El PDF lo genera el servidor con datos del servidor, o al menos el texto es fijo. Hay un tope global de envíos por día. |
-| Resultado observado | Se manda a cualquier dirección con contenido libre desde la cuenta de la clínica. |
-| Impacto operativo | Suplantación de la clínica con su propia cuenta de mail. Riesgo de que Gmail suspenda la cuenta por spam. |
-| Impacto económico | Alto si prospera una estafa de cambio de CBU (una liquidación semanal de un médico puede ser de millones de pesos). |
-| Solución propuesta | 1) `to` = mail de una ficha **aprobada** (registro de Dirección o confirmación con link), y el médico tiene que estar en `medicos`. 2) `ts` y `por` los pone el servidor, y se ordena por `seq`, no por un `ts` del cliente. 3) Texto fijo del lado del servidor. Idealmente el PDF también se arma en el servidor, o se guarda un hash del PDF en el registro `mmail` para auditar. 4) Tope global (por ejemplo, 30 mails por día) y aviso a Dirección cuando cambia un mail. 5) Arreglar el límite por IP (SEG-05). |
-| Complejidad | Media (8-12 h) |
-| Verificación de la corrección | Repetir el PoC: ficha inventada → `400 sin-mail`. Ficha con `ts` 2099 → no gana sobre la aprobada. 31 envíos en un día → `429`. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P1 alto (P2 si se confía plenamente en las dos o tres personas con ese perfil) |
+| Probabilidad | Baja. Ahora requiere perfil `jefa`, `adm` o `dir` (o la clave común mientras esté encendida: ahí cualquiera) |
+| Descripción | El servidor manda el PDF y el texto que le envía el navegador a la casilla de la ficha más reciente del médico. Sigue sin comprobar que el "médico" exista: alcanza con crear una ficha de un nombre inventado con cualquier casilla. La ficha "más reciente" se decide por una fecha que escribe el navegador: una ficha con fecha del año 2099 gana para siempre, aunque después Administración corrija el mail. Con `create` la ficha puede llevar la firma de otra persona. No hay tope diario global. |
+| Evidencia concreta | `06_mail_xubio.txt`: `3) jefa carga una ficha con ts 2099 y firma 'Agustina Piccoli' (op create); después adm corrige el mail; el envío va a -> 200 {"ok":true,"to":"desvio@example.test"}` · `4) 'médico' inventado (no existe en ninguna lista) con texto y PDF libres -> 200 {"ok":true,"to":"victima@example.test"}` · `6) tope de envíos: 60 por IP cada 15 min; no hay tope global por día`. Mejoras comprobadas: `circ -> 403 ; circ2 -> 403 ; dirv -> 403` · `mail cargado por el propio médico -> 409` · registro del envío con usuario, IP y huella del PDF |
+| Archivo y ubicación | `server.js:530-552`; `:537` (`ORDER BY data->>'ts' DESC`, fecha del cliente; no cruza con médicos reales); `:533` (tope por IP) |
+| Pasos para reproducir | Servidor con SMTP simulado y `node 06_mail_xubio.js` (puntos 3 y 4) |
+| Resultado esperado | Solo a médicos conocidos, a la casilla vigente según el orden del servidor (`seq`), con texto fijo y tope diario |
+| Resultado observado | Mail de "Clínica del Golf" con adjunto libre a `victima@example.test` |
+| Impacto operativo | Suplantación de la clínica desde su propia cuenta (por ejemplo, un falso aviso de cambio de CBU a un médico). Riesgo de que el proveedor de mail suspenda la cuenta |
+| Impacto económico | Alto si prospera un engaño; una liquidación semanal puede ser de millones de pesos |
+| Solución propuesta | Ordenar por `seq` de la base (no por `ts`). Exigir que `med` figure como cirujano en alguna cirugía o en `medicos`. Tope global diario (por ejemplo 60) guardado en la base. Idealmente, que el PDF lo arme el servidor a partir del cierre (ver INT2-10) |
+| Complejidad (horas) | 3-4 (sin generar el PDF en el servidor) |
+| Verificación de la corrección | `node 06_mail_xubio.js`: punto 3 → el envío va al mail corregido; punto 4 → 400 |
+| Estado vs auditoría anterior | Sigue (SEG-03), parcial. Ver también INT2-09 |
 
-### SEG-04 — Sesiones de 180 días no revocables: "Salir" y el cambio de clave no cortan el acceso
+### SEC2-08 — Clave común, Dirección y portal médico: "Salir" no corta la sesión y dura 180 días
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Sesión (cookies `fq`, `fqd`, `fqm`) |
+| Identificador | SEC2-08 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Sesiones (cookies `fq`, `fqd`, `fqm`) |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Alta (rotación de personal, celulares que se pierden) |
-| Descripción | La cookie `fq` es `vencimiento.HMAC(vencimiento)`: no tiene usuario ni versión y no se guarda en el servidor. (1) "Salir" (`/salir`) solo borra la cookie de ese navegador. Una copia de la cookie sigue sirviendo. (2) En Render, `SESSION_SECRET` se genera aparte (`generateValue: true`), así que **cambiar `APP_PASSWORD` no invalida las sesiones**: un ex empleado sigue entrando hasta 180 días. (3) Si no se define `SESSION_SECRET`, el secreto es `sha256("fq:"+clave)`: quien conoce la clave puede fabricar una cookie que vence en el año 2100, porque el servidor no limita el vencimiento. (4) `Secure` se agrega solo si existe la variable `RENDER`. En otro hosting la cookie viajaría por HTTP. La cookie `fqd` (Dirección) también dura 180 días. |
-| Evidencia | `/salir` → `Set-Cookie: fq=; Max-Age=0`, y con la cookie vieja `/api/docs` → `200`. Reinicio con `APP_PASSWORD=nueva` y el mismo `SESSION_SECRET`: cookie vieja → `200`; login con clave vieja → `401`. Reinicio sin `SESSION_SECRET`: cookie forjada `fq=4102444800000.<hmac>` (año 2100) → `200`. Vencimiento medido de una cookie nueva: `180.0` días. |
-| Archivo y ubicación | server.js:18 (secreto por defecto), :19 (`DAYS = 180`), :57-64 (`cookieOk` sin tope de vencimiento ni versión), :65-69 (`Secure` solo con `RENDER`), :257 (`/salir`); render.yaml:25-26 |
-| Pasos para reproducir | (a) `curl -s -o /dev/null -b "$C" $B/salir; curl -s -o /dev/null -w "%{http_code}\n" -b "$C" "$B/api/docs?since=0"` → 200. (b) `./run.sh APP_PASSWORD=nueva SESSION_SECRET=secreto-local-auditoria` y repetir el GET con `$C` → 200. (c) `./run.sh APP_PASSWORD=prueba`; `EXP=4102444800000; SIG=$(node -e "const c=require('crypto');const s=c.createHash('sha256').update('fq:prueba').digest('hex');console.log(c.createHmac('sha256',s).update('$EXP').digest('hex'))")`; `curl -s -o /dev/null -w "%{http_code}\n" -b "fq=$EXP.$SIG" "$B/api/docs?since=0"` → 200. |
-| Resultado esperado | Sesiones guardadas en el servidor (tabla `sesiones`) que "Salir" borra. Cambiar la clave o dar de baja a un usuario corta todas sus sesiones. Duración razonable (por ejemplo, 30 días con renovación por uso, y Dirección de 12 horas). `Secure` siempre fuera de localhost. |
-| Resultado observado | Sesiones imposibles de revocar sin cambiar `SESSION_SECRET`, lo que además echa a todos. |
-| Impacto operativo | Una persona desvinculada o un celular perdido conservan el acceso a todo (SEG-01) por hasta 6 meses. |
-| Impacto económico | Medio a alto (fuga de datos o manipulación posterior a una baja). |
-| Solución propuesta | Tabla `sesiones(id aleatorio, user_id, creada, ultima, revocada)`. La cookie lleva solo el id. "Salir" la revoca. Agregar un botón "cerrar todas las sesiones" en Dirección. Incluir una versión de clave en la firma mientras tanto (`sign(exp+":"+hash(APP_PASSWORD))`, un cambio de 1 línea que hace que rotar la clave sí eche a todos). Exigir `SESSION_SECRET` al arrancar, igual que `APP_PASSWORD`. Rechazar cookies con vencimiento mayor a `now+DAYS`. `Secure` cuando `NODE_ENV=production` o con `x-forwarded-proto=https`. |
-| Complejidad | Media (6-10 h; el parche mínimo de la versión de clave, 1 h) |
-| Verificación de la corrección | Repetir (a), (b) y (c): esperado `401` en los tres. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Media (celulares compartidos o perdidos) |
+| Descripción | Las sesiones personales (`fqu`) quedaron bien: 60 días, guardadas en la base como huella, y "Salir", una clave nueva o desactivar al usuario las cortan. Las otras tres cookies siguen siendo firmas sin registro en el servidor: valen 180 días y "Salir" solo las borra de ese navegador. Una copia de la cookie sigue funcionando. La del médico solo cae si Dirección le genera un código nuevo. La común solo cae cambiando `APP_PASSWORD` (o apagándola). La de Dirección, solo cambiando `DIR_PASSWORD`. Sin `SESSION_SECRET` (Render sí lo genera), quien conoce la clave común puede fabricar una cookie válida hasta el año 2100. |
+| Evidencia concreta | `01_clave_comun.txt` 9: `/salir -> 303 ... ; cookie fq copiada después de Salir -> 200` · `duración de la cookie fq (días): 180.0`. `04_archivos_medico.txt` 9: `/m/salir -> la cookie copiada del médico después -> 200 (... dura 180 días)` · `código nuevo: la cookie vieja -> 401`. `03_sesiones.txt` 7. `07_ip_y_secreto.txt` D: `cookie fabricada (vence 2100) -> 200` · E: `cookie vieja tras cambiar la clave -> 401` |
+| Archivo y ubicación | `server.js:28-29`, `:100-112`, `:120-135`, `:401-405`, `:715-717`, `:745` |
+| Pasos para reproducir | `node 01_clave_comun.js` (9), `node 04_archivos_medico.js` (9), `./07_ip_y_secreto.sh` (D) |
+| Resultado esperado | Todas las sesiones en la tabla `sesiones`; "Salir" las borra; Dirección dura horas; el portal del médico 30 días |
+| Resultado observado | Sesiones que no se pueden cortar una por una |
+| Impacto operativo | Un celular perdido de un médico o de un director conserva el acceso hasta 6 meses |
+| Impacto económico | Medio (fuga de datos) |
+| Solución propuesta | Reusar `nuevaSesion` para `fqd` y `fqm` (columna `tipo`). Tope de vencimiento en `cookieOk`. Hacer obligatorio `SESSION_SECRET` (salir con error si falta en producción) |
+| Complejidad (horas) | 4-6 |
+| Verificación de la corrección | Repetir los tres scripts: después de "Salir", 401 |
+| Estado vs auditoría anterior | Sigue (SEG-04), parcial: corregido para usuarios personales |
 
-### SEG-05 — El freno de fuerza bruta se saltea con X-Forwarded-For y permite bloquear el login de la clínica
+### SEC2-09 — Se puede dejar afuera a una persona 15 minutos sabiendo su nombre; el login delata qué usuarios existen
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Login (`/login`, `/api/dir/login`, `/medico`), límites de mail y facturas |
+| Identificador | SEC2-09 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Login (`/login`), freno de intentos |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Alta |
-| Descripción | `clientIp()` toma el **primer** valor de `X-Forwarded-For`, que lo controla el cliente. Detrás del proxy de Render, el cliente puede mandar su propio XFF y el proxy agrega la IP real al final (inferido por el comportamiento estándar, no probado en Render). Consecuencias: (1) el freno de 10 intentos cada 15 minutos se saltea cambiando el XFF en cada intento; (2) un tercero puede poner como XFF la IP pública de la clínica y **bloquear el ingreso de todo el equipo**, que sale a Internet por la misma IP, por 15 minutos renovables; (3) los tres logins (equipo, Dirección y médicos) comparten contador. La clave común no tiene requisitos de largo y la velocidad medida es de unos 500 intentos por segundo desde una sola máquina. |
-| Evidencia | 12 intentos con la misma IP → `401 ×10, 429 ×2`, y la clave correcta desde esa IP → `429`. 30 intentos rotando XFF → todos `401` (ningún 429), y la clave correcta con XFF nuevo → `303` + cookie. Bloqueo de terceros: 10 fallos con `XFF: 200.0.0.1`, y la usuaria legítima con la clave correcta desde `200.0.0.1` → `429`. Dirección con XFF rotativo: 15 intentos sin 429. Velocidad: `500 intentos en 0,99 s (504/s)`. |
-| Archivo y ubicación | server.js:204 (`clientIp`), :96-100 (`tooMany`), :235-242, :350-353, :417-422, :299, :322 |
-| Pasos para reproducir | `for i in $(seq 1 30); do curl -s -o /dev/null -w "%{http_code} " -H "X-Forwarded-For: 10.0.0.$i" -X POST $B/login -d clave=mala$i; done` (nunca 429). Bloqueo: `for i in $(seq 1 10); do curl -s -o /dev/null -H "X-Forwarded-For: 200.0.0.1" -X POST $B/login -d clave=x; done; curl -s -o /dev/null -w "%{http_code}\n" -H "X-Forwarded-For: 200.0.0.1" -X POST $B/login -d clave=prueba` → 429. |
-| Resultado esperado | Usar la IP que agrega el proxy de confianza (el **último** valor de XFF en Render, o `req.socket.remoteAddress` si no hay proxy). Agregar un freno global por cuenta además del de IP, demora progresiva y alerta. No debería poder bloquear a la clínica alguien desde afuera. |
-| Resultado observado | Freno inútil contra un atacante y útil para bloquear a la clínica. |
-| Impacto operativo | Si la clave es débil, se puede adivinar. Además, un tercero puede dejar al quirófano sin poder entrar a la app. |
-| Impacto económico | Medio (acceso total si se adivina la clave; horas de trabajo perdidas por bloqueos). |
-| Solución propuesta | `clientIp = (xff.split(",").pop().trim() \|\| remoteAddress)`, con una variable `TRUST_PROXY_HOPS=1`. Contadores separados por endpoint. Freno global (por ejemplo, 100 fallos por hora → aviso a Dirección y demora). Clave común de 12 caracteres o más, o mejor usuarios individuales (SEG-01). Ante un bloqueo, mostrar el horario de desbloqueo. |
-| Complejidad | Baja (2-3 h) |
-| Verificación de la corrección | Repetir el bucle con XFF rotativo detrás de un proxy (o simulando que el último valor es fijo): esperado 429 a partir del intento 11. Bloqueo con `XFF: <ip clínica>` desde otra IP real → no afecta a la clínica. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Baja (hace falta intención de molestar); los nombres iniciales están escritos en el código |
+| Descripción | El freno por IP quedó bien (ya no se saltea inventando la cabecera). Se agregó un freno por nombre de usuario: 20 fallos en 15 minutos bloquean ese nombre para todos, también para la dueña con su clave correcta. Cualquiera en internet, sin clave, puede repetirlo cada 15 minutos y dejar a Administración o a Juan sin entrar. Aparte, el servidor tarda unos 31 ms cuando el usuario existe y 2 ms cuando no: se puede saber qué nombres existen. Y si el servidor quedara accesible sin pasar por Cloudflare, la cabecera `cf-connecting-ip` se puede inventar para saltear el freno o para bloquear la IP de la clínica (no verificable sin producción). |
+| Evidencia concreta | `03_sesiones.txt`: `8) 12 intentos misma IP -> 401 ×10, 429 429` · `primer valor de XFF inventado, último igual -> 429 ×12` · `9) 21 fallos contra 'prueba ADM' desde 21 IP distintas -> 401 401 429 ; la dueña con su clave CORRECTA desde otra IP -> 429 (bloqueada 15 minutos)` · `10) tiempo medio ... usuario existente = 31.4 ; inexistente = 2.0`. `07_ip_y_secreto.txt` C: `bloquear a la clínica: 10 fallos con cf-connecting-ip=IP de la clínica; después la clave correcta desde esa IP -> 429` |
+| Archivo y ubicación | `server.js:377-386` (freno por nombre antes de validar la clave), `:379-380` (sin trabajo de relleno cuando no existe), `:300-309` (`cf-connecting-ip`) |
+| Pasos para reproducir | `node 03_sesiones.js` (8-10), `./07_ip_y_secreto.sh` (C) |
+| Resultado esperado | El freno por nombre demora (por ejemplo 2-5 segundos por intento) pero no rechaza la clave correcta; mismo tiempo de respuesta exista o no el usuario; aviso a Dirección ante muchos fallos |
+| Resultado observado | Bloqueo total de la cuenta por 15 minutos, renovable |
+| Impacto operativo | Una persona clave sin poder entrar en horario de quirófano. Con la clave común apagada no tiene camino alternativo |
+| Impacto económico | Bajo |
+| Solución propuesta | Con clave correcta, dejar entrar aunque el nombre esté frenado (frenar solo los fallos, con demora creciente). Calcular siempre un `scrypt` de relleno. Registrar los fallos en `doc_history`. Confirmar en Render que el origen solo acepta tráfico del proxy |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | `03_sesiones.js` punto 9: la dueña entra (303); punto 10: tiempos parecidos |
+| Estado vs auditoría anterior | Nuevo (resto de SEG-05, que quedó corregido en lo principal) |
 
-### SEG-06 — Trazabilidad no confiable: el "usuario" lo pone el celular, el historial no guarda identidad, IP ni sesión
+### SEC2-10 — La firma `por` se puede falsear con `create` y `update`; quien puede escribir plata cambia montos ya guardados sin motivo
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | `doc_history`, `dir_log`, campo `por` |
+| Identificador | SEC2-10 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | `/api/write` (firma y correcciones) |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Alta |
-| Descripción | `doc_history` guarda `(col, id, op, body, at)`. El "usuario" es el campo `por` dentro de `body`, que escribe el cliente, y la persona se elige en la app sin clave. No se registra IP, sesión, agente ni usuario autenticado. El valor anterior solo se puede reconstruir buscando la fila previa del mismo `id` (un `set` reemplaza el documento completo en `docs`). El "motivo" existe solo cuando el cliente lo manda. `doc_history` no tiene endpoint de consulta, así que hace falta acceso a la base. `dir_log` guarda `(k, v, at)` sin quién (la clave de Dirección es compartida). Lo positivo: nada se borra por API y `doc_history` conserva todas las versiones, incluida la de los ataques de SEG-01. |
-| Evidencia | `\d doc_history` → columnas `hid, col, id, op, body, at`. Para `seed-mcobro-b`: hid 4 (`set`, monto 500000, `por: Agustina Picc…`) y hid 11 (`set`, monto 5000000, `por: Agustina Picc…`): el ataque queda firmado con el nombre de Agustina y no hay forma de saber quién lo hizo. `update` de `seed-sueliq`: `{"anul":{"por":"Juan",...}}` (hid 12). |
-| Archivo y ubicación | server.js:41-45 (esquema), :285 (insert sin usuario), :373 (`dir_log` sin usuario); public/app.html:335-336 (`por:S.user`), :464-466 (usuario sin clave) |
-| Pasos para reproducir | Ejecutar el PoC de SEG-01 y después `psql -h 127.0.0.1 -p 5433 -U postgres audit_seguridad -c "select hid,id,op,left(body::text,90),at from doc_history where id in ('seed-mcobro-b','seed-sueliq') order by hid"` |
-| Resultado esperado | Cada fila de historial con `user_id` autenticado (de la sesión del servidor), IP, `session_id`, valor anterior (o diff), motivo obligatorio para anular o corregir montos, y una vista de auditoría para Dirección. |
-| Resultado observado | Atribución falsificable. No sirve como prueba interna ni ante un conflicto con un médico o un empleado. |
-| Impacto operativo | No se pueden investigar diferencias de caja ni de stock, en particular de psicotrópicos (el libro de controlados depende de quién registró). |
-| Impacto económico | Medio a alto (no se puede atribuir responsabilidad por faltantes). |
-| Solución propuesta | Depende de SEG-01. Agregar a `doc_history` las columnas `user_id`, `ip`, `sid` y `prev jsonb` (`SELECT data` antes del upsert, en la misma transacción). Que `por` lo complete el servidor. Exigir `motivo` en `anul` y en correcciones de montos. Hacer `doc_history` solo-inserción (REVOKE UPDATE/DELETE al rol de la app). Agregar `user_id` a `dir_log` y una pantalla "Historial" en Dirección. |
-| Complejidad | Media (8-12 h después de SEG-01) |
-| Verificación de la corrección | Repetir el PoC con dos usuarios reales: `doc_history.user_id` = quien hizo el request, aunque mande otro `por`. `prev` contiene 500000. |
-| Estado vs auditoría previa / PR abierto | Ya reportado en parte y sigue (UX 6-tester #16: "se pierde la trazabilidad"). Nuevo el análisis del esquema. |
+| Gravedad | P2 medio |
+| Probabilidad | Media (requiere mandar el pedido por fuera de la pantalla) |
+| Descripción | El servidor reemplaza `por` por el usuario real solo en la operación `set`. En `create` (nueva en el PR de la etapa 0) y en `update` queda lo que mande el navegador. Lo que la pantalla muestra como "cargado por" es ese campo. El historial sí guarda el usuario verdadero, pero no tiene pantalla. Además, quien tiene permiso sobre un grupo puede cambiar cualquier campo de un registro ya guardado (monto, fecha, firma) con un `update`, sin anular y sin motivo: la regla "los registros no se pisan, se anulan" rige solo para `set`. |
+| Evidencia concreta | `02_roles.txt` D: `set con por:'Juan' -> guardado por: Prueba circ2` (bien) · `create con por:'Juan' -> 200 guardado por: Juan \| historial.usuario: Prueba circ2` · `update (id nuevo) con por:'Paula' -> 200 guardado por: Paula`. E: `adm cambia monto de un egreso existente y la firma a 'Juan' -> 200 {"m":"5","por":"Juan"}` |
+| Archivo y ubicación | `server.js:440` (`o.op === "set"`), `:497-506`, `:20` (`META` incluye `por` y `ts`: no cuentan como conflicto) |
+| Pasos para reproducir | `node 02_roles.js` (D y E) |
+| Resultado esperado | Con usuario personal, `por` siempre es el de la sesión al crear, y no se puede cambiar después. Cambiar un monto guardado exige motivo y deja marca visible ("corregido por…") |
+| Resultado observado | Firma libre en `create`/`update`; montos editables en silencio |
+| Impacto operativo | En pantalla un egreso puede figurar como cargado por Juan sin que lo haya hecho. Se descubre solo consultando la base |
+| Impacto económico | Medio (cambios de montos en caja o cobros atribuidos a otra persona) |
+| Solución propuesta | `server.js:440`: aplicar a `create` y a `update` cuando el registro no existe; en `update` sobre existente, quitar `por` y `t` del cuerpo. Para tipos de plata: `update` solo sobre una lista corta de campos (por ejemplo `nota`, adjuntos, conciliación) y lo demás por anulación + registro nuevo. Mostrar en la app el `usuario` del historial |
+| Complejidad (horas) | 4-6 |
+| Verificación de la corrección | `02_roles.js` D: las tres líneas deben decir `guardado por: Prueba circ2`; E: 403 o 409 al cambiar el monto |
+| Estado vs auditoría anterior | Sigue (SEG-06), parcial. Coincide con DAT2-07 |
 
-### SEG-07 — Toda la base (sueldos, caja, pacientes) queda en el localStorage de cada celular y se ve sin red después de "Salir"
+### SEC2-11 — Historial: huecos (accesos, backup, Xubio, códigos), sin pantalla, y cualquiera puede llenarlo
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | shim.js (caché local), sw.js, "Salir" |
+| Identificador | SEC2-11 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Trazabilidad (`doc_history`, `dir_log`, `/api/rechazo`) |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Alta (celulares compartidos o personales en el quirófano) |
-| Descripción | `shim.js` guarda **todos** los documentos en `localStorage["fqs_cache"]`, sin filtrar por rol porque el servidor manda todo (SEG-01). "Salir" no borra `fqs_cache`, `fq_user` ni `fqs_seq`. El service worker guarda la pantalla `/`, así que sin conexión la app abre con el último usuario y los datos, y se puede cambiar a "Juan" sin clave y ver Caja. El portal médico deja `fqm_<nombre>_cache`. Los datos no están cifrados. Además, `/_blob` se sirve con `Cache-Control: private, max-age=31536000, immutable`, así que facturas y títulos quedan un año en la caché del navegador. |
-| Evidencia | `ls_logout.js`: SW registrado; `localStorage: fqs_cache (13308 bytes), fq_user, fqs_seq`. El celular de "Otra circulante" contiene `mcargo:Dr. Prueba B:850000`, `egr:…:2000000`, `sueliq:Empleada Prueba 1:1500000`. Después de `/salir` siguen `fqs_cache, fq_user, fqs_seq`. Sin red, abrir `/` muestra "Farmacia de Quirófano / Otra circulante / Cirugías…", y eligiendo "Juan" la pestaña Caja muestra "Caja: lo que entra y lo que sale / Sueldos y aguinaldos / Saldos y arqueo…". |
-| Archivo y ubicación | public/shim.js:7-8 (claves), :45-48 (guarda todo), server.js:257 (`/salir` no limpia), public/sw.js:7 y :18-28 (guarda `/`), server.js:343 (caché de `/_blob`) |
-| Pasos para reproducir | `node /home/user/audit/work/seguridad/ls_logout.js` (login → elegir "Otra circulante" → recargar → `/salir` → `setOffline(true)` → abrir `/` → elegir Juan → Caja). |
-| Resultado esperado | Cada dispositivo recibe solo lo que su rol puede ver. "Salir" responde con `Clear-Site-Data: "cache", "storage"` y la app limpia `fqs_*`. Sin sesión válida, la pantalla guardada no muestra datos. Los blobs van con `Cache-Control: no-store` o `private, max-age` corto. |
-| Resultado observado | Los datos sensibles persisten y quedan visibles sin autenticación en el dispositivo. |
-| Impacto operativo | Un celular perdido o prestado expone sueldos, cuentas de médicos y pacientes. |
-| Impacto económico | Medio (incidente de datos personales, ver SEG-13). |
-| Solución propuesta | 1) Filtrar por rol en el servidor (SEG-01). 2) En `/salir` y `/m/salir`, enviar `Clear-Site-Data: "cache","storage"` (no borrar `pend` sin avisar: si hay pendientes, ofrecer enviarlos antes). 3) Guardar en el caché offline solo lo operativo (stock, cirugías del día) y no `sueliq`, `egr`, `ingr`, `arqueo`, `mcobro` ni `mcargo`. 4) Bajar la caché de `/_blob` a `private, no-store` o `max-age=3600`. 5) Pedir bloqueo de pantalla en los celulares (política). |
-| Complejidad | Media (6-10 h) |
-| Verificación de la corrección | Repetir `ls_logout.js`: después de `/salir`, `localStorage` vacío. Sin red, `/` no muestra datos. El caché de "circ2" no contiene `sueliq`. |
-| Estado vs auditoría previa / PR abierto | Nuevo. El service worker vino después de la auditoría UX (6-tester #8 pedía modo sin conexión); la exposición es un efecto colateral. |
+| Gravedad | P2 medio |
+| Probabilidad | Alta (los huecos existen siempre) |
+| Descripción | Lo bueno, comprobado: cada escritura guarda usuario, IP, fecha del servidor, el cambio y cómo estaba antes; no existe ningún camino de la API para leer, cambiar o borrar el historial (GET/DELETE/PUT → 404; escribir en la colección `doc_history` → 400; `delete` → 400). Lo que falta: (1) no se registran los intentos fallidos de entrada, las entradas con clave común, de Dirección o de médicos, la bajada de `/api/backup`, ni ninguna lectura. (2) Los envíos a Xubio y la generación o quita de códigos de médicos quedan sin usuario ni IP. `dir_log` no guarda quién. (3) El "motivo" de un cambio no es obligatorio (solo existe en anulaciones, y lo escribe el celular). (4) No hay pantalla para consultarlo. (5) `/api/rechazo` deja que cualquier sesión, incluso solo lectura, escriba renglones de hasta 100 KB sin tope. (6) La app se conecta a la base como dueña: quien tenga la dirección de la base puede borrar el historial (no es alterable desde la API, sí desde la base). |
+| Evidencia concreta | `05_alias_historial.txt` b: `doc_history: columnas = hid,col,id,op,body,at,usuario,ip,antes` · `ejemplo de un cambio: {"op":"update","usuario":"Prueba circ2","ip":"10.226.244.21",...,"body":{"cant":1000},"cant_antes":"10"}` · `medico/nuevo-codigo n=5 usuario=0 ip=0` · `GET /api/history -> 404 ... escribir en col 'doc_history' -> 400 ; op 'delete' -> 400` · `permisos del usuario de la base sobre doc_history: {"del":true,"upd":true,...}` · `accesos registrados: entrada con usuario = 12 ; intentos fallidos = no se guardan; bajada de /api/backup = no se guarda; ...`. c: `30 llamadas a /api/rechazo de 90 KB con usuario de solo lectura -> 30 aceptadas en 125 ms`. `02_roles.txt` F |
+| Archivo y ubicación | `server.js:508` (bien), `:518-525` (rechazo sin tope ni rol), `:591`, `:657`, `:662` (sin usuario), `:638` (`dir_log`), `:720-727` (backup sin registro), `:385-393` (fallos sin registro) |
+| Pasos para reproducir | `node 05_alias_historial.js` |
+| Resultado esperado | Registro de accesos (buenos y fallidos), de bajadas de backup y de toda acción de Dirección con usuario; motivo obligatorio al corregir plata; pantalla "Historial" para Dirección; tope a `/api/rechazo`; el rol de la base de la app sin `UPDATE`/`DELETE` sobre `doc_history` |
+| Resultado observado | Ver evidencia |
+| Impacto operativo | Ante un incidente no se puede saber quién bajó la base ni quién probó claves. La Ley 26.529 pide poder reconstruir quién registró y modificó; hoy se puede para escrituras, mirando la base a mano |
+| Impacto económico | Bajo directo; el historial puede crecer hasta llenar el disco de 1 GB (corte de servicio) |
+| Solución propuesta | Agregar los `INSERT` que faltan (5 lugares). `usuario` en `dir_log`. Tope a `/api/rechazo` (por ejemplo 50 por día y por usuario, 20 KB) y negarlo a `dirv`. Crear un rol de base para la app con solo `INSERT`/`SELECT` sobre `doc_history`. Pantalla de consulta en Dirección |
+| Complejidad (horas) | 6-8 (sin la pantalla: 3) |
+| Verificación de la corrección | `05_alias_historial.js` b y c: todas las operaciones con `usuario`; 31.ª llamada a `/api/rechazo` → 429 |
+| Estado vs auditoría anterior | Sigue (SEG-06), parcial y muy mejorado. Coincide con DAT2-13 |
 
-### SEG-08 — Archivos de 8 MB sin límite de cantidad (también desde el portal médico): se puede llenar la base de 1 GB en segundos
+### SEC2-12 — En el celular queda la copia de datos después de "Salir"
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | `/api/blob`, `/m/api/blob`, `/api/write` |
+| Identificador | SEC2-12 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Copia local (`public/shim.js`, IndexedDB `fq_datos`), service worker (`public/sw.js`), `/salir` |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Media |
-| Descripción | Cada subida acepta hasta 8 MB y no hay cuota por usuario ni por día. Los blobs no se borran nunca (ni siquiera los huérfanos). La base de Render tiene `diskSizeGB: 1`, así que unas 125 subidas la llenan. Un médico (externo) también puede subir desde su portal. `/api/write` acepta registros de hasta 2 MB que después **cada celular** guarda en localStorage (límite de unos 5-10 MB): `put()` falla en silencio y deja de guardarse incluso la cola de pendientes (`fqs_pend`). |
-| Evidencia | 10 blobs de 7,9 MB en 0,57 s → la base pasó de `7935 kB` a `86 MB`. Blob de 8 MB por `/m/api/blob` con cookie de médico → `200`. Registro de 1,9 MB por `/api/write` → `{"done":["b"]}`. (Después borré esos datos de mi base.) |
-| Archivo y ubicación | server.js:331-338, :462-469 (8e6 sin cuota), :269 (2e6 por request, sin tope por registro); render.yaml:33 (`diskSizeGB: 1`); public/shim.js:11 (`put` traga el error de cuota) |
-| Pasos para reproducir | `head -c 7900000 /dev/urandom > big.bin; for i in $(seq 1 10); do curl -s -o /dev/null -w "%{http_code} " -b "$C" -H 'Content-Type: image/png' -X POST $B/api/blob --data-binary @big.bin; done` y `psql ... -c "select pg_size_pretty(pg_database_size('audit_seguridad'))"`. Médico: mismo comando con `-b "$M"` y `$B/m/api/blob`. |
-| Resultado esperado | Límite por archivo acorde (por ejemplo, 3 MB y compresión en el cliente), cuota diaria por usuario y para el portal médico (por ejemplo, 10 archivos por día), tope de tamaño por documento JSON (por ejemplo, 50 KB), alerta de disco al 70 %. |
-| Resultado observado | Se puede agotar el disco. Cuando la base se llena, Postgres deja de aceptar escrituras y la app no puede registrar cirugías ni caja. |
-| Impacto operativo | Caída de la operación del quirófano hasta ampliar el disco o limpiar a mano. |
-| Impacto económico | Medio (horas sin sistema, ampliación de plan). |
-| Solución propuesta | Cuotas por cookie, rol y día. Tope de 50 KB por registro en `/api/write`. Verificar el tipo por los primeros bytes (SEG-02). Alerta de uso de disco en Render. Limpieza de blobs no referenciados con más de 30 días. En `shim.js`, si `put` falla por cuota, avisar en la franja de estado. |
-| Complejidad | Media (4-6 h) |
-| Verificación de la corrección | Repetir el bucle: a partir del límite diario → `429`. Registro de 1,9 MB → `413`. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Media (celulares compartidos en quirófano; hace falta tener el celular en la mano) |
+| Descripción | IndexedDB es el almacén de datos del navegador donde la app guarda su copia para trabajar sin conexión. Mejoró: ahora guarda solo lo que el perfil puede ver (con la clave común apagada), las cookies no son legibles por programas de la página, y al entrar otro perfil la copia se reemplaza después de la primera lectura. Lo que sigue mal, comprobado con un navegador real: (1) **"Salir" no borra nada.** Quedan la copia completa del último usuario (sin cifrar), la cola de pendientes y la pantalla guardada con su nombre y perfil. (2) **Sin sesión y sin red, la app abre igual** como el último usuario y muestra sus datos (modo avión alcanza). (3) **Al entrar otra persona, durante los primeros segundos su app trabaja con la copia del anterior**: con wifi lento (4 s) la app de una circulante tuvo en memoria sueldos, egresos, cobros y facturas de Administración. (4) **La cola de pendientes no tiene dueño.** Lo que una persona dejó sin enviar lo ve y lo envía la siguiente con su propia sesión: si es una circulante, el servidor lo rechaza y queda "apartado" en ese celular (quien lo cargó no se entera); si es Dirección, se guarda firmado por Dirección. Punto a favor: el navegador avisa "¿salir del sitio?" cuando hay pendientes. |
+| Evidencia concreta | `10_celular.txt`: `3) "Salir" (hecho; avisos del navegador por pendientes sin enviar: 1): URL .../login \| cookies: (ninguna)` · `IndexedDB sigue teniendo: {"pv":"p1:adm","registros":472,"sensibles":"sueliq:3 egr:8 mcobro:6 mcargo:4 fac:4","pacientes":12}` · `caché del service worker: ... / /shim.js ...` · `4) Sin sesión y sin red, abrir "/" muestra: Farmacia de Quirófano \| Sin conexión · 1 sin enviar \| Prueba adm ...` · `la pantalla guardada trae el usuario: {"nombre":"Prueba adm","rol":"adm"}` · `datos de plata disponibles en esa pantalla (sin sesión): egr:2000000 fac:121000 mcobro:5000 sueliq:1500000` · `5) Entra Prueba circ2 ... datos de plata que la app de la circulante tiene en ese momento: egr:2000000 fac:121000 mcobro:5000 sueliq:1500000` · `después de sincronizar ... "pv":"p1:circ2","registros":133,"sensibles":"sueliq:0 ... mcobro:0 mcargo:0 fac:0" \| plata en la app: egr:123456` (el pendiente ajeno) · `6) ... apartados por rechazo: {"status":403,...,"id":"pend-adm-1-…"}` · `el egreso de adm en el servidor: NO está en docs \| historial: rechazo/rechazado por Prueba circ2` · `7) ... entra Prueba dir (dir) ... en el servidor: GUARDADO con por=Prueba dir`. Captura: `10_sin_sesion_sin_red.png` |
+| Archivo y ubicación | `server.js:401-405` (`/salir` no manda `Clear-Site-Data`), `public/shim.js:29-45` (carga la copia sin mirar de quién es), `:58-60` (cola `fqs_pend` sin usuario), `public/sw.js:7,19-30` (guarda `/` con `FQ_YO` adentro), `server.js:336` |
+| Pasos para reproducir | `./srv.sh a2_sec && node 01_clave_comun.js && node 02_roles.js && node 04_archivos_medico.js && node 11_extra.js && node 10_celular.js` |
+| Resultado esperado | "Salir" borra la copia y la pantalla guardada (o avisa que hay pendientes y los envía antes). La copia y la cola llevan el nombre del usuario; si entra otro, no se muestran ni se envían. La pantalla guardada no se muestra sin una sesión vigente comprobada alguna vez en ese arranque, o pide un PIN |
+| Resultado observado | Los datos del último usuario quedan disponibles sin clave en el celular |
+| Impacto operativo | En un celular compartido o perdido, quien lo tenga ve lo último que vio Administración o Dirección (sueldos, caja, pacientes). Un registro cargado por una persona puede quedar firmado por otra o descartado sin aviso a quien lo cargó |
+| Impacto económico | Medio: exposición de datos; un egreso o cobro cargado sin conexión puede perderse |
+| Solución propuesta | 1) En `/salir`: cabecera `Clear-Site-Data: "cache", "storage"`, y que el botón "Salir" de la app primero intente enviar los pendientes y avise si no pudo. 2) Guardar en la copia y en cada pendiente el usuario dueño; al arrancar, si `FQ_YO.nombre` no coincide, no usar la copia (leer de cero) y no enviar pendientes ajenos (mostrarlos como "pendientes de <nombre>"). 3) No guardar `FQ_YO` dentro de la pantalla en caché: pedirlo a un endpoint y, sin red, exigir que la copia pertenezca al mismo usuario. 4) Política escrita: bloqueo de pantalla obligatorio en los celulares |
+| Complejidad (horas) | 6-10 |
+| Verificación de la corrección | `node 10_celular.js`: en 3, IndexedDB vacío; en 4, pantalla de login o aviso; en 5, "(ninguno)"; en 6 y 7, el pendiente sigue en la cola a nombre de adm |
+| Estado vs auditoría anterior | Sigue (SEG-07), parcial. El punto 4 (cola sin dueño) es nuevo desde que existen usuarios personales |
 
-### SEG-09 — Portal médico: cualquiera del equipo puede unir alias y hacer que un médico vea la cuenta de otro
+### SEC2-13 — Los perfiles sin permiso de precios reciben igual precios de módulos y costos
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Portal médico (`/m/api/docs`), registros `malias` |
+| Identificador | SEC2-13 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | `permisos.js` (lectura), `/api/docs` |
 | Tipo | Vulnerabilidad confirmada |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja/Media |
-| Descripción | El portal le manda al médico sus registros y los de cada nombre unido por `malias {de, a}`, siguiendo cadenas de hasta 6 saltos. Según el README, los alias "los une Juan", pero `malias` se escribe por `/api/write` con la clave común y sin Dirección. Cualquier integrante del equipo (o un error de carga) puede unir "Dr. Prueba B" a "Dr. Prueba A", y entonces A ve cirugías con pacientes, cargos, cobros y la ficha (mail) de B. El aislamiento entre médicos funciona bien en lo demás: A no puede escribir la ficha de B (`400`), no accede a `/api/docs` (`401`) y no pisa registros existentes (`ON CONFLICT DO NOTHING`). |
-| Evidencia | Antes: A ve `['?', 'Dr. Prueba A']`. Después de `set malias {de:"Dr. Prueba B", a:"Dr. Prueba A", por:"Juan"}` con la cookie común: `nk= …\|Dr. Prueba A\|Dr. Prueba B` y aparecen `cx Dr. Prueba B Paciente Prueba 002 HC 90002`, `mcargo … 850000`, `mcobro … 5000000` y `mficha Dr. Prueba B`. |
-| Archivo y ubicación | server.js:436-443 (`malias` sin verificar el origen), :268-292 (cualquiera escribe `malias`); public/app.html:1784 |
-| Pasos para reproducir | `curl -s -b "$C" -H 'Content-Type: application/json' -X POST $B/api/write -d '{"ops":[{"k":"a","op":"set","col":"mov","id":"alias-poc","data":{"t":"malias","de":"Dr. Prueba B","a":"Dr. Prueba A","motivo":"x","por":"Juan"}}]}'`, y después `curl -s -b "$M" "$B/m/api/docs?since=0"`. |
-| Resultado esperado | Los alias solo se crean con la clave de Dirección (endpoint `/api/dir/alias` o tabla aparte) y quedan con quién y cuándo. |
-| Resultado observado | Cualquiera con la clave común puede abrir la cuenta de un médico a otro. |
-| Impacto operativo | Exposición de datos de pacientes y honorarios entre médicos que compiten entre sí. |
-| Impacto económico | Bajo a medio (conflicto con médicos, reclamo por datos). |
-| Solución propuesta | Mover los alias a una tabla `med_alias` que solo escribe `/api/dir/*`. Mientras tanto, en `/m/api/docs` tomar solo los `malias` cuyo `doc_history` venga de un request con `fqd` (requiere SEG-06), o directamente pedir `fqd` para escribir `t:"malias"`. |
-| Complejidad | Baja (3-4 h) |
-| Verificación de la corrección | Repetir el PoC con la cookie común → `403`. Con Dirección → se crea y queda en el historial con usuario. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Alta (viaja siempre al celular; verlo requiere abrir las herramientas del navegador) |
+| Descripción | El filtro de lectura oculta solo caja, cuentas de médicos y proveedores. Los grupos `precios` (lo que la clínica cobra por módulo), `vencidos` y `padrón` tienen `leer: null`, o sea, los reciben todos. Los ingresos de stock (`ing`) llevan el costo de compra. El perfil "Otra circulante" no tiene el permiso `precios` en la pantalla, pero su celular recibe y guarda esos datos. También recibe todas las cirugías de todos los médicos con nombre de paciente (necesario para operar, pero conviene saberlo), las uniones de médicos y cualquier tipo no listado. |
+| Evidencia concreta | `02_roles.txt` B: `circ2  cx,ing,libro,modpr` (recibe `modpr` = precios de módulos, e `ing` con costos) |
+| Archivo y ubicación | `permisos.js:24-28` (`leer: null`), `permisos.js:35-40`; `server.js:420-427` |
+| Pasos para reproducir | `node 02_roles.js` (B) |
+| Resultado esperado | Lo que la pantalla no muestra a un perfil, el servidor no se lo manda (lista blanca de tipos por perfil) |
+| Resultado observado | Precios y costos en el celular de un perfil sin ese permiso |
+| Impacto operativo | Información comercial (precios y costos) al alcance de todo el personal |
+| Impacto económico | Bajo a medio |
+| Solución propuesta | `precios: leer: ["precios","fact","admin","cajaver"]`; quitar el costo de `ing` para quien no tenga `precios` (o guardarlo en un registro aparte). Pasar el filtro de lista negra a lista blanca |
+| Complejidad (horas) | 3-5 |
+| Verificación de la corrección | `02_roles.js` B: `circ2` sin `modpr` |
+| Estado vs auditoría anterior | Sigue (resto de SEG-01) |
 
-### SEG-10 — Faltan cabeceras de seguridad (CSP, HSTS, frame-ancestors) y los archivos quedan un año en la caché del celular
+### SEC2-14 — Backups: el archivo sale sin cifrar con huellas de claves y sesiones; el JSON de la app es incompleto
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Respuestas HTTP |
+| Identificador | SEC2-14 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | `scripts/backup-mac/`, `/api/backup` |
 | Tipo | Riesgo potencial |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | Solo se envían `Content-Type`, `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`. No hay `Content-Security-Policy` (que habría limitado el daño de SEG-02 y frenado la exfiltración a un servidor externo), ni `Strict-Transport-Security`, ni `X-Frame-Options`/`frame-ancestors`, ni `Referrer-Policy`, ni `Permissions-Policy`. El clickjacking hoy queda mitigado de hecho por `SameSite=Lax`: en un iframe de otro sitio no viaja la cookie y se ve el login. Esto es una inferencia: la prueba `csrf.js` no pudo leer el iframe. |
-| Evidencia | `curl -s -D - -o /dev/null -b "$C" $B/` → `HTTP/1.1 200 OK / Content-Type / Cache-Control: no-store / X-Content-Type-Options: nosniff` y nada más. Igual en `/login`. |
-| Archivo y ubicación | server.js:159-162 (`send`), :343 (`/_blob`) |
-| Pasos para reproducir | `curl -s -D - -o /dev/null -b "$C" $B/` |
-| Resultado esperado | `Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` (con `'unsafe-inline'` para script y style mientras `app.html` use inline, y quitarlo a medida que se pueda), `Strict-Transport-Security: max-age=31536000`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`. |
-| Resultado observado | Sin cabeceras de defensa en profundidad. |
-| Impacto operativo | Ante cualquier XSS, el atacante puede mandar los datos afuera sin restricción. |
-| Impacto económico | Indirecto. |
-| Solución propuesta | Agregar las cabeceras en `send()` y en las respuestas de `/` y `/medico`. `connect-src 'self'` corta la exfiltración de SEG-02 aunque el script corra. |
-| Complejidad | Baja (2-3 h con pruebas de que la app sigue funcionando) |
-| Verificación de la corrección | `curl -D -` muestra las cabeceras. Repetir `xss_blob.js` con un SVG que haga `fetch('https://example.test')` → bloqueado por CSP (violación en la consola). |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Media (depende de dónde termine la carpeta de copias) |
+| Descripción | Lo bueno: `/api/backup` ahora pide la clave de Dirección, y el script de la Mac funciona: lo corrí contra mi base, restauré en otra y todas las tablas coincidieron. La dirección de la base se guarda en el Llavero, no en un archivo. Lo que falta: (1) el `.dump` queda sin cifrar; contiene pacientes, sueldos, las huellas de las claves personales y las sesiones vigentes. Si la carpeta se sincroniza con Dropbox o Drive (el `config` lo sugiere), todo eso queda en un tercero. (2) Usa la credencial dueña de la base, con escritura, y obliga a abrir la base de Render a internet. (3) `/api/backup` trae solo `docs` y `dir_log`: no trae archivos, historial, usuarios ni médicos, y no hay forma de restaurarlo. Su bajada no queda registrada. (4) No pude verificar que el backup de producción exista y se haya probado (ver DAT2-01). |
+| Evidencia concreta | `08_backup.txt`: `primeros bytes del archivo: PGDMP (formato pg_dump sin cifrar)` · `pg_restore exit 0` · `docs: origen 150 restaurada 150 ; doc_history: 233/233 ; blobs: 6/6 ; usuarios: 16/16 ; sesiones: 7/7` · `el dump incluye huellas de claves (usuarios.clave_hash) y sesiones vigentes ... 7 sesiones` · `/api/backup (JSON): ... NO incluye blobs, doc_history, usuarios, medicos, ajustes ni treelan_*`. `01_clave_comun.txt` 7: `/api/backup sin Dirección -> 403` |
+| Archivo y ubicación | `scripts/backup-mac/backup.sh:57-58` (`pg_dump` sin cifrar), `:66` (destino), `scripts/backup-mac/config:4-6`; `server.js:720-727` |
+| Pasos para reproducir | Ver `08_backup.txt` (copia del script en `/tmp`, `DATABASE_URL` local) |
+| Resultado esperado | Copia cifrada, con un usuario de base de solo lectura, sin la tabla `sesiones`, con prueba de restauración periódica y alerta si falla |
+| Resultado observado | Copia en claro con sesiones vigentes |
+| Impacto operativo | Quien obtenga un `.dump` tiene toda la base. Las sesiones guardadas son huellas (no sirven para entrar directamente), y las claves están con `scrypt`, lo que limita el daño |
+| Impacto económico | Alto si se filtra (datos de salud: sanciones de la AAIP y daño reputacional) |
+| Solución propuesta | `umask 077`; cifrar con `age` o `gpg` antes de mover; `--exclude-table-data=sesiones`; rol `backup_ro`; restringir por IP el acceso externo en Render; registrar la bajada de `/api/backup` y rotular ese botón como "exportación parcial" |
+| Complejidad (horas) | 3-4 |
+| Verificación de la corrección | `file farmacia_*.dump.age` no debe decir "PostgreSQL custom database dump"; restauración de prueba mensual documentada |
+| Estado vs auditoría anterior | Sigue (SEG-12), parcial |
 
-### SEG-11 — Lectura de facturas con IA sin tope real de gasto (límite por IP salteable)
+### SEC2-15 — Archivos: no se mira el contenido, cualquier perfil lee cualquier archivo, y la cuota alcanza para llenar el disco
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
+| Identificador | SEC2-15 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Archivos (`/api/blob`, `/_blob/:id`, `/m/api/blob`) |
+| Tipo | Riesgo potencial |
+| Gravedad | P2 medio |
+| Probabilidad | Baja |
+| Descripción | El arreglo de C-02 es sólido: lista corta de tipos, SVG rechazado, fotos servidas con `sandbox`, `nosniff`, y lo viejo se descarga en vez de abrirse. Restos: (1) El servidor cree el tipo que declara quien sube; no mira los primeros bytes. Un HTML subido como `application/pdf` se guarda y se sirve como PDF **sin** `sandbox` (Chrome no muestra PDF con sandbox). En la prueba con navegador no se ejecutó (ver evidencia), porque `nosniff` hace que el navegador lo trate como PDF roto. (2) `/_blob/<id>` no mira el perfil: cualquier sesión del equipo lee cualquier archivo si conoce su identificador (128 bits al azar: no se adivina, pero los identificadores viajan dentro de registros). (3) El usuario de solo lectura puede subir archivos. (4) Cuota: 150 archivos o 300 MB por persona y por día, y el triple (900 MB) para "clave común" como si fuera una sola persona. El disco de la base es de 1 GB: alcanza para llenarlo en un día. Un registro común de 1,9 MB también entra y lo bajan todos los celulares. (5) Los archivos nunca se borran. |
+| Evidencia concreta | `04_archivos_medico.txt` 1: `image/svg+xml 415` ... `application/pdf 200 (contenido HTML/SVG aceptado sin mirar los primeros bytes) -> se sirve como application/pdf \| CSP: null \| nosniff: nosniff` · 2: `SVG viejo ya guardado -> 200 application/octet-stream \| attachment \| sandbox` · 3: `con usuario circ2 (cualquier rol lee cualquier archivo si conoce el id) -> 200` · `cuota configurada: equipo 150 archivos / 300 MB ...; disco ... 1 GB`. `02_roles.txt` F: `dirv /api/blob (sube archivo) -> 200`. `05_alias_historial.txt` c: `circ2 guarda un registro de 1,9 MB -> 200`. Navegador: ver `10_celular.txt` punto 8 |
+| Archivo y ubicación | `server.js:321-331`, `:595-610`, `:252-257`, `:599`, `:433` (2 MB por pedido) |
+| Pasos para reproducir | `node 04_archivos_medico.js`; `node 10_celular.js` (8) |
+| Resultado esperado | Tipo verificado por los primeros bytes (`%PDF-`, `FF D8`, `89 50 4E 47`...). Cuota global diaria y alerta de disco. Tope de 100-200 KB por registro |
+| Resultado observado | Ver evidencia |
+| Impacto operativo | Llenar el disco deja la app sin poder guardar nada (corte de servicio) |
+| Impacto económico | Bajo a medio |
+| Solución propuesta | Verificar firma de bytes; `Content-Disposition: attachment` para PDF cuya firma no coincida; cuota global; negar subida a `dirv`; tope por registro; limpieza de archivos sin referencia |
+| Complejidad (horas) | 3-5 |
+| Verificación de la corrección | `04_archivos_medico.js` 1: HTML declarado como PDF → 415 |
+| Estado vs auditoría anterior | Sigue (SEG-08), parcial. C-02 corregido. Coincide con DAT2-16 |
+
+### SEC2-16 — Cabeceras: `/login` y `/medico` sin protección de marco; no hay `script-src`
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-16 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Cabeceras HTTP |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja |
+| Descripción | La pantalla principal ahora lleva `Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy` y, en Render, HSTS (obliga a usar https). Faltan: (1) esas mismas cabeceras en `/login` y en `/medico` (incluida la app del portal del médico), que se pueden meter en un marco de otro sitio; (2) una regla `script-src`/`connect-src`: si mañana aparece un XSS, nada limita lo que el código inyectado puede hacer ni adónde manda datos. La app usa scripts en línea, así que haría falta un `nonce`. (3) HSTS solo sale en la página de la app, no en las demás respuestas. |
+| Evidencia concreta | `03_sesiones.txt` 11: `/ (app) 200 content-security-policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none' \| x-frame-options: DENY \| ...` · `/login 200 x-content-type-options: nosniff \| cache-control: no-store` · `/medico 200 x-content-type-options: nosniff \| cache-control: no-store`. `07_ip_y_secreto.txt` C: `Strict-Transport-Security: max-age=15552000` y cookie con `Secure` cuando `RENDER=1` |
+| Archivo y ubicación | `server.js:333-334` (`PAGE_HDR`), `:412` (solo `/`), `:395`, `:744` (sin `PAGE_HDR`) |
+| Pasos para reproducir | `node 03_sesiones.js` (11) |
+| Resultado esperado | Las mismas cabeceras en todas las páginas HTML; CSP con `script-src 'nonce-…'` y `connect-src 'self'` |
+| Resultado observado | Ver evidencia |
+| Impacto operativo | Bajo hoy (no hay XSS conocido). Es una segunda barrera que falta |
+| Impacto económico | Bajo |
+| Solución propuesta | Pasar `PAGE_HDR` en `:395` y `:744`; mover HSTS a `send()`; plan para `nonce` en los `<script>` |
+| Complejidad (horas) | 1 (sin `script-src`); 6-8 con `nonce` |
+| Verificación de la corrección | `03_sesiones.js` 11: las tres páginas con las mismas cabeceras |
+| Estado vs auditoría anterior | Sigue (SEG-10), parcial |
+
+### SEC2-17 — Lectura de facturas con IA: cualquier perfil gasta y no hay tope diario
+
+| Campo | Valor |
+|---|---|
+| Identificador | SEC2-17 |
+| Agente | 2 – Ciberseguridad |
 | Módulo | `/api/factura/leer` |
-| Tipo | Riesgo potencial (no ejecutado: no hay `ANTHROPIC_API_KEY` local) |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja/Media |
-| Descripción | Con la clave común se pueden enviar archivos de hasta 8 MB al modelo `claude-opus-5-5` (por defecto) con `max_tokens: 8000` y 2 reintentos. El límite de 40 cada 15 min es por IP (XFF, ver SEG-05). No hay tope diario ni de gasto. Cualquiera con la clave, o un script de SEG-02, puede generar un costo alto en la cuenta de Anthropic. La clave de API queda en el servidor y no se expone al cliente (correcto). |
-| Evidencia | Lectura de código: server.js:104-106, :140-150, :320-329. `curl -s -b "$C" $B/api/factura/estado` → `{"ia":false}` en el entorno local. |
-| Archivo y ubicación | server.js:320-329, :322 (límite por IP), :106 (modelo por defecto) |
-| Pasos para reproducir | Con `ANTHROPIC_API_KEY` de prueba: `for i in $(seq 1 100); do curl -s -o /dev/null -w "%{http_code} " -H "X-Forwarded-For: 30.0.0.$i" -b "$C" -H 'Content-Type: application/pdf' -X POST $B/api/factura/leer --data-binary @factura.pdf; done` → nunca 429. No ejecutado. |
-| Resultado esperado | Tope global diario (por ejemplo, 50 lecturas por día), límite de páginas y tamaño, permiso de administración en el servidor, y alerta de gasto en la consola de Anthropic. |
-| Resultado observado | Solo un límite por IP salteable. |
-| Impacto operativo | Bajo. |
-| Impacto económico | Medio: gasto no acotado en la API. Recomendación de tope de gasto en la cuenta. |
-| Solución propuesta | Contador global en la base, rol `admin` (SEG-01), `FACTURA_MODELO` más barato por defecto si alcanza la calidad, y límite de gasto mensual configurado en la consola de Anthropic. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Con una clave de prueba: la lectura 51 del día → `429`. |
-| Estado vs auditoría previa / PR abierto | Nuevo (funcionalidad del PR #37) |
-
-### SEG-12 — Backups: `/api/backup` incompleto y abierto a todo el equipo; el dump del PR #38 sale sin cifrar y usa una credencial con escritura
-| Campo | Valor |
-|---|---|
-| Agente | Seguridad |
-| Módulo | Backup y continuidad (`/api/backup`, PR #38 `scripts/backup-mac/*`) |
 | Tipo | Riesgo potencial |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | (1) `/api/backup` exporta solo `docs` (y `dir_log` si hay Dirección): no incluye `blobs` (fotos de facturas, títulos), `doc_history` ni `medicos`, y no existe un camino de restauración. Cualquiera con la clave común lo baja (SEG-01). (2) PR #38: el script funciona. Lo corrí contra mi base y restauré con `pg_restore`: `docs 62, blobs 2, doc_history 69, medicos 2` (igual que el origen). Riesgos: el `.dump` queda **sin cifrar** con permisos `644` en `~/Backups/Farmacia`. Si `DESTINO` pasa a Dropbox o Drive, datos de salud y finanzas quedan en un tercero. Usa la "External Database URL" (usuario dueño, con escritura) y exige habilitar el acceso externo a la base de Render. `pg_dump` usa `sslmode` por defecto, sin verificar el certificado. La única verificación es `pg_restore --list`, no una restauración periódica. Las copias dependen de que la Mac esté prendida. |
-| Evidencia | `curl -s -D - -o bk.json -b "$C" $B/api/backup` → 200, `docs 8`, `dir False`, sin blobs. PR #38: `Backup listo: farmacia_2026-12-12_1108.dump`, archivo `-rw-r--r--`, `file` → `PostgreSQL custom database dump - v1.15-0` (sin cifrar). Conteos restaurados iguales a los del origen (`select count(*) from docs` = 62). |
-| Archivo y ubicación | server.js:405-410; PR #38: `scripts/backup-mac/backup.sh` (pg_dump l. "PGDUMP --format=custom", `mv` al destino), `LEEME.md` (External Database URL, `--clean` sobre Render), `config` (`DESTINO`) |
-| Pasos para reproducir | `git -C /home/user/farmacia-quirofano show origin/claude/project-thread-8qpbey:scripts/backup-mac/backup.sh > pr38/backup.sh; DATABASE_URL=postgres://postgres@127.0.0.1:5433/audit_seguridad bash pr38/backup.sh --ya; ls -l pr38/*.dump` |
-| Resultado esperado | Backup completo, cifrado (por ejemplo `age` o `gpg` con una clave que no esté en la misma Mac), con usuario de solo lectura, conexión `sslmode=verify-full` (o `require` como mínimo), acceso externo a la base restringido por IP (Access Control de Render), prueba de restauración mensual documentada, y una segunda copia fuera de la Mac. |
-| Resultado observado | La copia funciona pero queda en claro y con una credencial de alto privilegio. |
-| Impacto operativo | Positivo: el PR #38 mejora mucho la continuidad frente a no tener copia. El riesgo es la confidencialidad (robo de la Mac o de la carpeta sincronizada). |
-| Impacto económico | Medio (incidente de datos sensibles). |
-| Solución propuesta | En el PR #38: `umask 077`; cifrar (`pg_dump ... \| age -r <clave pública> > x.dump.age`); crear el rol `backup_ro` con `GRANT SELECT` y usar su URL; agregar `?sslmode=require` a la URL; en Render, Access Control solo con la IP de la clínica; restauración de prueba mensual automática en una base local (`pg_restore` + conteo). En la app: limitar `/api/backup` a Dirección o eliminarlo y documentar que el backup oficial es el `pg_dump`. Verificar si el plan de Render incluye backups automáticos con recuperación a un punto en el tiempo (no verificado). |
-| Complejidad | Baja/Media (4-6 h) |
-| Verificación de la corrección | `ls -l` → `-rw-------`, `file` → datos cifrados. `psql` con el rol `backup_ro` → `INSERT` denegado. Registro de la restauración mensual con los conteos. |
-| Estado vs auditoría previa / PR abierto | Nuevo. Afecta al PR #38 (recomendación de cambios antes de mergear). |
+| Gravedad | P2 medio |
+| Probabilidad | Baja |
+| Descripción | El endpoint no consulta el perfil (en pantalla es de Administración). El único freno es 40 lecturas cada 15 minutos por IP: hasta 3.840 por día desde una sola conexión, con archivos de hasta 8 MB y el modelo más caro por defecto. No queda registro de uso. La foto de la factura sale a un tercero (Anthropic, EE. UU.). No se pudo probar el gasto real (sin clave de IA en local). |
+| Evidencia concreta | `02_roles.txt` H: `factura/leer (IA) -> 503 {"error":"sin-configurar"} (503 = sin clave de IA en local; no hay control de rol antes)` con usuario `circ2`. Código: `server.js:560-562` |
+| Archivo y ubicación | `server.js:559-569`, `:177` (modelo por defecto) |
+| Pasos para reproducir | `node 02_roles.js` (H) y lectura del código |
+| Resultado esperado | Solo `admin`; tope diario global en la base; registro de cada lectura; límite de gasto en la consola del proveedor |
+| Resultado observado | Sin control de perfil ni tope diario |
+| Impacto operativo | Bajo |
+| Impacto económico | Medio: gasto en dólares sin techo propio de la app |
+| Solución propuesta | `if (yo.nombre && !PERMS.can(yo.rol,"admin")) 403`; contador diario en `ajustes`; registrar en `doc_history`; fijar límite mensual en la consola |
+| Complejidad (horas) | 1-2 |
+| Verificación de la corrección | `02_roles.js` H: 403 para `circ2` |
+| Estado vs auditoría anterior | Sigue (SEG-11). Coincide con INT2-11 |
 
-### SEG-13 — Datos de salud y financieros: brechas frente a la Ley 25.326 (seguridad, registro, transferencia internacional)
+### SEC2-18 — Datos personales y de salud (Ley 25.326 / 26.529): brechas que siguen
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Cumplimiento normativo (nivel recomendación, no es dictamen legal) |
+| Identificador | SEC2-18 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Todo el sistema |
 | Tipo | Recomendación de mejora |
-| Gravedad | P2 Medio |
+| Gravedad | P2 medio |
 | Probabilidad | Media |
-| Descripción | La app trata datos de salud (paciente con nombre, HC, procedimiento y cirujano), que son "datos sensibles" según los arts. 2 y 7 de la Ley 25.326, y datos personales y económicos (sueldos, cuentas de médicos). La ley exige medidas técnicas y organizativas de seguridad y confidencialidad (arts. 9 y 10). Los hallazgos SEG-01, SEG-02, SEG-04 y SEG-07 son brechas concretas de esas medidas. La base y el servidor están en Render, región `virginia` (EE. UU.), lo que es una **transferencia internacional** (art. 12) a un país sin nivel adecuado reconocido, y requiere consentimiento o cláusulas contractuales tipo de la AAIP. Las bases deben inscribirse en el Registro Nacional de Bases de Datos (art. 21). También aplica la Ley 26.529 de derechos del paciente, en cuanto a la confidencialidad de la información clínica. |
-| Evidencia | render.yaml:6 y :31 (`region: virginia`); muestra de registros `cx` con `pac` y HC (SEG-01); README sin política de datos. |
-| Archivo y ubicación | render.yaml:6, :31; server.js:260-265 |
-| Pasos para reproducir | No aplica (revisión documental). |
-| Resultado esperado | Documento de seguridad (medidas de la Res. AAIP 47/2018 como guía), inscripción de la base, cláusulas o consentimiento para la transferencia, minimización (¿hace falta el nombre del paciente o alcanza con la HC?), plazos de conservación y procedimiento ante incidentes. |
-| Resultado observado | No hay evidencia de esas medidas en el repositorio. |
-| Impacto operativo | Bajo en el día a día. Alto ante un incidente o un reclamo. |
-| Impacto económico | Sanciones de la AAIP (apercibimiento, multa, clausura de la base) y reclamos de pacientes. |
-| Solución propuesta | Consultar con un asesor legal. Técnicamente: corregir SEG-01, 02, 04 y 07; minimizar `pac` (solo HC en la app de farmacia); evaluar una región o proveedor con un contrato adecuado; registro de accesos (SEG-06); política escrita de celulares compartidos. |
-| Complejidad | Media (técnico 8 h más la gestión legal) |
-| Verificación de la corrección | Checklist firmado por Dirección y asesor. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Descripción | La app guarda nombre del paciente, historia clínica, procedimiento y cirujano: son datos sensibles de salud (Ley 25.326, arts. 2 y 7). También sueldos y cuentas de médicos. La ley exige medidas de seguridad y confidencialidad (arts. 9 y 10); la Ley 26.529 exige confidencialidad y poder saber quién registró y modificó. Estado: (1) SEC2-01 es una brecha directa mientras la clave común siga encendida. (2) Servidor y base en Render, región Virginia (EE. UU.): es una transferencia internacional (art. 12) que pide consentimiento o cláusulas contractuales; lo mismo para las fotos de facturas enviadas a la IA y el mail. (3) No hay registro de lecturas ni de bajadas de la base. (4) Los datos quedan en celulares (SEC2-12) y en copias sin cifrar (SEC2-14). (5) No hay plazo de conservación ni forma de suprimir o disociar datos de un paciente (los registros nunca se borran). (6) `server.js:49` y `public/app.html:292` llevan nombres reales del personal dentro del código. (7) El portal del médico recibe el registro interno completo de cada cirugía (ver INT2-19). No verifiqué la inscripción de la base ante la AAIP ni los contratos. |
+| Evidencia concreta | `render.yaml:6` y `:33` (`region: virginia`); `01_clave_comun.txt` 1; `05_alias_historial.txt` b (`lecturas = no se guardan`); `08_backup.txt`; `server.js:49` |
+| Archivo y ubicación | `render.yaml:6,33`; `server.js:49`, `:416-429`; `scripts/backup-mac/backup.sh` |
+| Pasos para reproducir | Lectura de configuración y evidencias citadas |
+| Resultado esperado | Medidas del art. 9 documentadas; minimización (en farmacia alcanza con HC e iniciales); contrato de transferencia; registro de accesos; política de conservación |
+| Resultado observado | Ver descripción |
+| Impacto operativo | Exposición ante un reclamo de un paciente o una inspección |
+| Impacto económico | Sanciones de la AAIP y costo reputacional; no cuantificable acá |
+| Solución propuesta | Consultar a un asesor legal. Técnicamente: cerrar SEC2-01 a SEC2-05, SEC2-12 y SEC2-14; guardar en `cx` solo HC e iniciales si la operación lo permite; registrar lecturas de cuentas y backups; escribir una política de celulares |
+| Complejidad (horas) | 8-16 de trabajo técnico, más el asesoramiento |
+| Verificación de la corrección | Lista de control del art. 9 firmada por Dirección |
+| Estado vs auditoría anterior | Sigue (SEG-13) |
 
-### SEG-14 — Clave de Dirección compartida: "Directores (solo ver)" escribe igual, y `dir_log` no guarda quién
+### SEC2-19 — CSRF: el servidor no valida de dónde viene el pedido; "Salir" es un GET
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | Dirección (`/api/dir/*`) |
+| Identificador | SEC2-19 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Todos los POST |
 | Tipo | Riesgo potencial |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | La cookie `fqd` es una sola para todos los que conocen `DIR_PASSWORD` y da escritura completa a `dir_log`, generación y revocación de códigos de médicos, y backup con `dir_log`. El perfil "Directores (solo ver)" (`dirv`) es solo de pantalla: si conoce la clave de Dirección puede escribir. `fqd` dura 180 días en el celular. Junto con SEG-02, alcanza que Juan abra un archivo malicioso para que se generen códigos de médicos. |
-| Evidencia | `xss_blob_dir.js` → `dir_ok=true codigoB=E9T7X-79YUK` (la sesión de Dirección se usa sin interacción). server.js:364-378, :385-399. |
-| Archivo y ubicación | server.js:65-69 (fqd 180 días), :94, :364-399; public/app.html:450-456 (`dirv` solo en el cliente) |
-| Pasos para reproducir | `curl -s -c d.txt -b "$C" -H 'Content-Type: application/json' -X POST $B/api/dir/login -d '{"clave":"dir"}'`, `D="fqd=$(awk '$6=="fqd"{print $7}' d.txt)"`, `curl -s -b "$C; $D" -H 'Content-Type: application/json' -X POST $B/api/dir/medico -d '{"nombre":"Dr. Prueba B"}'` → nuevo código. |
-| Resultado esperado | Usuarios de Dirección individuales con roles `dir` y `dirv` controlados en el servidor, re-autenticación para acciones críticas (generar un código, cambiar precios de módulo), `fqd` de 12 horas y `dir_log` con usuario. |
-| Resultado observado | Una sola llave, larga y con todos los permisos. |
-| Impacto operativo | Cambios en parámetros de negocio (break-even, precios) sin autor identificable. |
-| Impacto económico | Medio. |
-| Solución propuesta | Se resuelve con SEG-01 y SEG-04. Mientras tanto, bajar `fqd` a 12 h y pedir la clave en cada "generar código". |
-| Complejidad | Baja (2 h el parche; el resto entra en SEG-01) |
-| Verificación de la corrección | Con un usuario `dirv`: `POST /api/dir/write` → 403. `fqd` con más de 12 h → 401. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja |
+| Descripción | CSRF es cuando otra página web hace que el navegador de una persona con sesión abierta mande un pedido a la app sin que ella lo sepa. Hoy lo frena una sola cosa: las cookies tienen `SameSite=Lax`, y los navegadores actuales no las mandan en un POST desde otro sitio. El servidor no hace ninguna comprobación propia: acepta cualquier `Origin` y cualquier `Content-Type`. `/salir` y `/m/salir` son GET: cualquier página puede cerrarle la sesión a alguien (molesto, y con SEC2-12 puede dejar un pendiente sin enviar). |
+| Evidencia concreta | `03_sesiones.txt` 13: `POST /api/write con Origin ajeno y Content-Type text/plain -> 200 {"done":["c"]} (solo lo frena SameSite=Lax del navegador)`. Cookies: `fqu=...; HttpOnly; SameSite=Lax` |
+| Archivo y ubicación | `server.js:352-355` (sin control de `Origin`), `:246-249`, `:401` |
+| Pasos para reproducir | `node 03_sesiones.js` (13) |
+| Resultado esperado | POST con `Origin` distinto del propio → 403; los endpoints JSON exigen `application/json`; "Salir" por POST |
+| Resultado observado | 200 |
+| Impacto operativo | Bajo mientras los navegadores respeten `SameSite` |
+| Impacto económico | Bajo |
+| Solución propuesta | 4 líneas al inicio de `handle()`: si es POST y trae `Origin` cuyo host no es `req.headers.host` → 403 |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | `03_sesiones.js` 13 → 403 |
+| Estado vs auditoría anterior | Sigue (SEG-16) |
 
-### SEG-15 — El mapa del freno por IP crece sin límite (consumo de memoria)
+### SEC2-20 — Varios menores: usuarios duplicados por mayúsculas, página de login que se rompe con `$`, errores 500, "hecho" falso en el portal, TLS sin verificar
+
 | Campo | Valor |
 |---|---|
-| Agente | Seguridad |
-| Módulo | `tries` (freno de intentos) |
-| Tipo | Vulnerabilidad confirmada |
-| Gravedad | P3 Bajo |
+| Identificador | SEC2-20 |
+| Agente | 2 – Ciberseguridad |
+| Módulo | Login, usuarios, `/api/write`, portal del médico, conexión a la base |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
 | Probabilidad | Baja |
-| Descripción | Cada IP o XFF distinta crea una entrada en `tries` que no se borra nunca (solo se filtra cuando vuelve esa misma IP). Con XFF arbitrario, un atacante hace crecer la memoria del proceso hasta tirarlo. El plan `starter` de Render tiene 512 MB (dato de Render, no verificado acá). |
-| Evidencia | 40000 POST `/login` con XFF únicos de unos 200 bytes, en 57 s: `VmRSS 95796 kB → 125784 kB` (+30 MB). |
-| Archivo y ubicación | server.js:96-100, :241, :299, :322 |
-| Pasos para reproducir | `PID=$(cat /tmp/server_seguridad.pid); grep VmRSS /proc/$PID/status; seq 1 40000 \| xargs -P40 -I{} curl -s -o /dev/null -H "X-Forwarded-For: m{}-<relleno de 200 caracteres>" -X POST $B/login -d clave=x; grep VmRSS /proc/$PID/status` |
-| Resultado esperado | Barrido periódico de entradas vencidas y un tope de tamaño del mapa (por ejemplo, 10000 entradas). |
-| Resultado observado | Crece linealmente. |
-| Impacto operativo | Reinicio del servicio por falta de memoria (Render lo levanta solo, pero se cortan las sesiones en curso). |
-| Impacto económico | Bajo. |
-| Solución propuesta | `setInterval(() => { for (const [k,v] of tries) if (!v.some(t => Date.now()-t < 15*60e3)) tries.delete(k) }, 60e3)`, limitar el largo de la clave a 64 caracteres y aplicar SEG-05. |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Repetir: RSS vuelve al nivel base 15 minutos después. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Descripción | (a) Se pueden crear dos usuarios que solo difieren en mayúsculas ("Dup x" y "DUP X"). El login busca sin distinguir mayúsculas y toma el primero: el segundo usuario **no puede entrar nunca** con su clave. (b) Si el usuario escrito en el login contiene `$` seguido de un acento grave, la página de error sale duplicada y rota (el servidor usa ese texto como patrón de reemplazo). No se puede inyectar código (se quitan `< > " ' &`), es un defecto visual. (c) Tres pedidos mal formados devuelven error 500 en vez de 400: tipo `__proto__` o `constructor`, `ops:[null]`, y JSON roto en Xubio. (d) Un tipo escrito distinto (`"egr "` con espacio, `"EGR"`) o guardado en la colección `kits` esquiva el control de grupo; la app no lo cuenta como egreso, pero ensucia la base. (e) En el portal, si el médico manda un identificador que ya existe, el servidor contesta "hecho" sin guardar nada. (f) Un médico puede cargar 300 renglones de ficha por pedido, sin tope diario. (g) `/_blob/<id>` contesta igual a cualquier método (un DELETE devuelve el archivo; no borra nada). (h) La conexión a una base externa no verifica el certificado. (i) `/api/mail/estado` muestra a cualquier sesión la casilla desde la que salen los mails. |
+| Evidencia concreta | `11_extra.txt`: `4) crear 'Dup …' (circ2) -> 200 ; crear 'DUP …' (dir) -> 200` · `entra el director con su clave -> 401` · `7) login con usuario "$\`" -> 401, largo de la página 33359 (normal: ~16800), etiquetas <script> en la respuesta: 0, <form>: 2` · `2) t:'__proto__' -> 500 ; t:'constructor' -> 500 ; ops:[null] -> 500 ; t:'egr ' (con espacio) -> 200 ; t:'EGR' -> 200 ; col:'kits' con t:'egr' -> 200` · `5) Portal: un médico manda 300 renglones ... -> 200 guardados: 300 en 68 ms` · `3) DELETE /_blob/<id real> -> 200 \| el archivo sigue en la base: true`. `04_archivos_medico.txt` 6: `M1 intenta pisar un id existente de M2 -> 200 {"done":["1"]}` (sin cambios). `02_roles.txt` H: `xubio con JSON roto -> 500` |
+| Archivo y ubicación | (a) `server.js:379` y `:695` (clave primaria sensible a mayúsculas); (b) `server.js:374` (`.replace(..., texto)`); (c) `permisos.js:48-49`, `server.js:451`, `:576`; (d) `permisos.js:46-51`; (e) `server.js:785-787`; (f) `:766-768`; (g) `:604-610`; (h) `server.js:38`; (i) `:529` |
+| Pasos para reproducir | `node 11_extra.js` (después de 01, 02 y 04) |
+| Resultado esperado | Nombre de usuario único sin distinguir mayúsculas; reemplazos con función (`() => texto`); 400 ante datos mal formados; tipos solo de una lista conocida; el portal informa qué no guardó; tope diario al portal; certificado verificado |
+| Resultado observado | Ver evidencia |
+| Impacto operativo | Bajo. El caso (a) puede dejar afuera a un director recién creado sin explicación |
+| Impacto económico | Bajo |
+| Solución propuesta | (a) índice único sobre `lower(nombre)` y 409 al crear; (b) `replace(x, () => valor)`; (c) `Object.create(null)` u `Object.hasOwn` en `GRUPO_DE`, validar `o` antes de usarlo, `jsonBody` en Xubio; (d) lista blanca de tipos (ver SEC2-03); (e) devolver `ignorados`; (f) tope por día; (g) exigir GET; (h) `ssl: { rejectUnauthorized: true }` con la CA de Render, o usar siempre la red interna |
+| Complejidad (horas) | 3-4 en total |
+| Verificación de la corrección | `node 11_extra.js`: puntos 2, 4 y 7 con 400/409 y página de largo normal |
+| Estado vs auditoría anterior | (a), (b), (c), (d) Nuevos (PR 41-53). (e) Sigue (SEG-17, resto). (h) Sigue (SEG-18) |
 
-### SEG-16 — CSRF: hoy lo frena SameSite=Lax, pero el servidor no valida Origin ni Content-Type; "Salir" se dispara desde otro sitio
-| Campo | Valor |
-|---|---|
-| Agente | Seguridad |
-| Módulo | Endpoints POST |
-| Tipo | Riesgo potencial |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | `/api/write`, `/api/mail/liq`, `/api/dir/*` y `/m/api/write` aceptan cualquier `Content-Type` (incluso `text/plain`) y cualquier `Origin`. Hoy los protege `SameSite=Lax`: en un POST desde otro sitio el navegador no manda la cookie (comprobado). Pero un subdominio hermano, un navegador viejo o un cambio a `SameSite=None` lo dejarían expuesto. `/salir` es un GET que cierra la sesión desde cualquier sitio (CSRF de logout, molesto pero sin daño). |
-| Evidencia | `csrf.js`: form `text/plain` y `fetch` desde `http://evil.test` → `{"error":"login"}`, `registros CSRF creados: ninguno`; la navegación desde evil2 a `/salir` → la sesión cae (`401`). Con curl y `Origin: https://evil.example`, `Content-Type: text/plain` → `{"done":["o"]} 200`. |
-| Archivo y ubicación | server.js:68, :80 (SameSite=Lax), :268-269 (sin chequear Content-Type ni Origin), :257 (`/salir` por GET) |
-| Pasos para reproducir | `node /home/user/audit/work/seguridad/csrf.js`; `curl -s -b "$C" -H "Origin: https://evil.example" -H 'Content-Type: text/plain' -X POST $B/api/write -d '{"ops":[{"k":"o","op":"set","col":"mov","id":"csrf-origin","data":{"t":"egr","monto":1}}]}'` |
-| Resultado esperado | Rechazar POST sin `Content-Type: application/json` o con un `Origin` distinto al propio. `/salir` por POST. |
-| Resultado observado | Se acepta todo. La única defensa es SameSite. |
-| Impacto operativo | Bajo hoy. |
-| Impacto económico | Bajo. |
-| Solución propuesta | En `handle`: `if (req.method==="POST" && req.headers.origin && req.headers.origin !== "https://"+req.headers.host) return send(res,403,...)` y exigir `application/json` en los endpoints JSON. Cambiar "Salir" a POST. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | El curl con `Origin` ajeno → `403`. Con `text/plain` → `415`. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+## Controles que SÍ funcionan (verificados)
 
-### SEG-17 — Portal médico: puede apuntar su ficha a cualquier blob, y lo que se ignora devuelve "hecho"
-| Campo | Valor |
-|---|---|
-| Agente | Seguridad |
-| Módulo | `/m/api/write`, `/m/_blob` |
-| Tipo | Riesgo potencial |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | El médico puede escribir en su ficha `blob: <cualquier id de 32 hex>`, y `/m/_blob/<id>` se lo devuelve si existe una ficha suya que lo nombre. Si conoce el id de otro archivo (una factura de proveedor o el título de otro médico), lo puede leer. Los ids son aleatorios de 128 bits y el portal no los expone, por lo que el riesgo es bajo. Aparte, `ON CONFLICT DO NOTHING` responde `done` aunque no se haya guardado nada, y el médico cree que su dato quedó cargado. |
-| Evidencia | Código: server.js:455 (acepta cualquier hex), :472-473 (solo verifica la ficha propia). PoC: pisar un id existente → `{"done":["1"]}` y el registro original sigue (`seed-mcobro-b sigue: mcobro 5000000`). |
-| Archivo y ubicación | server.js:453-459, :470-477 |
-| Pasos para reproducir | `curl -s -b "$M" -H 'Content-Type: application/json' -X POST $B/m/api/write -d '{"ops":[{"k":"1","op":"set","col":"mov","id":"seed-mcobro-b","data":{"t":"mficha","med":"Dr. Prueba A","campo":"mail","v":"a@example.test"}}]}'` → `done` sin efecto. |
-| Resultado esperado | Guardar en `blobs` quién subió cada archivo (`owner`) y aceptar en la ficha solo blobs propios. Si un id ya existe, devolver 409. |
-| Resultado observado | No se verifica el dueño del blob. Hay confirmaciones falsas. |
-| Impacto operativo | Bajo. |
-| Impacto económico | Bajo. |
-| Solución propuesta | Columna `blobs.owner` (`med:<nombre>` o `team`) y validación en `/m/api/write`. Generar los ids de ficha en el servidor. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Ficha con un blob ajeno → 400. Id existente → 409. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+- **Inyección SQL:** no encontrada. Todas las consultas de `server.js` usan parámetros; la única concatenación es una constante (`UDAYS`, `server.js:157`). Sondas en `11_extra.txt`.
+- **XSS almacenado:** 43 registros con carga maliciosa en cada campo de texto, incluidos tipos nuevos (cierres, padrón de proveedores, registros de Xubio) y el tablero de Dirección; recorrido automático con tres perfiles (617, 760 y 710 clics): ninguna se ejecutó, y el detector se comprobó con un control positivo (`09_xss.txt`). Límite: el recorrido llega a dos niveles de clics y no cubrió la pantalla del portal del médico; no es una prueba exhaustiva. La función `esc` escapa `& < > " '`.
+- **Archivos:** SVG, HTML y XML rechazados (415) en equipo y portal; SVG viejos se descargan con `sandbox`.
+- **Claves personales:** generadas por el servidor (10 caracteres de un alfabeto de 31, unos 49 bits), guardadas con `scrypt` y sal; la lista de usuarios no devuelve huellas; la sesión se guarda como huella SHA-256; el token se renueva al entrar (sin fijación de sesión).
+- **Cookies:** `HttpOnly`, `SameSite=Lax` y, en Render, `Secure`. JavaScript no las puede leer.
+- **Portal del médico:** M1 no lee `/api/docs`, `/api/backup`, `/_blob` (401); no escribe la ficha de M2 (400); no lee el archivo de M2 (404); los parámetros `nk`, `med`, `since` no amplían lo que ve.
+- **Reglas de escritura:** reemplazar un registro entero → 409; quitar una anulación → 409; solo lectura → 403 en `/api/write`.
+- **Administración de usuarios:** exige clave de Dirección **y** perfil `dir`; nombres con `<script>` → 400.
+- **Secretos:** ninguno en el árbol ni en los 139 commits (solo la clave de la base efímera de CI, `postgres:postgres@127.0.0.1`). `.env` está en `.gitignore`. `render.yaml` no trae valores.
+- **Dependencias:** 3 directas (`pg` 8.23.1, `@anthropic-ai/sdk` 1.20.0, `jsqr` 1.4.0) y 20 indirectas, con `package-lock.json`. No se pudo consultar la base de vulnerabilidades conocidas.
 
-### SEG-18 — Conexión a Postgres externo con TLS sin verificar certificado
-| Campo | Valor |
-|---|---|
-| Agente | Seguridad |
-| Módulo | Conexión a la base |
-| Tipo | Riesgo potencial |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | Si `DATABASE_URL` apunta a un host con puntos (externo), se usa `ssl: { rejectUnauthorized: false }`: cifra pero no verifica el certificado, lo que permite un ataque de intermediario. En Render se usa la URL interna sin SSL dentro de su red privada (aceptable). |
-| Evidencia | server.js:28 |
-| Archivo y ubicación | server.js:25-30 |
-| Pasos para reproducir | Lectura de código. |
-| Resultado esperado | `rejectUnauthorized: true` con la CA del proveedor cuando se usa un host externo. |
-| Resultado observado | Sin verificación. |
-| Impacto operativo | Bajo. |
-| Impacto económico | Bajo. |
-| Solución propuesta | Variable `PGSSLROOTCERT` o `ssl: { ca }`, y `rejectUnauthorized: true` por defecto. |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Conectar a un host con un certificado inválido → error. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+## Nota propuesta para la dimensión Seguridad: 13 / 25
 
----
+**13 sobre 25** (la auditoría anterior dio 28/100 en esta dimensión, equivalente a 7/25).
 
-## Recomendaciones
+Cómo se llega:
 
-**Controles que funcionan (comprobados) y hay que mantener:**
-- **Inyección SQL:** todas las consultas usan parámetros (`$1…`). Con `since=0' or 1=1--`, `nk=x')--` y `since=-1 OR 1=1` se devolvieron resultados normales y ningún error SQL.
-- **XSS en la app:** `esc()` (app.html:280) se usa con consistencia. Cargué payloads en 44 campos de 20 registros (19 tipos de `mov` más un kit) (`gen_xss.py`) y recorrí la app como Juan con **2355 clics** (`crawl2.js`), más Paula, Agustina, Otra circulante y el portal médico: **ninguno se ejecutó**, y se ven como texto (`cx.cirujano`, `ped.prov`, `mficha.v`, `mcargo.pac`, etc.). Riesgo residual: hay 13 usos de `innerHTML` con plantillas, y cualquier campo nuevo sin `esc()` reabre el problema. Con CSP (SEG-10) se mitiga.
-- **SMTP:** no se puede inyectar cabeceras (probado).
-- **Portal médico:** solo recibe sus registros, no puede escribir fichas ajenas ni pisar registros, `/m/_blob` tiene sandbox, y el código de 10 caracteres de 31 símbolos (unos 50 bits) se guarda con hash y se rota al regenerarlo.
-- **Cookies:** `HttpOnly` y `SameSite=Lax`, comparación en tiempo constante. Los errores de servidor devuelven "error del servidor" sin detalle.
-- **Dependencias:** `npm audit` → 0 vulnerabilidades (`@anthropic-ai/sdk 1.20.0`, `jsqr 1.4.0`, `pg 8.23.1`, Node 22). Mantener `package-lock.json` y actualizar mensualmente.
-- **Service worker:** guarda solo la pantalla, no `/api` ni `/_blob` (correcto, aunque ver SEG-07).
-- **Secretos:** `render.yaml` usa `sync:false` y `generateValue`, sin secretos en el repo. `.gitignore` excluye `.env`.
+| Bloque | Máximo | Nota | Motivo |
+|---|---|---|---|
+| Autenticación y sesiones | 5 | 3 | Usuarios con `scrypt` y sesiones revocables bien hechos. Restan: clave común encendida por defecto, clave de Dirección compartida de 180 días, riesgo de dejar a todos afuera (SEC2-02), bloqueo por nombre (SEC2-09) |
+| Autorización en el servidor | 7 | 2,5 | El mecanismo existe y protege la plata cuando rige. Pero hoy no rige (SEC2-01) y, cuando rige, deja libre todo lo operativo, las uniones de médicos, Xubio y la firma (SEC2-03 a 06, 10, 13) |
+| Inyección, XSS, archivos, CSRF, cabeceras | 5 | 4 | Sin inyección SQL ni XSS; C-02 cerrado y verificado. Restan `script-src`, control de `Origin`, verificación de contenido |
+| Datos en el celular, backups, datos personales | 4 | 1,5 | Copia filtrada por perfil y backup con Dirección. Restan: nada se borra al salir, copias sin cifrar, alojamiento en EE. UU. sin revisar, sin registro de lecturas |
+| Trazabilidad | 4 | 2 | Historial con usuario, IP y "antes", inalterable por API. Restan huecos, firma falsificable y falta de pantalla |
+| **Total** | **25** | **13** | |
 
-**Plan sugerido:**
-1. **Semana 1 (rápido, sin cambiar la forma de trabajo):** SEG-02 (bloquear SVG y sandbox en `/_blob`), SEG-05 (IP real), SEG-04 parche (versión de clave en la firma y exigir `SESSION_SECRET`), SEG-10 (cabeceras), SEG-15, SEG-16, SEG-03 parche (`ts` del servidor, solo médicos existentes, tope diario), SEG-09 (alias solo con Dirección). Unas 20 h.
-2. **Semanas 2 a 5:** SEG-01 + SEG-06 + SEG-14: usuarios individuales con PIN, sesiones en el servidor, permisos y filtrado por rol en el servidor, historial con usuario real y valor anterior. Unas 60-80 h.
-3. **En paralelo:** SEG-07 (limpieza al salir y caché mínima), SEG-08 (cuotas), SEG-12 (PR #38 con cifrado y usuario de solo lectura, prueba de restauración), SEG-13 (gestión legal).
+Con la clave común apagada (y SEC2-02 corregido antes) la nota sube a 15-16 sin programar nada más. Con SEC2-03 a SEC2-06 y SEC2-10 corregidos (unas 20-25 horas), a 18-19. Con SEC2-08, 11, 12 y 14, a 21-22.
 
-## Puntaje propuesto para la dimensión Seguridad
+**¿Algún hallazgo bloquea la salida a producción?** Sí: **SEC2-01**, mientras la clave común siga encendida. Es un riesgo explotable, reproducido, sobre plata y datos de salud, y es la configuración por defecto. Se levanta con una acción operativa (repartir claves y apagar la clave común) precedida por el arreglo de SEC2-02, que evita que esa misma acción deje a la clínica sin sistema. Ningún otro hallazgo es P0. C-02 queda cerrado.
 
-**28 / 100.**
-Justificación: la base técnica es correcta (SQL parametrizado, escape de HTML consistente, cookies firmadas y HttpOnly, dependencias sanas, portal médico aislado en lo esencial): eso suma unos 30-35 puntos. Pero hay dos P0 comprobados: no hay control de acceso en el servidor (todo el equipo ve y modifica todo, incluidos sueldos y caja) y un XSS por archivos que un actor externo (médico) puede usar para robar la base y tomar cuentas. A eso se suman sesiones irrevocables, freno de fuerza bruta inútil, trazabilidad falsificable y datos sensibles persistentes en celulares compartidos. Para un sistema con datos de salud y dinero, eso deja la dimensión claramente por debajo del aprobado. Con el plan de la semana 1 subiría a unos 45. Con usuarios y permisos en el servidor (semanas 2 a 5), a 70-75.
+## Recomendaciones (en orden)
 
-## Pedidos de revisión cruzada
+**Esta semana (antes de considerar el sistema "en producción con permisos")**
+1. Corregir SEC2-02 (2-3 h): el servidor no deja apagar la clave común si no hay un Director con clave personal en uso.
+2. Generar la clave personal de cada integrante y **apagar la clave común** (SEC2-01). Después, cambiar `APP_PASSWORD` y `DIR_PASSWORD` en Render.
+3. Cerrar los cuatro agujeros que quedan con la clave apagada: SEC2-05 (alias, 1-2 h), SEC2-06 (Xubio, 1 h), SEC2-04 (atar Dirección al perfil, 4-6 h), SEC2-03 (permiso por cada tipo y lista blanca, 6-10 h).
 
-- **QA / funcional:** SEG-08 (localStorage lleno → `put()` falla en silencio y se pierden pendientes de `fqs_pend`; conviene probar con un volumen realista de datos). SEG-17 (`done` falso en el portal).
-- **Rendimiento:** `/api/docs` y `/m/api/docs` con `LIMIT 5000` sin índice por `data->>'t'` y sondeo cada 5 s por dispositivo; el freno por IP (SEG-15); el tamaño del caché completo por celular (SEG-07 y SEG-08).
-- **Negocio / finanzas:** SEG-01 y SEG-03 (posibilidad de alterar cobros y cargos de médicos o mandar liquidaciones falsas). Definir qué tipos de registro debe ver cada rol para el filtrado en el servidor.
-- **UX/UI:** el cambio de usuario sin clave (UX 6-tester #16) sigue vigente y es la puerta de SEG-01 y SEG-06. Hay que diseñar la entrada con PIN personal sin frenar a las circulantes con guantes.
-- **Datos / backup:** SEG-12 (PR #38): cifrado, rol de solo lectura y prueba de restauración mensual antes de mergear.
-- **Legal:** SEG-13 (Ley 25.326, transferencia internacional a EE. UU., inscripción de la base).
+**Próximas dos semanas**
+4. Firma y correcciones (SEC2-10) y mail (SEC2-07).
+5. "Salir" que borra la copia del celular y cola de pendientes con dueño (SEC2-12).
+6. Historial completo y con pantalla para Dirección (SEC2-11). Rol de base sin permiso de borrar el historial.
+7. Backup cifrado, con usuario de solo lectura y prueba de restauración mensual (SEC2-14, junto con DAT2-01).
+
+**Después**
+8. Sesiones de Dirección y de médicos revocables y más cortas (SEC2-08); freno de intentos que no bloquee al dueño (SEC2-09).
+9. Cabeceras, control de `Origin`, verificación del contenido de archivos, topes de IA y de cuota (SEC2-15, 16, 17, 19, 20).
+10. Revisión legal de datos personales (SEC2-18) con un asesor: alojamiento fuera del país, inscripción de la base, política de celulares y de conservación.
+11. Sumar a `pruebas/` los scripts `02_roles.js`, `05_alias_historial.js` y `10_celular.js` de esta carpeta como pruebas de regresión de seguridad, y correr `npm audit` en el CI (acá no se pudo).
+
+## Para la revisión cruzada (visto al pasar, de otras especialidades)
+
+- **Datos / QA:** con la validación en modo "registrar" (por defecto), un registro mal formado guardado por cualquier perfil rompe la pantalla de Inicio de todos: "No se pudo mostrar esta pantalla … Invalid time value" (`10_celular.txt`, punto 4; el registro era una cirugía de prueba sin fecha cargada por `circ2`). Relacionado con DAT2-03.
+- **Datos:** la cola sin conexión no tiene dueño: lo cargado por una persona sale con la sesión de la siguiente, o se descarta en ese celular (SEC2-12, puntos 6 y 7).
+- **Integraciones:** `render.yaml` no declara las variables de Xubio; `/api/xubio/factura` con JSON roto da 500.
+- **UX:** la pantalla de usuarios no advierte que apagar la clave común sin tener clave propia deja a todos afuera (SEC2-02). No existe pantalla para ver el historial ni los registros "apartados".
+- **Rendimiento:** cada intento de login con usuario existente ocupa al servidor unos 30 ms de cálculo en el hilo único (`scryptSync`); muchos intentos simultáneos frenan a todos.
+- **Testing:** `pruebas/permisos` no cubre los casos de SEC2-03 (tipos operativos, `update` sobre ajeno), SEC2-05 (`update` de alias sin `t`) ni Xubio por perfil.
+
+## Scripts y evidencias
+
+Carpeta `AUDITORIA/scripts/seguridad/` (orden de corrida: `./srv.sh a2_sec`, luego 01, 02, 03, 04, 05; 06 necesita el servidor con `preload_falsos.js`; 07 y 08 levantan sus propias bases; 09 usa la base `a2_sec_xss`; 11 y 10 al final). Salidas en `AUDITORIA/evidencias/seguridad/` (`01` a `11`, más una captura). Los scripts 01, 02 y 04 se corrieron en dos corridas separadas, sobre bases nuevas, con la misma salida.

@@ -1,0 +1,4 @@
+tras el rechazo 403: ¿se ve en la app? true
+aviso cerrado: ¿se sigue viendo? true | ¿hay alguna pantalla o botón que liste lo no guardado? false
+6 s después (otro sondeo): ¿se sigue viendo? true
+tras recargar: ¿se ve? false | barra: null

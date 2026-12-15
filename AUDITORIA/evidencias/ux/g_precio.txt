@@ -1,0 +1,4 @@
+órdenes para recibir: 9
+renglón 1: Llegó | Lote | Vence | Precio de la factura, sin IVA (si no lo sabés, dejalo vacío) | placeholder precio: orden: $ 997 | inputmode: decimal | inputmode cantidad: decimal
+lectura en vivo al escribir 150.000: Precio de la factura, sin IVA (si no lo sabés, dejalo vacío)
+precio ~100 veces mayor que la orden, 1er toque -> 5 producto(s) ingresados al stock.

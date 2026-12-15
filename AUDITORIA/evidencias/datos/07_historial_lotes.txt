@@ -1,0 +1,36 @@
+== A. Lote de /api/write con un registro malo en el medio
+respuesta: 400 operación inválida | guardados: 0 | historial: 0
+lote con una colección que no existe: 400 | guardados: 0
+   la respuesta de error ¿dice CUÁL registro del lote falló?: {"error":"operación inválida"}
+== A2. Lote del portal del médico (/m/api/write)
+lote [ficha propia, ficha de OTRO médico]: 400 | guardados: 0
+ficha propia con hora y autor inventados: 200 → Dr. Prueba A|2026 (el servidor pone autor y hora: bien)
+== B. ¿Qué queda en el historial por cada escritura? (usuario personal 'circ')
+alta con op 'create' firmada como 'Juan' por una circulante → 'por' guardado: Juan (el servidor solo corrige la firma en 'set')
+22387|create|Prueba mxmjimiq-6744b0|10.147.203.20|antes: NO|{"t": "cx", "ts": "2026-12-10T10:00:00Z", "por": "Juan", "fecha": "202
+22388|update|Prueba mxmjimiq-6744b0|10.225.39.171|antes: sí|{"items": [[1, 2]]}
+22389|update|clave común|10.172.9.87|antes: sí|{"por": "Fantasma", "items": [[1, 3]]}
+22390|aviso|Prueba mxmjimiq-6744b0|10.167.28.242|antes: NO|{"tipo": "cx", "problemas": ["fecha de la cirugía (falta)", "cirujano
+intentos rechazados por el servidor (el set → 409 y la anulación → 403) que quedaron anotados: 0 (solo quedan si el celular los informa después por /api/rechazo)
+== C. Reconstruir un registro a una fecha, solo con el historial
+estado al momento T (esperado monto 2000, Efectivo): {"t": "egr", "fecha": "2026-12-01", "medio": "Efectivo", "monto": 2000}
+estado actual según el historial: {"t": "egr", "fecha": "2026-12-01", "medio": "Transferencia", "monto": 3000}
+estado actual en docs:            {"t": "egr", "fecha": "2026-12-01", "medio": "Transferencia", "monto": 3000}
+índices de doc_history: doc_history_pkey (sin índice por col,id ni por fecha)
+== D. Lo que NO deja rastro completo
+alta/baja de acceso de médico (sin usuario, sin ip): nuevo-codigo usuario=(vacío) ip=(vacío)
+cambios de usuarios (sin ip, sin valor anterior): crear usuario=clave común ip=(vacío) antes=(vacío)
+columnas de dir_log (tablero de Dirección): id,k,v,at (no guarda quién ni desde dónde)
+columnas de blobs: id,ctype,data,created_at,dueno
+== E. /api/rechazo: cualquier sesión puede llenar el historial (sin tope de cantidad)
+60 avisos de 88 KB: aceptados 60 en 314 ms | historial creció 5.5 MB
+== F. Tamaño del historial frente a los datos
+cirugía de 15 insumos con 20 cambios chicos → bytes en docs: 1396 | bytes en historial: 29786
+toda la base de prueba → docs: 5224 kB | doc_history: 9928 kB | filas: 19328 / 19615
+¿hay purga o archivo del historial? (DELETE/TRUNCATE sobre doc_history en el código): 0
+borrados físicos en el código (DELETE FROM):
+/home/user/farmacia-quirofano/server.js:403:DELETE FROM sesiones
+/home/user/farmacia-quirofano/server.js:656:DELETE FROM medicos
+/home/user/farmacia-quirofano/server.js:704:DELETE FROM sesiones
+/home/user/farmacia-quirofano/server.js:709:DELETE FROM sesiones
+/home/user/farmacia-quirofano/server.js:712:DELETE FROM sesiones

@@ -1,0 +1,10 @@
+a los 1000 ms más: registros de SW: activo http://localhost:4101/ | controla la página: true
+a los 4000 ms más: registros de SW: activo http://localhost:4101/ | controla la página: true
+a los 8000 ms más: registros de SW: activo http://localhost:4101/ | controla la página: true
+tras una recarga con conexión, controla la página: true
+RECARGA SIN CONEXIÓN -> {"user":"Johana","registros":34,"pantalla":"AHORA TE TOCA | Entregar un canasto | Cirugías · 2 abiertas | Recibir mercadería | PENDIENTES | Quedaron por debajo del mínimo | ya están en la lista de compras: falta armar la orden | 18 | › | STOCK HOY | 8 | productos si","franja":""} | registros con conexión: 34
+settle timeout
+  cargar una cirugía tras recargar sin conexión -> Cirugía guardada. El stock ya se descontó.
+DIALOG beforeunload 
+  segunda recarga sin conexión: ¿sigue la cirugía pendiente en pantalla? true | franja: Sin conexión · 1 registro(s) guardados en este celular. Se envían solos al volver el wifi.
+  vuelve el wifi -> en base: 1

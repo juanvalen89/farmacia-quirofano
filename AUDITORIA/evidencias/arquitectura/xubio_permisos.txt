@@ -1,0 +1,5 @@
+{"perfil":"dirv","usuarioReal":"Prueba XB dirv mxmjv03r","recibeFacturasEnApiDocs":true,"http":422,"respuesta":{"error":"Falta configurar Xubio en Render (XUBIO_CLIENT_ID y XUBIO_CLIENT_SECRET)."}}
+{"perfil":"circ2","usuarioReal":"Prueba XB circ2 mxmjv03r","recibeFacturasEnApiDocs":false,"http":422,"respuesta":{"error":"Falta configurar Xubio en Render (XUBIO_CLIENT_ID y XUBIO_CLIENT_SECRET)."}}
+{"perfil":"circ","usuarioReal":"Prueba XB circ mxmjv03r","recibeFacturasEnApiDocs":false,"http":422,"respuesta":{"error":"Falta configurar Xubio en Render (XUBIO_CLIENT_ID y XUBIO_CLIENT_SECRET)."}}
+{"envioTripleSimultaneo":[422,422,422],"comprobantesQueLlegaronAXubio":0,"registrosXubioEnLaBase":0}
+comprobantes recibidos por el Xubio de mentira: 0

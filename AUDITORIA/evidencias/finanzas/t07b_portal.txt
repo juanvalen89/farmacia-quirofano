@@ -1,0 +1,1 @@
+{"administracion":{"saldo":-449170,"renglones":6},"portal":{"med":"Dr. Prueba B","saldo":-449170,"renglones":6,"tipos":["cx","mcargo","mcobro"],"veCierres":false},"coincide":true}

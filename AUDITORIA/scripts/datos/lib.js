@@ -1,5 +1,15 @@
-const B="http://127.0.0.1:4009";
-async function login(){ const r=await fetch(B+"/login",{method:"POST",body:"clave=prueba",headers:{"content-type":"application/x-www-form-urlencoded"},redirect:"manual"}); return r.headers.get("set-cookie").split(";")[0]; }
-async function w(ck,ops){ const r=await fetch(B+"/api/write",{method:"POST",headers:{cookie:ck,"content-type":"application/json"},body:JSON.stringify({ops})}); return [r.status, await r.text()]; }
-async function docs(ck,since=0){ const r=await fetch(B+"/api/docs?since="+since,{headers:{cookie:ck}}); return r.json(); }
-module.exports={B,login,w,docs};
+// Utilidades comunes de la auditoría de integridad de datos (segunda auditoría, 2026-12-14).
+// Solo 127.0.0.1. Variables: PORT (4109), DB (a2_dat).
+"use strict";
+const PORT = process.env.PORT || "4109", DB = process.env.DB || "a2_dat";
+process.env.BASE_URL = "http://127.0.0.1:" + PORT;
+process.env.DATABASE_URL = "postgres://postgres@127.0.0.1:5433/" + DB;
+const h = require("/home/user/farmacia-quirofano/pruebas/lib/h.js");
+const { execSync } = require("child_process");
+const sql = (q, db = DB) => execSync(`psql postgres://postgres@127.0.0.1:5433/${db} -AtF'|' -c "${q.replace(/"/g, '\\"')}"`).toString().trim();
+// Escritura cruda: ops tal cual (sin completar op/col).
+const raw = (cookie, ops, path = "/api/write") => h.req(path, { method: "POST", cookie, body: { ops } });
+const op = (id, data, o = "set", extra = {}) => ({ k: "k" + Math.random().toString(36).slice(2), op: o, col: "mov", id, data, ...extra });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const corto = (v, n = 110) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > n ? s.slice(0, n) + "…" : s; };
+module.exports = { ...h, PORT, DB, sql, raw, op, sleep, corto };

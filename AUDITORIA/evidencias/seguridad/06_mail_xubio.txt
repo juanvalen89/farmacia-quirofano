@@ -1,0 +1,17 @@
+1) Quién puede mandar: circ -> 403 ; circ2 -> 403 ; dirv -> 403 ; jefa -> 200 ; adm -> 200 {"ok":true,"to":"m2@example.test"}
+   registro del envío: {"id":"Dr. Prueba M2","op":"enviado","usuario":"Prueba adm","ip":true,"body":{"to":"m2@example.test","bytes":441,"sha256":"0aac01fc3bcdf5d280c0cafd4c08cf7f47718edfc48dc800ef4ceb1bae1cf344","periodo":"semana 50"}}
+2) mail cargado por el propio médico -> 409 {"error":"mail-sin-aprobar","to":"m1-propio@example.test"}
+3) jefa carga una ficha con ts 2099 y firma 'Agustina Piccoli' (op create); después adm corrige el mail; el envío va a -> 200 {"ok":true,"to":"desvio@example.test"}
+4) 'médico' inventado (no existe en ninguna lista) con texto y PDF libres -> 200 {"ok":true,"to":"victima@example.test"}
+5) mail con salto de línea -> 400 {"error":"sin-mail"}
+   período y texto con saltos de línea -> 200
+   conversación SMTP: destinatarios = RCPT TO:<m2@example.test> RCPT TO:<m2@example.test> RCPT TO:<desvio@example.test> RCPT TO:<victima@example.test> RCPT TO:<desvio@example.test> | líneas 'Bcc:' en cabeceras: 0 | archivos: filename="liquidacion-semana-50.pdf" filename="liquidacion-xBcc-otroexample-test.pdf"
+6) tope de envíos: 60 por IP cada 15 min (server.js:533); no hay tope global por día
+
+7) Xubio (simulado): usuario circ2, que NO puede ver facturas, envía una factura a la contabilidad con firma falsa
+   circ2 ve facturas en /api/docs: false
+   POST /api/xubio/factura -> 200 {"ok":true,"tx":12345,"numero":"A-00001-00000777","proveedorNuevo":true}
+   registro creado: {"t":"xubio","ts":"2026-12-14T00:34:19.540Z","tx":12345,"fac":"fac-x1","nro":"A-00001-00000777","por":"Agustina Piccoli","prov":"Proveedor Prueba SA","total":121000,"provNuevo":true}
+   historial de ese registro: {"op":"set","usuario":null,"ip":null}
+   pedidos que salieron hacia Xubio: POST http://xubio.fake.local/TokenEndpoint grant_type=client_credentials || GET http://xubio.fake.local/ProveedorBean  || POST http://xubio.fake.local/ProveedorBean {"nombre":"Proveedor Prueba SA","razonSocial":"Proveedor Prueba SA" || POST http://xubio.fake.local/comprobanteCompraBean {"externalId":"fq-fac-x1","tipo":1,"nombre":"Proveedor Prue
+   usuario de SOLO LECTURA (dirv) envía otra -> 200 {"ok":true,"tx":12345,"numero":"A-00001-00000778","proveedorNuevo":true}

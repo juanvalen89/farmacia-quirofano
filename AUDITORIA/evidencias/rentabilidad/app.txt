@@ -1,0 +1,1606 @@
+
+===== DIRECCIÓN › sem DIR.mes="2026-12" =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+dic-26
+ene-27
+feb-27
+Sin color: faltan datos para calcularlo
+dic-26 · 62 cirugías proyectadas
+≈ Gana $ 31.607.844
+Número aproximado: se calculó con datos que faltan cargar.
+El margen de las cirugías cubre el 539,6 % de los gastos fijos ($ 7.190.000).
+Oftalmología
+promedio de 12 meses × estacionalidad (0,86) · margen $ 583.509 por cirugía
+32,5
+$ 18.985.438
+Devoto
+promedio de 12 meses × estacionalidad (0,55) · margen $ 669.270 por cirugía
+16
+$ 10.705.530
+Plástica (resto)
+promedio de 12 meses × estacionalidad (0,85) · margen $ 662.720 por cirugía
+13,7
+$ 9.106.876
+Plástica (resto): falta cargar lo agendado, se usa el promedio de 12 meses ajustado por la estacionalidad del mes
+AGENDADAS PARA DIC-26 (DE LA AGENDA DE TREELAN)
+Oftalmología
+Devoto
+Plástica (resto)
+Se completan solas con la agenda de Treelan (en el mes actual: hechas hasta ayer más lo agendado desde hoy). Si escribís un número, manda el tuyo; borralo para volver a Treelan. Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de 12 meses ajustado por la estacionalidad del mes (enero y diciembre son flojos). Se cambia en Datos.
+Para leer Treelan solo, faltan las variables TREELAN_USER y TREELAN_PASS en Render.
+Umbrales (editables en Datos): verde si cubre el 100 % de los gastos fijos o más; amarillo desde 85 %; rojo por debajo.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › sem DIR.mes="2027-01" =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+dic-26
+ene-27
+feb-27
+Sin color: faltan datos para calcularlo
+ene-27 · 45 cirugías proyectadas
+≈ Gana $ 20.943.991
+Número aproximado: se calculó con datos que faltan cargar.
+El margen de las cirugías cubre el 391,3 % de los gastos fijos ($ 7.190.000).
+Oftalmología
+promedio de 12 meses × estacionalidad (0,53) · margen $ 583.509 por cirugía
+20,1
+$ 11.700.328
+Devoto
+promedio de 12 meses × estacionalidad (0,64) · margen $ 669.270 por cirugía
+18,6
+$ 12.457.344
+Plástica (resto)
+agendadas · margen $ 662.720 por cirugía
+6
+$ 3.976.319
+AGENDADAS PARA ENE-27 (DE LA AGENDA DE TREELAN)
+Oftalmología
+Devoto
+Plástica (resto)
+Se completan solas con la agenda de Treelan (en el mes actual: hechas hasta ayer más lo agendado desde hoy). Si escribís un número, manda el tuyo; borralo para volver a Treelan. Plástica se proyecta con lo agendado; oftalmología y Devoto con el promedio de 12 meses ajustado por la estacionalidad del mes (enero y diciembre son flojos). Se cambia en Datos.
+Para leer Treelan solo, faltan las variables TREELAN_USER y TREELAN_PASS en Render.
+Umbrales (editables en Datos): verde si cubre el 100 % de los gastos fijos o más; amarillo desde 85 %; rojo por debajo.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › eq  =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+12
+cirugías/mes para no perder
+83
+promedio últimos 12 meses
+$ 45.064.662
+resultado por mes con ese promedio
+$ 7.190.000
+gastos fijos por mes (sin deudas)
+13
+cx/mes con deudas y planes de pago ($ 400.000/mes)
+Incluir deudas y planes de pago en los gastos fijos
+Oftalmología
+Ingreso neto $ 718.000 − material $ 134.491 − otros $ 0 · 37,8/mes (45,5 %)
+$ 583.509
+margen por cx
+Devoto
+Ingreso neto $ 884.091 − material $ 214.821 − otros $ 0 · 29,1/mes (35 %)
+$ 669.270
+margen por cx
+Plástica (resto)
+Ingreso neto $ 884.091 − material $ 221.371 − otros $ 0 · 16,2/mes (19,5 %)
+$ 662.720
+margen por cx
+Cálculo: gastos fijos ÷ margen promedio por cirugía ($ 628.943), con la mezcla actual de especialidades. Margen = ingreso por cirugía (lo cobrado real menos impuestos, o el módulo sin IVA si no hay dato real) × cobranza − material − esterilización, residuos, habitación y otros por cirugía.
+¿EN CUÁNTO TIEMPO?
+Subir todos los módulos (%)
+Cirugías extra por mes
+Crecimiento: cirugías que se suman cada mes
+Por defecto, la tendencia de los últimos 12 meses (-2,8 cirugías más por mes, recta de mínimos cuadrados).
+Para no perder
+12 cx/mes
+Resultado por mes
+$ 45.064.662
+Cuándo se llega
+Ya está en equilibrio
+Qué datos faltan (5)
+
+===== DIRECCIÓN › apo DIR.amo="2026-11" =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+nov-26
+dic-26
+ene-27
+feb-27
+$ 1.031.516
+pérdida de nov-26 · cirugías contadas del mes (10) con los gastos y márgenes cargados
+$ 300.000
+aportan los no socios
+$ 731.516
+cubren los socios
+SOCIOS
+Socio Prueba A
+50 % de la sociedad · 62,5 % de lo que se cubre
+$ 457.198
+Socio Prueba B
+30 % de la sociedad · 37,5 % de lo que se cubre
+$ 274.319
+Los porcentajes cargados suman 80 %. El 20 % restante no aporta, así que cada socio cubre su porcentaje llevado al 100 %.
+NO SOCIOS · $ 100.000 POR CIRUGÍA
+Dr. Prueba C
+En la app: 2 cirugías en nov-26
+$ 200.000
+Dra. Prueba D
+En la app: 1 cirugías en nov-26
+$ 100.000
+Las cirugías de cada no socio se cuentan solas de las hojas de consumo de la app, a nombre de quien paga (si la cirugía se cobra a otra cuenta, cuenta para esa cuenta). Treelan se usa solo si la app no tiene ninguna cirugía de ese mes, porque en la agenda el turno puede estar a nombre de otro cirujano (por ejemplo, un paciente de Fusavi o de otro médico). Si escribís la cantidad en el casillero, s
+Para leer Treelan solo, faltan las variables TREELAN_USER y TREELAN_PASS en Render.
+Pérdida de nov-26 a cubrir, si querés fijarla a mano
+No incluye deudas y planes de pago (se cambia en Break-even). No cuenta la dirección médica si su gasto está en cero.
+QUIÉNES APORTAN
+Aporte de cada no socio por cirugía
+Qué datos faltan (5)
+
+===== DIRECCIÓN › apo DIR.amo="2026-12" =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+nov-26
+dic-26
+ene-27
+feb-27
+$ 31.607.844
+ganancia de dic-26 · proyección del semáforo (62 cirugías)
+$ 0
+aportan los no socios
+$ 0
+cubren los socios
+Ese mes no da pérdida: no hay nada para cubrir.
+SOCIOS
+Socio Prueba A
+50 % de la sociedad · 62,5 % de lo que se cubre
+$ 0
+Socio Prueba B
+30 % de la sociedad · 37,5 % de lo que se cubre
+$ 0
+Los porcentajes cargados suman 80 %. El 20 % restante no aporta, así que cada socio cubre su porcentaje llevado al 100 %.
+NO SOCIOS · $ 100.000 POR CIRUGÍA
+Dr. Prueba C
+En la app: 0 cirugías en dic-26
+$ 0
+Dra. Prueba D
+En la app: 0 cirugías en dic-26
+$ 0
+Las cirugías de cada no socio se cuentan solas de las hojas de consumo de la app, a nombre de quien paga (si la cirugía se cobra a otra cuenta, cuenta para esa cuenta). Treelan se usa solo si la app no tiene ninguna cirugía de ese mes, porque en la agenda el turno puede estar a nombre de otro cirujano (por ejemplo, un paciente de Fusavi o de otro médico). Si escribís la cantidad en el casillero, s
+Para leer Treelan solo, faltan las variables TREELAN_USER y TREELAN_PASS en Render.
+Pérdida de dic-26 a cubrir, si querés fijarla a mano
+No incluye deudas y planes de pago (se cambia en Break-even). No cuenta la dirección médica si su gasto está en cero.
+QUIÉNES APORTAN
+Aporte de cada no socio por cirugía
+Qué datos faltan (5)
+
+===== DIRECCIÓN › hora  =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Para calcularlo hacen falta las cirugías por mes y las horas promedio por cirugía de cada grupo (en Datos).
+Se actualiza solo cada mes al cargar las cirugías del mes en Datos. Horas usadas = cirugías de cada grupo × sus horas promedio por cirugía. Los gastos son los cargados hoy, sin deudas: para los meses pasados no hay historia de gastos, así que el cambio entre meses muestra el efecto del volumen.
+HORAS DISPONIBLES
+Quirófanos
+Abre a las
+Cierra a las
+Días con cirugía por mes
+Disponibles = quirófanos × horas por día × días con cirugía. Falta cargar los días por mes para ver el uso.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › simu  =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Cambiá lo que quieras y mirá el resultado abajo. No se guarda nada: es para probar. "Hoy" es el promedio de los últimos 12 meses con los gastos cargados.
+Resultado por mes
+$ 45.064.662
+Cambio contra hoy ($ 45.064.662)
++$ 0
+Gastos fijos por mes
+Hoy: $ 7.190.000
+$ 7.190.000
+Cirugías por mes
+Hoy: 83
+83
+Cirugías para no perder
+Hoy: 12
+12
+Costo fijo por hora usada
+Hoy: $ 63.558
+$ 63.558
+Uso del quirófano
+Hoy: —
+—
+CIRUGÍAS Y PRECIO
+Oftalmología
+Hoy 37,8 por mes
+Devoto
+Hoy 29,1 por mes
+Plástica (resto)
+Hoy 16,2 por mes
+Cobrar extra por tiempo en oftalmología
+falta cargarlo en Tiempos
+QUIRÓFANOS Y HORARIO
+Quirófanos
+Abre a las
+Cierra a las
+Días por mes
+Horas extra del personal ($ por mes)
+Cambiar quirófanos u horario mueve el uso, pero el gasto baja solo si cambia el personal: ajustá las cantidades acá abajo.
+PERSONAL Y GASTOS FIJOS (CANTIDAD)
+Circulantes (sueldo + cargas, cada una)
+Hoy 2 × $ 1.950.000
+Cardiólogos (cada uno)
+Hoy 1 × $ 1.950.000
+Otros gastos fijos del quirófano
+Hoy 1 × $ 340.000
+Alquiler
+Hoy 1 × $ 1.000.000
+Poné 0 para sacar un gasto, o una fracción (0,5) para bajarlo a la mitad. No incluye indemnizaciones.
+Volver a los valores de hoy
+Qué datos faltan (5)
+
+===== DIRECCIÓN › tie DIR.per="" =====
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Todo
+dic-26
+nov-26
+oct-26
+sep-26
+Dr. Prueba A Oftalmología
+9 cirugías · mediana 40 min · máxima 70 min · 1 pasaron el tope
+45 min
+promedio
+Dr. Prueba B Oftalmología
+6 cirugías · mediana 50 min · máxima 95 min · 1 pasaron el tope
+53 min
+promedio
+Dr. Prueba C Plástica
+4 cirugías · mediana 113 min · máxima 120 min
+111 min
+promedio
+Dra. Prueba D Plástica
+3 cirugías · mediana 150 min · máxima 200 min
+135 min
+promedio
+Dr. Devoto Prueba Devoto
+3 cirugías · mediana 50 min · máxima 60 min
+52 min
+promedio
+Extra por tiempo del período
+$ 0
+Plástica y Devoto: tiempo excedido sobre el tope del módulo, como en la liquidación. Oftalmología: el extra de abajo, que hoy está apagado; el monto se muestra para saber cuánto sería.
+EXTRA POR TIEMPO EN OFTALMOLOGÍA
+Activo (decisión de dirección)
+Sin extra hasta (min)
+Tramo (min o fracción)
+Valor por tramo
+Tramos promedio por cirugía (para el simulador)
+Según 15 cirugías de oftalmología con horario en este período: 0,2 tramos por cirugía. Usar
+Tildar "Activo" deja registrada la decisión y no cambia sola la liquidación a los médicos: eso se prende aparte cuando lo decidan.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › tie DIR.per="2026-11" =====
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Todo
+dic-26
+nov-26
+oct-26
+sep-26
+Dr. Prueba A Oftalmología
+3 cirugías · mediana 40 min · máxima 45 min
+42 min
+promedio
+Dr. Prueba B Oftalmología
+2 cirugías · mediana 73 min · máxima 95 min · 1 pasaron el tope
+73 min
+promedio
+Dr. Prueba C Plástica
+2 cirugías · mediana 118 min · máxima 120 min
+118 min
+promedio
+Dra. Prueba D Plástica
+1 cirugías · mediana 200 min · máxima 200 min
+200 min
+promedio
+Dr. Devoto Prueba Devoto
+1 cirugías · mediana 60 min · máxima 60 min
+60 min
+promedio
+Extra por tiempo del período
+$ 0
+Plástica y Devoto: tiempo excedido sobre el tope del módulo, como en la liquidación. Oftalmología: el extra de abajo, que hoy está apagado; el monto se muestra para saber cuánto sería.
+EXTRA POR TIEMPO EN OFTALMOLOGÍA
+Activo (decisión de dirección)
+Sin extra hasta (min)
+Tramo (min o fracción)
+Valor por tramo
+Tramos promedio por cirugía (para el simulador)
+Según 5 cirugías de oftalmología con horario en este período: 0,4 tramos por cirugía. Usar
+Tildar "Activo" deja registrada la decisión y no cambia sola la liquidación a los médicos: eso se prende aparte cuando lo decidan.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › ins DIR.per="" =====
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Todo
+dic-26
+nov-26
+oct-26
+sep-26
+$ 1.004.650
+salió de farmacia, al costo (24 cirugías cerradas)
+$ 468.153
+se cobró aparte por insumos
+$ 536.497
+lo absorbe el módulo (3,1 % de los módulos cobrados)
+0
+cirugías donde los insumos costaron más que todo lo cobrado
+Dra. Prueba D Plástica
+3 cirugías · usó $ 262.150 · se le cobró aparte $ 89.838 · módulos $ 3.301.000
+$ 172.312
+5,2 % del módulo
+Dr. Prueba A Oftalmología
+8 cirugías · usó $ 183.600 · se le cobró aparte $ 44.730 · módulos $ 4.784.000
+$ 138.870
+2,9 % del módulo
+Dr. Prueba B Oftalmología
+6 cirugías · usó $ 140.000 · se le cobró aparte $ 33.012 · módulos $ 3.588.000
+$ 106.988
+3 % del módulo
+Dr. Devoto Prueba Devoto
+3 cirugías · usó $ 72.400 · se le cobró aparte $ 8.253 · módulos $ 1.794.000
+$ 64.147
+3,6 % del módulo
+Dr. Prueba C Plástica
+4 cirugías · usó $ 346.500 · se le cobró aparte $ 292.320 · módulos $ 3.912.000
+$ 54.180
+1,4 % del módulo
+Usado = lo que salió de farmacia para la cirugía (entregado menos devuelto, o lo usado si es mayor), al costo actual de cada producto. Cobrado aparte = insumos fuera del módulo de la liquidación. La diferencia la paga el módulo: cuanto más alto el porcentaje, menos queda para cubrir el quirófano.
+REFERENCIA DE LAS PLANILLAS (POR CIRUGÍA)
+Oftalmología
+Material $ 134.491 · recupero $ 0 · 38 cirugías por mes
+$ 5.088.243
+sin recuperar por mes
+Devoto
+Material $ 214.821 · recupero $ 0 · 29 cirugías por mes
+$ 6.247.711
+sin recuperar por mes
+Plástica (resto)
+Material $ 221.371 · recupero $ 0 · 16 cirugías por mes
+$ 3.578.831
+sin recuperar por mes
+Estos valores son los cargados en Datos (consumo de farmacia y columna INSUMOS de la planilla diaria). Sirven mientras la app junta cirugías propias.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › ins DIR.per="2026-09" =====
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Todo
+dic-26
+nov-26
+oct-26
+sep-26
+$ 278.250
+salió de farmacia, al costo (8 cirugías cerradas)
+$ 97.776
+se cobró aparte por insumos
+$ 180.474
+lo absorbe el módulo (3,1 % de los módulos cobrados)
+0
+cirugías donde los insumos costaron más que todo lo cobrado
+Dra. Prueba D Plástica
+1 cirugías · usó $ 75.700 · se le cobró aparte $ 4.788 · módulos $ 1.265.000
+$ 70.912
+5,6 % del módulo
+Dr. Prueba A Oftalmología
+3 cirugías · usó $ 61.800 · se le cobró aparte $ 15.750 · módulos $ 1.794.000
+$ 46.050
+2,6 % del módulo
+Dr. Prueba B Oftalmología
+2 cirugías · usó $ 41.200 · se le cobró aparte $ 9.576 · módulos $ 1.196.000
+$ 31.624
+2,6 % del módulo
+Dr. Devoto Prueba Devoto
+1 cirugías · usó $ 23.850 · se le cobró aparte $ 2.394 · módulos $ 598.000
+$ 21.456
+3,6 % del módulo
+Dr. Prueba C Plástica
+1 cirugías · usó $ 75.700 · se le cobró aparte $ 65.268 · módulos $ 978.000
+$ 10.432
+1,1 % del módulo
+Usado = lo que salió de farmacia para la cirugía (entregado menos devuelto, o lo usado si es mayor), al costo actual de cada producto. Cobrado aparte = insumos fuera del módulo de la liquidación. La diferencia la paga el módulo: cuanto más alto el porcentaje, menos queda para cubrir el quirófano.
+REFERENCIA DE LAS PLANILLAS (POR CIRUGÍA)
+Oftalmología
+Material $ 134.491 · recupero $ 0 · 38 cirugías por mes
+$ 5.088.243
+sin recuperar por mes
+Devoto
+Material $ 214.821 · recupero $ 0 · 29 cirugías por mes
+$ 6.247.711
+sin recuperar por mes
+Plástica (resto)
+Material $ 221.371 · recupero $ 0 · 16 cirugías por mes
+$ 3.578.831
+sin recuperar por mes
+Estos valores son los cargados en Datos (consumo de farmacia y columna INSUMOS de la planilla diaria). Sirven mientras la app junta cirugías propias.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › ins DIR.per="2026-10" =====
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Todo
+dic-26
+nov-26
+oct-26
+sep-26
+$ 307.350
+salió de farmacia, al costo (8 cirugías cerradas)
+$ 175.392
+se cobró aparte por insumos
+$ 131.958
+lo absorbe el módulo (2,6 % de los módulos cobrados)
+0
+cirugías donde los insumos costaron más que todo lo cobrado
+Dr. Prueba A Oftalmología
+3 cirugías · usó $ 69.000 · se le cobró aparte $ 16.632 · módulos $ 1.794.000
+$ 52.368
+2,9 % del módulo
+Dr. Prueba B Oftalmología
+2 cirugías · usó $ 46.000 · se le cobró aparte $ 11.088 · módulos $ 1.196.000
+$ 34.912
+2,9 % del módulo
+Dr. Devoto Prueba Devoto
+1 cirugías · usó $ 24.150 · se le cobró aparte $ 2.772 · módulos $ 598.000
+$ 21.378
+3,6 % del módulo
+Dr. Prueba C Plástica
+1 cirugías · usó $ 80.100 · se le cobró aparte $ 66.024 · módulos $ 978.000
+$ 14.076
+1,4 % del módulo
+Dra. Prueba D Plástica
+1 cirugías · usó $ 88.100 · se le cobró aparte $ 78.876 · módulos $ 598.000
+$ 9.224
+1,5 % del módulo
+Usado = lo que salió de farmacia para la cirugía (entregado menos devuelto, o lo usado si es mayor), al costo actual de cada producto. Cobrado aparte = insumos fuera del módulo de la liquidación. La diferencia la paga el módulo: cuanto más alto el porcentaje, menos queda para cubrir el quirófano.
+REFERENCIA DE LAS PLANILLAS (POR CIRUGÍA)
+Oftalmología
+Material $ 134.491 · recupero $ 0 · 38 cirugías por mes
+$ 5.088.243
+sin recuperar por mes
+Devoto
+Material $ 214.821 · recupero $ 0 · 29 cirugías por mes
+$ 6.247.711
+sin recuperar por mes
+Plástica (resto)
+Material $ 221.371 · recupero $ 0 · 16 cirugías por mes
+$ 3.578.831
+sin recuperar por mes
+Estos valores son los cargados en Datos (consumo de farmacia y columna INSUMOS de la planilla diaria). Sirven mientras la app junta cirugías propias.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › ins DIR.per="2026-11" =====
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+Todo
+dic-26
+nov-26
+oct-26
+sep-26
+$ 419.050
+salió de farmacia, al costo (8 cirugías cerradas)
+$ 194.985
+se cobró aparte por insumos
+$ 224.065
+lo absorbe el módulo (3,5 % de los módulos cobrados)
+0
+cirugías donde los insumos costaron más que todo lo cobrado
+Dra. Prueba D Plástica
+1 cirugías · usó $ 98.350 · se le cobró aparte $ 6.174 · módulos $ 1.438.000
+$ 92.176
+6,4 % del módulo
+Dr. Prueba A Oftalmología
+2 cirugías · usó $ 52.800 · se le cobró aparte $ 12.348 · módulos $ 1.196.000
+$ 40.452
+3,4 % del módulo
+Dr. Prueba B Oftalmología
+2 cirugías · usó $ 52.800 · se le cobró aparte $ 12.348 · módulos $ 1.196.000
+$ 40.452
+3,4 % del módulo
+Dr. Prueba C Plástica
+2 cirugías · usó $ 190.700 · se le cobró aparte $ 161.028 · módulos $ 1.956.000
+$ 29.672
+1,5 % del módulo
+Dr. Devoto Prueba Devoto
+1 cirugías · usó $ 24.400 · se le cobró aparte $ 3.087 · módulos $ 598.000
+$ 21.313
+3,6 % del módulo
+Usado = lo que salió de farmacia para la cirugía (entregado menos devuelto, o lo usado si es mayor), al costo actual de cada producto. Cobrado aparte = insumos fuera del módulo de la liquidación. La diferencia la paga el módulo: cuanto más alto el porcentaje, menos queda para cubrir el quirófano.
+REFERENCIA DE LAS PLANILLAS (POR CIRUGÍA)
+Oftalmología
+Material $ 134.491 · recupero $ 0 · 38 cirugías por mes
+$ 5.088.243
+sin recuperar por mes
+Devoto
+Material $ 214.821 · recupero $ 0 · 29 cirugías por mes
+$ 6.247.711
+sin recuperar por mes
+Plástica (resto)
+Material $ 221.371 · recupero $ 0 · 16 cirugías por mes
+$ 3.578.831
+sin recuperar por mes
+Estos valores son los cargados en Datos (consumo de farmacia y columna INSUMOS de la planilla diaria). Sirven mientras la app junta cirugías propias.
+Qué datos faltan (5)
+
+===== DIRECCIÓN › mod  =====
+Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores.
+Cálculo incompleto faltan 5 dato(s): el detalle está abajo.
+El precio que cubre los costos depende de cuántas cirugías se hagan: los gastos fijos se reparten entre todas. Con más cirugías, cada una carga menos fijos y el módulo puede bajar; con menos, tiene que subir.
+Cirugías por mes para el cálculo
+Por defecto, el promedio de los últimos 12 meses (83). Mezcla de especialidades: la de ese promedio.
+60 cirugías/mes
+$ 119.833
+fijos por cirugía (promedio)
+80 cirugías/mes
+$ 89.875
+fijos por cirugía (promedio)
+100 cirugías/mes
+$ 71.900
+fijos por cirugía (promedio)
+120 cirugías/mes
+$ 59.917
+fijos por cirugía (promedio)
+140 cirugías/mes
+$ 51.357
+fijos por cirugía (promedio)
+PRECIO MÍNIMO DEL MÓDULO CON 83 CIRUGÍAS/MES
+Oftalmología
+Variable $ 134.491 + fijos $ 86.627 · hoy $ 718.000 sin IVA
+$ 221.118
+margen para bajar 69,2 %
+Plástica · Módulo I (hasta 60 min)
+Variable $ 108.841 + fijos $ 34.651 · hoy $ 598.000 con IVA
+$ 173.625
+margen para bajar 71 %
+Devoto · Módulo I (hasta 60 min)
+Variable $ 102.291 + fijos $ 34.651 · hoy $ 598.000 con IVA
+$ 165.699
+margen para bajar 72,3 %
+Plástica · Módulo II (hasta 120 min)
+Variable $ 195.805 + fijos $ 69.301 · hoy $ 978.000 con IVA
+$ 320.779
+margen para bajar 67,2 %
+Devoto · Módulo II (hasta 120 min)
+Variable $ 189.255 + fijos $ 69.301 · hoy $ 978.000 con IVA
+$ 312.853
+margen para bajar 68 %
+Plástica · Módulo III (hasta 180 min)
+Variable $ 286.449 + fijos $ 103.952 · hoy $ 1.265.000 con IVA
+$ 472.385
+margen para bajar 62,7 %
+Devoto · Módulo III (hasta 180 min)
+Variable $ 279.899 + fijos $ 103.952 · hoy $ 1.265.000 con IVA
+$ 464.459
+margen para bajar 63,3 %
+Plástica · Módulo IV (hasta 240 min)
+Variable $ 294.389 + fijos $ 138.602 · hoy $ 1.438.000 con IVA
+$ 523.920
+margen para bajar 63,6 %
+Devoto · Módulo IV (hasta 240 min)
+Variable $ 287.839 + fijos $ 138.602 · hoy $ 1.438.000 con IVA
+$ 515.994
+margen para bajar 64,1 %
+Por procedimiento facturado: los gastos fijos se reparten por hora de quirófano (cargá las horas por cirugía) y cada módulo carga las horas de su tope.
+Precio mínimo = (costo variable + parte de los gastos fijos) ÷ cobranza, más IVA en plástica. Los fijos se reparten igual por cirugía entre especialidades (cargá las horas promedio por cirugía en Datos para repartir por tiempo). Devoto paga los mismos módulos con su propio material. Dentro de plástica, cada módulo carga fijos según su tope de horas (1 a 4 h; capilar 6 h), hasta tener la duración r
+Qué datos faltan (5)
+
+===== DIRECCIÓN › dat  =====
+Falta: Consumo real de Devoto (se usa el material de plástica con su equipo) · Reparto de Devoto entre módulos (se usa el de plástica) · Cobranza real (se toma 100 %) · Reparto de plástica entre módulos (se toma 25 % para cada módulo I a IV) · Esterilización por cirugía (se toma $ 0)
+Importar datos desde un archivo (.json preparado por Claude)
+Importar
+GASTOS FIJOS POR MES (LOS PASA AGUSTINA)
+Circulantes (sueldo + cargas, cada una)
+Cardiólogos (cada uno)
+Otros gastos fijos del quirófano
+Alquiler
+Plan de pagos ARCA deuda
+Total sin deudas
+$ 7.190.000
+Total con deudas y planes de pago
+$ 7.590.000
+Sueldos con cargas sociales. No van instrumentadora ni anestesista (no los paga la clínica).
+PRECIO POR CIRUGÍA E INGRESO
+Oftalmología: módulo sin IVA
+Cobranza real (% de lo facturado que se cobra)
+Impuestos sobre lo cobrado, % parejo sobre todo el ingreso
+Dejalo vacío para usar la regla de abajo: IVA 21 % solo en los grupos tildados.
+El precio trae IVA 21 % adentro
+Oftalmología
+Devoto
+Plástica (resto)
+Parte del cobro que lleva IVA (%)
+Vacío = todo el cobro. Solo cuenta en los grupos tildados arriba. Supuesto ajustable.
+Devoto
+Plástica (resto)
+Procedimientos facturados por cada cirugía de Treelan (la planilla diaria cuenta más que la agenda)
+Oftalmología
+Devoto
+Plástica (resto)
+Insumos fuera del módulo que se cobran al médico, por cirugía (recupero)
+Oftalmología
+Devoto
+Plástica (resto)
+Ingreso real promedio por cirugía (lo que se cobra, con horas extra). Si está cargado, reemplaza al precio de lista
+Oftalmología
+Devoto
+
+===== NÚMEROS INTERNOS DE DIRECCIÓN =====
+precio oftalmo Dirección: 718000 | en dir_log: false | liquidación: 598000
+material oftalmo Dirección: 134491 | en dir_log: false | material real app (dMatApp): [{"n":14,"v":23114.285714285714},{"n":3,"v":24133.333333333332},{"n":7,"v":86950}]
+faltan: ["Consumo real de Devoto (se usa el material de plástica con su equipo)","Reparto de Devoto entre módulos (se usa el de plástica)","Cobranza real (se toma 100 %)","Reparto de plástica entre módulos (se toma 25 % para cada módulo I a IV)","Esterilización por cirugía (se toma $ 0)"]
+grupos (ing, mat, otros, m, h): [["of",718000,134491,0,583509,null],["dev",884091,214821,0,669270,2.5],["pl",884091,221371,0,662720,2.5]]
+mix pl/dev: [{"sup":true,"w":{"p1":0.25,"p2":0.25,"p3":0.25,"p4":0.25,"cap1":0,"cap2":0,"men":0}},{"sup":true,"w":{"p1":0.25,"p2":0.25,"p3":0.25,"p4":0.25,"cap1":0,"cap2":0,"men":0},"comoPl":true}]
+2026-08 cx según Dirección: [37,37,17] | cx en la app: 0 | dResMes: {"perd":-50429058,"de":"cirugías contadas del mes (91) con los gastos y márgenes cargados"} | insumos: {"q":0,"costo":0,"ins":0,"mod":0} | hora: null
+2026-09 cx según Dirección: [5,1,2] | cx en la app: 8 | dResMes: {"perd":2277745,"de":"cirugías contadas del mes (8) con los gastos y márgenes cargados"} | insumos: {"q":8,"costo":278250,"ins":97776,"mod":5831000} | hora: null
+2026-10 cx según Dirección: [52,43,25] | cx en la app: 8 | dResMes: {"perd":-68499072,"de":"cirugías contadas del mes (120) con los gastos y márgenes cargados"} | insumos: {"q":8,"costo":307350,"ins":175392,"mod":5164000} | hora: null
+2026-11 cx según Dirección: [6,1,3] | cx en la app: 9 | dResMes: {"perd":1031516,"de":"cirugías contadas del mes (10) con los gastos y márgenes cargados"} | insumos: {"q":8,"costo":419050,"ins":194985,"mod":6384000} | hora: null
+2026-12 cx según Dirección: [null,null,null] | cx en la app: 0 | dResMes: {"perd":-31607844,"de":"proyección del semáforo (62 cirugías)"} | insumos: {"q":0,"costo":0,"ins":0,"mod":0} | hora: null
+promedio 12 meses: [37.833333333333336,29.083333333333332,16.166666666666668] | meses completos: ["2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"] | F: 7190000 / 7590000
+
+===== REPORTES =====
+Reportes
+25
+cirugías · $ 1.036.850
+$ 534.807
+a facturar por excedentes
+$ 0
+abierto sin usar
+$ 0
+bajas, roturas y diferencias
+TOTAL A FACTURAR POR MÉDICO
+Dr. Prueba A
+9 cirugías · módulos $ 5.382.000 · excedente $ 50.904
+$ 5.432.904
+Dr. Prueba C
+4 cirugías · módulos $ 3.912.000 · excedente $ 292.320
+$ 4.204.320
+Dr. Prueba B
+6 cirugías · módulos $ 3.588.000 · excedente $ 33.012
+$ 3.621.012
+Dra. Prueba D
+3 cirugías · módulos $ 2.841.000 · excedente $ 150.318
+$ 2.991.318
+Dr. Devoto Prueba
+3 cirugías · módulos $ 1.794.000 · excedente $ 8.253
+$ 1.802.253
+Todo el período junto. El detalle por mes, con tiempo excedido y avisos, está en Más > Liquidación a médicos.
+COSTO DE FARMACIA POR CIRUJANO
+Dr. Prueba C
+4 cirugías · promedio $ 86.625 · a facturar $ 292.320
+$ 346.500
+Dra. Prueba D
+3 cirugías · promedio $ 87.383 · a facturar $ 150.318
+$ 262.150
+Dr. Prueba A
+9 cirugías · promedio $ 23.978 · a facturar $ 50.904
+$ 215.800
+Dr. Prueba B
+6 cirugías · promedio $ 23.333 · a facturar $ 33.012
+$ 140.000
+Dr. Devoto Prueba
+3 cirugías · promedio $ 24.133 · a facturar $ 8.253
+$ 72.400
+POR MÓDULO
+Módulo II
+5 cirugías · promedio $ 84.440 · a facturar $ 357.588
+$ 422.200
+Módulo oftalmología
+15 cirugías · promedio $ 23.720 · a facturar $ 83.916
+$ 355.800
+Módulo I
+4 cirugías · promedio $ 40.125 · a facturar $ 87.129
+$ 160.500
+Módulo III
+1 cirugías · promedio $ 98.350 · a facturar $ 6.174
+$ 98.350
+POR PROCEDIMIENTO
+Lipoescultura
+7 cirugías · promedio $ 86.950 · a facturar $ 442.638
+$ 608.650
+Facoemulsificación
+15 cirugías · promedio $ 23.720 · a facturar $ 83.916
+$ 355.800
+Blefaroplastia
+3 cirugías · promedio $ 24.133 · a facturar $ 8.253
+$ 72.400
+PRODUCTOS DE MAYOR GASTO
+Sevorane 250 ml comun
+$ 380.000
+Equipo oftalmo
+$ 210.000
+Equipo lipo
+$ 182.000
+Propofol (Diprivan) Amp
+$ 119.800
+Guantes Examen M (cajas)
+$ 79.200
+Equipo Devoto
+$ 65.850
+SALIDAS SEGÚN EL EXCEL, 2026 (A PRECIO ACTUAL)
+May
+$ 15.019.737
+Jun
+$ 15.309.699
+Jul
+$ 20.391.345
+Ago
+$ 15.974.242
+Sep
+$ 13.970.007
+Oct
+$ 16.453.865
+Nov*
+$ 11.474.454
+* Noviembre hasta el 26. Son las salidas diarias del Excel valorizadas al precio actual de cada producto.
+
+===== LIQUIDACIÓN 2026-09 =====
+Liquidación a médicos
+Liquidar por
+Semana (lunes a domingo)
+Mes
+Mes
+diciembre 2026
+noviembre 2026
+octubre 2026
+septiembre 2026
+$ 3.015.326
+Oftalmología · 5 cirugías · módulo sin IVA, insumos al costo + 26 %
+$ 2.313.056
+Plástica · 2 cirugías · módulos y tiempo con IVA, insumos al costo + 26 %
+$ 600.394
+Oculoplástica · 1 cirugías · como plástica: módulos y tiempo con IVA, insumos al costo + 26 %
+Cerrar el mes
+Cerrar guarda lo que dio cada médico. Después, los cambios en el mes van como ajuste en la siguiente.
+POR MÉDICO
+Dr. Prueba A
+3 cirugías · módulos $ 1.794.000 · insumos $ 15.750
+$ 1.809.750
+Dra. Prueba D
+1 cirugías · módulos $ 1.265.000 · insumos $ 4.788
+1 para revisar
+$ 1.269.788
+Dr. Prueba B
+2 cirugías · módulos $ 1.196.000 · insumos $ 9.576
+$ 1.205.576
+Dr. Prueba C
+1 cirugías · módulos $ 978.000 · insumos $ 65.268
+$ 1.043.268
+Dr. Devoto Prueba
+1 cirugías · módulos $ 598.000 · insumos $ 2.394
+$ 600.394
+Descargar para Excel
+VALOR DE LOS MÓDULOS (SOLO JUAN)
+Plástica
+Módulo I
+valor del tarifario · con IVA completo $ 598.000
+$ 598.000
+Módulo II
+valor del tarifario · con IVA completo $ 978.000
+$ 978.000
+Módulo III
+valor del tarifario · con IVA completo $ 1.265.000
+$ 1.265.000
+Módulo IV
+valor del tarifario · con IVA completo $ 1.438.000
+$ 1.438.000
+Cirugía menor
+valor del tarifario · con IVA completo $ 328.000
+$ 328.000
+Implante capilar (local)
+valor del tarifario · con IVA completo $ 865.000
+$ 865.000
+Implante capilar (local + NLA)
+valor del tarifario · con IVA completo $ 1.438.000
+$ 1.438.000
+Parte del neto que lleva IVA (%)
+Motivo
+Guardar la proporción
+Cada módulo de plástica se cobra así: valor con IVA completo ÷ 1,21 = neto; al neto se le suma el 21 % sobre esta parte. Con 100 se cobra el valor completo. Con 50, el módulo I de $ 598.000 queda en $ 546.107. Hoy: 100 %. No se aplica al tiempo excedido ni a los insumos fuera del módulo.
+Margen para pasar al módulo siguiente ($)
+Guardar el margen
+En plástica, si el módulo cargado más el tiempo excedido llega al valor del módulo siguiente, o le falta este margen o menos, se cobra directamente el módulo siguiente con sus insumos incluidos y queda anotado en la cirugía. Ejemplo: módulo I más una hora excedida suma $ 948.000 y el módulo II vale $ 978.000. Hoy: $ 50.000. No se aplica a Devoto ni a cirugía menor o implante capilar.
+Módulo de Fusavi ($)
+Motivo
+Guardar el valor de Fusavi
+Es el valor de módulo que toma una cirugía cuando administración la pasa a la cuenta de Fusavi. Todavía no está cargado: al pasar una cirugía a Fusavi queda el valor con el que se cargó, con aviso para revisar. No cambia las cirugías que ya estaban en la cuenta de Fusavi.
+El valor nuevo se usa en las cirugías que se carguen desde ese momento. Las ya guardadas conservan el valor con el que se cargaron. Cada cambio queda en Movimientos con quién lo hizo y cuándo.
+PARA REVISAR ANTES DE COBRAR (1)
+Dra. Prueba D · 22/09/26 · Paciente Prueba 7
+pasó a Módulo III por tiempo
+Oftalmología: módulo $ 598.000 sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, $ 350.000 con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local co
+
+===== FARMACIA 2026-09 =====
+Farmacia: consumo y cobro
+Mes
+diciembre 2026
+noviembre 2026
+octubre 2026
+septiembre 2026
+$ 284.050
+salió de farmacia en 8 cirugías (al costo, sin IVA)
+$ 158.450
+lo cubre el módulo
+$ 125.600
+quedó fuera del módulo (al costo)
+$ 97.776
+se cobra aparte al médico
+Promedio por cirugía: $ 35.506 de insumos. Abierto sin usar: $ 0. Bajas, roturas y diferencias de conteo del mes: $ 0.
+POR MÉDICO
+Dr. Prueba C · 1 cirugías
+$ 75.700
+Lo cubre el módulo
+$ 23.900
+Fuera del módulo, al costo
+$ 51.800
+Se cobra aparte
+$ 65.268
+Promedio de insumos por cirugía
+$ 75.700
+Dra. Prueba D · 1 cirugías
+$ 75.700
+Lo cubre el módulo
+$ 23.900
+Fuera del módulo, al costo
+$ 51.800
+Se cobra aparte
+$ 4.788
+Promedio de insumos por cirugía
+$ 75.700
+Se cobra menos de lo que costó Faltan $ 47.012.
+Dr. Prueba A · 3 cirugías
+$ 67.600
+Lo cubre el módulo
+$ 55.100
+Fuera del módulo, al costo
+$ 12.500
+Se cobra aparte
+$ 15.750
+Promedio de insumos por cirugía
+$ 22.533
+Dr. Prueba B · 2 cirugías
+$ 41.200
+Lo cubre el módulo
+$ 33.600
+Fuera del módulo, al costo
+$ 7.600
+Se cobra aparte
+$ 9.576
+Promedio de insumos por cirugía
+$ 20.600
+Dr. Devoto Prueba · 1 cirugías
+$ 23.850
+Lo cubre el módulo
+$ 21.950
+Fuera del módulo, al costo
+$ 1.900
+Se cobra aparte
+$ 2.394
+Promedio de insumos por cirugía
+$ 23.850
+Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica y oculoplástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.
+
+===== LIQUIDACIÓN 2026-10 =====
+Liquidación a médicos
+Liquidar por
+Semana (lunes a domingo)
+Mes
+Mes
+diciembre 2026
+noviembre 2026
+octubre 2026
+septiembre 2026
+$ 3.017.720
+Oftalmología · 5 cirugías · módulo sin IVA, insumos al costo + 26 %
+$ 1.720.900
+Plástica · 2 cirugías · módulos y tiempo con IVA, insumos al costo + 26 %
+$ 600.772
+Oculoplástica · 1 cirugías · como plástica: módulos y tiempo con IVA, insumos al costo + 26 %
+Cerrar el mes
+Cerrar guarda lo que dio cada médico. Después, los cambios en el mes van como ajuste en la siguiente.
+POR MÉDICO
+Dr. Prueba A
+3 cirugías · módulos $ 1.794.000 · insumos $ 16.632
+$ 1.810.632
+Dr. Prueba B
+2 cirugías · módulos $ 1.196.000 · insumos $ 11.088
+$ 1.207.088
+Dr. Prueba C
+1 cirugías · módulos $ 978.000 · insumos $ 66.024
+$ 1.044.024
+Dra. Prueba D
+1 cirugías · módulos $ 598.000 · insumos $ 78.876
+$ 676.876
+Dr. Devoto Prueba
+1 cirugías · módulos $ 598.000 · insumos $ 2.772
+$ 600.772
+Descargar para Excel
+VALOR DE LOS MÓDULOS (SOLO JUAN)
+Plástica
+Módulo I
+valor del tarifario · con IVA completo $ 598.000
+$ 598.000
+Módulo II
+valor del tarifario · con IVA completo $ 978.000
+$ 978.000
+Módulo III
+valor del tarifario · con IVA completo $ 1.265.000
+$ 1.265.000
+Módulo IV
+valor del tarifario · con IVA completo $ 1.438.000
+$ 1.438.000
+Cirugía menor
+valor del tarifario · con IVA completo $ 328.000
+$ 328.000
+Implante capilar (local)
+valor del tarifario · con IVA completo $ 865.000
+$ 865.000
+Implante capilar (local + NLA)
+valor del tarifario · con IVA completo $ 1.438.000
+$ 1.438.000
+Parte del neto que lleva IVA (%)
+Motivo
+Guardar la proporción
+Cada módulo de plástica se cobra así: valor con IVA completo ÷ 1,21 = neto; al neto se le suma el 21 % sobre esta parte. Con 100 se cobra el valor completo. Con 50, el módulo I de $ 598.000 queda en $ 546.107. Hoy: 100 %. No se aplica al tiempo excedido ni a los insumos fuera del módulo.
+Margen para pasar al módulo siguiente ($)
+Guardar el margen
+En plástica, si el módulo cargado más el tiempo excedido llega al valor del módulo siguiente, o le falta este margen o menos, se cobra directamente el módulo siguiente con sus insumos incluidos y queda anotado en la cirugía. Ejemplo: módulo I más una hora excedida suma $ 948.000 y el módulo II vale $ 978.000. Hoy: $ 50.000. No se aplica a Devoto ni a cirugía menor o implante capilar.
+Módulo de Fusavi ($)
+Motivo
+Guardar el valor de Fusavi
+Es el valor de módulo que toma una cirugía cuando administración la pasa a la cuenta de Fusavi. Todavía no está cargado: al pasar una cirugía a Fusavi queda el valor con el que se cargó, con aviso para revisar. No cambia las cirugías que ya estaban en la cuenta de Fusavi.
+El valor nuevo se usa en las cirugías que se carguen desde ese momento. Las ya guardadas conservan el valor con el que se cargaron. Cada cambio queda en Movimientos con quién lo hizo y cuándo.
+Oftalmología: módulo $ 598.000 sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, $ 350.000 con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local co
+
+===== FARMACIA 2026-10 =====
+Farmacia: consumo y cobro
+Mes
+diciembre 2026
+noviembre 2026
+octubre 2026
+septiembre 2026
+$ 307.350
+salió de farmacia en 8 cirugías (al costo, sin IVA)
+$ 168.150
+lo cubre el módulo
+$ 139.200
+quedó fuera del módulo (al costo)
+$ 175.392
+se cobra aparte al médico
+Promedio por cirugía: $ 38.419 de insumos. Abierto sin usar: $ 0. Bajas, roturas y diferencias de conteo del mes: $ 0.
+POR MÉDICO
+Dra. Prueba D · 1 cirugías
+$ 88.100
+Lo cubre el módulo
+$ 25.500
+Fuera del módulo, al costo
+$ 62.600
+Se cobra aparte
+$ 78.876
+Promedio de insumos por cirugía
+$ 88.100
+Dr. Prueba C · 1 cirugías
+$ 80.100
+Lo cubre el módulo
+$ 27.700
+Fuera del módulo, al costo
+$ 52.400
+Se cobra aparte
+$ 66.024
+Promedio de insumos por cirugía
+$ 80.100
+Dr. Prueba A · 3 cirugías
+$ 69.000
+Lo cubre el módulo
+$ 55.800
+Fuera del módulo, al costo
+$ 13.200
+Se cobra aparte
+$ 16.632
+Promedio de insumos por cirugía
+$ 23.000
+Dr. Prueba B · 2 cirugías
+$ 46.000
+Lo cubre el módulo
+$ 37.200
+Fuera del módulo, al costo
+$ 8.800
+Se cobra aparte
+$ 11.088
+Promedio de insumos por cirugía
+$ 23.000
+Dr. Devoto Prueba · 1 cirugías
+$ 24.150
+Lo cubre el módulo
+$ 21.950
+Fuera del módulo, al costo
+$ 2.200
+Se cobra aparte
+$ 2.772
+Promedio de insumos por cirugía
+$ 24.150
+Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica y oculoplástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.
+
+===== LIQUIDACIÓN 2026-11 =====
+Liquidación a médicos
+Liquidar por
+Semana (lunes a domingo)
+Mes
+Mes
+diciembre 2026
+noviembre 2026
+octubre 2026
+septiembre 2026
+$ 3.561.202
+Plástica · 3 cirugías · módulos y tiempo con IVA, insumos al costo + 26 %
+$ 3.020.870
+Oftalmología · 5 cirugías · módulo sin IVA, insumos al costo + 26 %
+$ 601.087
+Oculoplástica · 1 cirugías · como plástica: módulos y tiempo con IVA, insumos al costo + 26 %
+1 cirugía(s) de este mes tienen el canasto entregado pero falta cargar lo usado: todavía no entran en la liquidación.
+Cerrar el mes
+Cerrar guarda lo que dio cada médico. Después, los cambios en el mes van como ajuste en la siguiente.
+POR MÉDICO
+Dr. Prueba C
+2 cirugías · módulos $ 1.956.000 · insumos $ 161.028
+$ 2.117.028
+Dr. Prueba A
+3 cirugías · módulos $ 1.794.000 · insumos $ 18.522
+1 para revisar
+$ 1.812.522
+Dra. Prueba D
+1 cirugías · módulos $ 1.438.000 · insumos $ 6.174
+1 para revisar
+$ 1.444.174
+Dr. Prueba B
+2 cirugías · módulos $ 1.196.000 · insumos $ 12.348
+$ 1.208.348
+Dr. Devoto Prueba
+1 cirugías · módulos $ 598.000 · insumos $ 3.087
+$ 601.087
+Descargar para Excel
+VALOR DE LOS MÓDULOS (SOLO JUAN)
+Plástica
+Módulo I
+valor del tarifario · con IVA completo $ 598.000
+$ 598.000
+Módulo II
+valor del tarifario · con IVA completo $ 978.000
+$ 978.000
+Módulo III
+valor del tarifario · con IVA completo $ 1.265.000
+$ 1.265.000
+Módulo IV
+valor del tarifario · con IVA completo $ 1.438.000
+$ 1.438.000
+Cirugía menor
+valor del tarifario · con IVA completo $ 328.000
+$ 328.000
+Implante capilar (local)
+valor del tarifario · con IVA completo $ 865.000
+$ 865.000
+Implante capilar (local + NLA)
+valor del tarifario · con IVA completo $ 1.438.000
+$ 1.438.000
+Parte del neto que lleva IVA (%)
+Motivo
+Guardar la proporción
+Cada módulo de plástica se cobra así: valor con IVA completo ÷ 1,21 = neto; al neto se le suma el 21 % sobre esta parte. Con 100 se cobra el valor completo. Con 50, el módulo I de $ 598.000 queda en $ 546.107. Hoy: 100 %. No se aplica al tiempo excedido ni a los insumos fuera del módulo.
+Margen para pasar al módulo siguiente ($)
+Guardar el margen
+En plástica, si el módulo cargado más el tiempo excedido llega al valor del módulo siguiente, o le falta este margen o menos, se cobra directamente el módulo siguiente con sus insumos incluidos y queda anotado en la cirugía. Ejemplo: módulo I más una hora excedida suma $ 948.000 y el módulo II vale $ 978.000. Hoy: $ 50.000. No se aplica a Devoto ni a cirugía menor o implante capilar.
+Módulo de Fusavi ($)
+Motivo
+Guardar el valor de Fusavi
+Es el valor de módulo que toma una cirugía cuando administración la pasa a la cuenta de Fusavi. Todavía no está cargado: al pasar una cirugía a Fusavi queda el valor con el que se cargó, con aviso para revisar. No cambia las cirugías que ya estaban en la cuenta de Fusavi.
+El valor nuevo se usa en las cirugías que se carguen desde ese momento. Las ya guardadas conservan el valor con el que se cargaron. Cada cambio queda en Movimientos con quién lo hizo y cuándo.
+PARA REVISAR ANTES DE COBRAR (2)
+Dra. Prueba D · 12/11/26 · Paciente Prueba 22
+pasó a Módulo IV por tiempo
+Dr. Prueba A · 26/11/26 · Paciente Prueba 25
+falta cerrar
+Oftalmología: módulo $ 598.000 sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, $ 350.000 con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local co
+
+===== FARMACIA 2026-11 =====
+Farmacia: consumo y cobro
+Mes
+diciembre 2026
+noviembre 2026
+octubre 2026
+septiembre 2026
+$ 445.450
+salió de farmacia en 9 cirugías (al costo, sin IVA)
+$ 285.800
+lo cubre el módulo
+$ 159.650
+quedó fuera del módulo (al costo)
+$ 201.159
+se cobra aparte al médico
+Promedio por cirugía: $ 49.494 de insumos. Abierto sin usar: $ 0. Bajas, roturas y diferencias de conteo del mes: $ 0.
+POR MÉDICO
+Dr. Prueba C · 2 cirugías
+$ 190.700
+Lo cubre el módulo
+$ 62.900
+Fuera del módulo, al costo
+$ 127.800
+Se cobra aparte
+$ 161.028
+Promedio de insumos por cirugía
+$ 95.350
+Dra. Prueba D · 1 cirugías
+$ 98.350
+Lo cubre el módulo
+$ 93.450
+Fuera del módulo, al costo
+$ 4.900
+Se cobra aparte
+$ 6.174
+Promedio de insumos por cirugía
+$ 98.350
+Dr. Prueba A · 3 cirugías
+$ 79.200
+Lo cubre el módulo
+$ 64.500
+Fuera del módulo, al costo
+$ 14.700
+Se cobra aparte
+$ 18.522
+Promedio de insumos por cirugía
+$ 26.400
+Dr. Prueba B · 2 cirugías
+$ 52.800
+Lo cubre el módulo
+$ 43.000
+Fuera del módulo, al costo
+$ 9.800
+Se cobra aparte
+$ 12.348
+Promedio de insumos por cirugía
+$ 26.400
+Dr. Devoto Prueba · 1 cirugías
+$ 24.400
+Lo cubre el módulo
+$ 21.950
+Fuera del módulo, al costo
+$ 2.450
+Se cobra aparte
+$ 3.087
+Promedio de insumos por cirugía
+$ 24.400
+Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica y oculoplástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.
+
+===== CAJA 2026-09 por categoría =====
+Caja: lo que entra y lo que sale
+Cargar una salida
+Cargar una entrada
+Pagar facturas (2)
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 4.313.056
+entró en pesos
+$ 7.176.940
+salió en pesos
+$ -2.863.884
+diferencia en pesos
+8 sin comprobante
+SALIDAS
+Sueldos
+1 movimiento(s)
+$ 3.000.000
+Honorarios
+1 movimiento(s)
+$ 1.500.000
+Proveedores de farmacia
+1 movimiento(s)
+$ 1.226.940
+Alquiler
+1 movimiento(s)
+$ 800.000
+Impuestos
+1 movimiento(s)
+$ 400.000
+Servicios
+1 movimiento(s)
+$ 250.000
+ENTRADAS
+Cobros a médicos
+2 movimiento(s)
+$ 2.313.056
+Otras entradas
+1 movimiento(s)
+$ 2.000.000
+
+===== CAJA 2026-10 por categoría =====
+Caja: lo que entra y lo que sale
+Cargar una salida
+Cargar una entrada
+Pagar facturas (2)
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 7.836.620
+entró en pesos
+$ 7.928.810
+salió en pesos
+$ -92.190
+diferencia en pesos
+12 sin comprobante
+SALIDAS
+Sueldos
+1 movimiento(s)
+$ 3.450.000
+Honorarios
+1 movimiento(s)
+$ 1.700.000
+Alquiler
+1 movimiento(s)
+$ 800.000
+Proveedores de farmacia
+1 movimiento(s)
+$ 678.810
+Mantenimiento
+1 movimiento(s)
+$ 600.000
+Impuestos
+1 movimiento(s)
+$ 400.000
+Servicios
+1 movimiento(s)
+$ 300.000
+ENTRADAS
+Cobros a médicos
+5 movimiento(s)
+$ 5.336.620
+Otras entradas
+1 movimiento(s)
+$ 2.500.000
+
+===== CAJA 2026-11 por categoría =====
+Caja: lo que entra y lo que sale
+Cargar una salida
+Cargar una entrada
+Pagar facturas (2)
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 9.454.694
+entró en pesos
+U$S 500
+entró en dólares
+$ 8.567.600
+salió en pesos
+$ 887.094
+diferencia en pesos
+13 sin comprobante
+SALIDAS
+Sueldos
+1 movimiento(s)
+$ 3.900.000
+Honorarios
+1 movimiento(s)
+$ 1.950.000
+Alquiler
+1 movimiento(s)
+$ 1.000.000
+Proveedores de farmacia
+2 movimiento(s)
+$ 977.600
+Impuestos
+1 movimiento(s)
+$ 400.000
+Servicios
+1 movimiento(s)
+$ 340.000
+ENTRADAS
+Cobros a médicos
+7 movimiento(s)
+$ 6.454.694
+U$S 500
+Otras entradas
+1 movimiento(s)
+$ 3.000.000
+
+===== CAJA 2026-12 por categoría =====
+Caja: lo que entra y lo que sale
+Cargar una salida
+Cargar una entrada
+Pagar facturas (2)
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos (5)
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 0
+entró en pesos
+$ 0
+salió en pesos
+$ 0
+diferencia en pesos
+5 gasto(s) fijo(s) sin cargar en diciembre 2026
+SALIDAS
+Sin salidas.
+ENTRADAS
+Sin entradas.
+
+===== CAJA saldos =====
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos (5)
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 0
+entró en pesos
+$ 0
+salió en pesos
+$ 0
+diferencia en pesos
+5 gasto(s) fijo(s) sin cargar en diciembre 2026
+SALDO DE CADA CUENTA
+$ 0
+Caja en pesos (efectivo)
+U$S 500
+Caja en dólares
+$ -2.976.068
+Banco Galicia
++$ 1.207.088 por acreditar · −$ 300.000 por debitar
+Efectivo en pesos va a la caja en pesos; lo cobrado en dólares, a la caja en dólares; transferencias, depósitos, cheques y e-cheq, al Banco Galicia. El saldo sale del último arqueo más lo cargado con fecha posterior. Un cheque o e-cheq cuenta el día de cobro que se cargó; hasta ese día queda "por acreditar" (si lo recibimos) o "por debitar" (si lo dimos).
+CAJA EN PESOS (EFECTIVO)
+Todavía no hay saldo inicial: cargá abajo lo que hay hoy (contado, o el saldo que da el banco) y la cuenta sigue desde ahí.
+CONCILIACIÓN DE FIN DE MES
+noviembre 2026
+Falta: cargá abajo lo contado al 30/11/26.
+Sin conciliar
+octubre 2026
+Falta: cargá abajo lo contado al 31/10/26.
+Sin conciliar
+septiembre 2026
+Falta: cargá abajo lo contado al 30/09/26.
+Sin conciliar 
+--
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos (5)
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 0
+entró en pesos
+$ 0
+salió en pesos
+$ 0
+diferencia en pesos
+5 gasto(s) fijo(s) sin cargar en diciembre 2026
+SALDO DE CADA CUENTA
+$ 0
+Caja en pesos (efectivo)
+U$S 500
+Caja en dólares
+$ -2.976.068
+Banco Galicia
++$ 1.207.088 por acreditar · −$ 300.000 por debitar
+Efectivo en pesos va a la caja en pesos; lo cobrado en dólares, a la caja en dólares; transferencias, depósitos, cheques y e-cheq, al Banco Galicia. El saldo sale del último arqueo más lo cargado con fecha posterior. Un cheque o e-cheq cuenta el día de cobro que se cargó; hasta ese día queda "por acreditar" (si lo recibimos) o "por debitar" (si lo dimos).
+BANCO GALICIA
+Todavía no hay saldo inicial: cargá abajo lo que hay hoy (contado, o el saldo que da el banco) y la cuenta sigue desde ahí.
+CHEQUES Y E-CHEQ QUE TODAVÍA NO SE COBRAN (2)
+Pago a Proveedor Prueba Uno
+se debita el 18/12/26 · E-cheq · Banco Prueba · n.º 900 · se cobra el 18/12/26
+−$ 300.000
+Pago de Dr. Prueba B
+se acredita el 20/12/26 · E-cheq · Banco Prueba · n.º 123 · se cobra el 20/12/26
++$ 1.207.088
+CONCILIACIÓN DE FIN DE MES
+noviembre 2026
+Falta: cargá abajo el saldo del resumen del banco al 30/11/26. 
+--
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos (5)
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 0
+entró en pesos
+$ 0
+salió en pesos
+$ 0
+diferencia en pesos
+5 gasto(s) fijo(s) sin cargar en diciembre 2026
+SALDO DE CADA CUENTA
+$ 0
+Caja en pesos (efectivo)
+U$S 500
+Caja en dólares
+$ -2.976.068
+Banco Galicia
++$ 1.207.088 por acreditar · −$ 300.000 por debitar
+Efectivo en pesos va a la caja en pesos; lo cobrado en dólares, a la caja en dólares; transferencias, depósitos, cheques y e-cheq, al Banco Galicia. El saldo sale del último arqueo más lo cargado con fecha posterior. Un cheque o e-cheq cuenta el día de cobro que se cargó; hasta ese día queda "por acreditar" (si lo recibimos) o "por debitar" (si lo dimos).
+CAJA EN DÓLARES
+Todavía no hay saldo inicial: cargá abajo lo que hay hoy (contado, o el saldo que da el banco) y la cuenta sigue desde ahí.
+CONCILIACIÓN DE FIN DE MES
+noviembre 2026
+Falta: cargá abajo lo contado al 30/11/26.
+Sin conciliar
+octubre 2026
+Falta: cargá abajo lo contado al 31/10/26.
+Sin conciliar
+septiembre 2026
+Falta: cargá abajo lo contado al 30/09/26.
+Sin conciliar 
+--
+
+===== CAJA gastos fijos =====
+Caja: lo que entra y lo que sale
+Cargar una salida
+Cargar una entrada
+Pagar facturas (2)
+Importar Excel
+Sueldos y aguinaldos
+Movimientos del mes
+Saldos y arqueo
+Por categoría
+Gastos fijos (5)
+Mes
+Cargá cada pago con su foto. Nada se borra: si algo está mal, se anula con el motivo y se vuelve a cargar.
+$ 0
+entró en pesos
+$ 0
+salió en pesos
+$ 0
+diferencia en pesos
+5 gasto(s) fijo(s) sin cargar en diciembre 2026
+Un gasto fijo aparece acá cuando se carga una salida marcada como fija. Cada mes queda pendiente hasta que se carga el pago de ese mes con su comprobante.
+ARCA Prueba · Plan de pagos
+Impuestos · último $ 400.000 el 20/11/26 · falta diciembre 2026
+Cargar Dejar de repetir
+Cardiólogo Prueba · Honorarios cardiología
+Honorarios · último $ 1.950.000 el 27/11/26 · falta diciembre 2026
+Cargar Dejar de repetir
+Inmobiliaria Prueba · Alquiler
+Alquiler · último $ 1.000.000 el 05/11/26 · falta diciembre 2026
+Cargar Dejar de repetir
+Luz Prueba · Luz
+Servicios · último $ 340.000 el 12/11/26 · falta diciembre 2026
+Cargar Dejar de repetir
+Personal Prueba · Sueldos
+Sueldos · último $ 3.900.000 el 30/11/26 · falta diciembre 2026
+Cargar Dejar de repetir
+
+===== STOCK PARA EL BALANCE al 2026-09-30 =====
+Stock para el balance
+La app tiene stock desde el 26/11/26 (Excel de farmacia). Para una fecha anterior no hay datos: elegí el 26/11/26 o después.
+Stock al
+Mostrar también los productos sin stock
+$ 42.843.668
+a precio de última compra, sin IVA
+$ 0
+a precio de reposición (faltan 322)
+322
+con stock y sin precio de reposición
+Bajar a Excel
+Buscar
+Abbocath Jelco Nº 14
+productos del escenario: [[51,40,21950,878000],[54,16,22000,352000],[56,36,12000,432000],[65,17,4800,81600],[321,180,1900,342000],[329,6.6,240000,1584000]]
+
+===== STOCK PARA EL BALANCE al 2026-10-31 =====
+Stock para el balance
+La app tiene stock desde el 26/11/26 (Excel de farmacia). Para una fecha anterior no hay datos: elegí el 26/11/26 o después.
+Stock al
+Mostrar también los productos sin stock
+$ 44.088.118
+a precio de última compra, sin IVA
+$ 0
+a precio de reposición (faltan 322)
+322
+con stock y sin precio de reposición
+Bajar a Excel
+Buscar
+Abbocath Jelco Nº 14
+productos del escenario: [[51,39,21950,856050],[54,20,25500,510000],[56,51,13800,703800],[65,12,4800,57600],[321,223,2200,490600],[329,8.2,280000,2296000]]
+
+===== STOCK PARA EL BALANCE al 2026-11-30 =====
+Stock para el balance
+Stock al
+Mostrar también los productos sin stock
+$ 45.394.118
+a precio de última compra, sin IVA
+$ 0
+a precio de reposición (faltan 322)
+322
+con stock y sin precio de reposición
+Bajar a Excel
+Buscar
+Abbocath Jelco Nº 14
+32 en stock · última compra $ 1.480 (Excel del 26/11/26) = $ 47.360
+productos del escenario: [[51,38,21950,834100],[54,23,29000,667000],[56,65,15500,1007500],[65,16,6000,96000],[321,261,2450,639450],[329,9.6,310000,2976000]]
+
+===== STOCK PARA EL BALANCE al 2026-12-14 =====
+Stock para el balance
+Stock al
+Mostrar también los productos sin stock
+$ 45.394.118
+a precio de última compra, sin IVA
+$ 0
+a precio de reposición (faltan 322)
+322
+con stock y sin precio de reposición
+Bajar a Excel
+Buscar
+Abbocath Jelco Nº 14
+32 en stock · última compra $ 1.480 (Excel del 26/11/26) = $ 47.360
+productos del escenario: [[51,38,21950,834100],[54,23,29000,667000],[56,65,15500,1007500],[65,16,6000,96000],[321,261,2450,639450],[329,9.6,310000,2976000]]
+
+===== CUENTA de Dr. Prueba B =====
+‹ Volver a las cuentas
+Dr. Prueba B
+Registrar un pago
+Agregar un cargo
+$ 1.208.348
+saldo que debe
+Después del último pago (20/11/26, $ 1.207.088) el saldo quedó en $ 604.174. Desde entonces se cargaron $ 604.174.
+PDF de lo que se debe y mail
+Lo más nuevo está arriba. Hacia abajo se va al pasado.
+Buscar en la cuenta
+Fecha
+Paciente
+Concepto
+Detalle
+Monto
+Saldo
+Liquidación de la semana del 23/11/26 al 29/11/26
+cargos $ 604.174
+$ 1.208.348
+saldo al cierre
+25/11/26
+Paciente Prueba 20
+Módulo oftalmología
+Facoemulsificación
+$ 598.000
+$ 1.202.174
+25/11/26
+Paciente Prueba 20
+Medicación
+fuera del módulo · tocá para ver el detalle
+$ 6.174
+$ 1.208.348
+Liquidación de la semana del 16/11/26 al 22/11/26
+cargos $ 604.174 · pagos $ 1.207.088
+$ 604.174
+saldo al cierre
+20/11/26
+Pago
+E-cheq · Banco Prueba · n.º 123 · se cobra el 20/12/26
+$ -1.207.088

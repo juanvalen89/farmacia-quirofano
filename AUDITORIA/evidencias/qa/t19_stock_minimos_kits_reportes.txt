@@ -1,0 +1,38 @@
+productos para contar hoy: 0
+MÍNIMO producto 56 | filtros/botones: ‹ Volver / Aprobar todos los sugeridos (276) / Sin aprobar (276) / Aprobados (1) / Equipo oftalmo / Aprobar / Solucion fisiologica x 500 cc / Aprobar / Naropin 10 Mg (Ropivacaina 10mg) / Aprobar / AcidoTranexamico (Arotran x 10 ml Amp) / Aprobar
+  mínimo de 56 "" (doble toque) -> Escribí un número. | nuevos 0 
+  mínimo de 56 "abc" (doble toque) -> Escribí un número. | nuevos 0 
+  mínimo de 56 "-3" (doble toque) -> Escribí un número. | nuevos 0 
+  mínimo de 56 "0" (doble toque) -> Mínimo guardado. | nuevos 2 {"341": 54}
+  mínimo de 312 "2,5" (doble toque) -> Mínimo guardado. | nuevos 2 {"254": 28}
+  mínimo de 54 "1.000" (doble toque) -> Mínimo guardado. | nuevos 2 {"272": 24}
+  "aprobar todos" 1er toque -> pantalla: Cuando un producto queda por debajo de su mínimo, se anota solo en la lista de compras. El mínimo sugerido sale del Excel de stock (salidas de cada día del 4/5 al 26/11): es lo que se usó en 4 días há | nuevos 0
+  confirmar (doble toque) -> Mínimos aprobados.
+   registros min nuevos: 1 | productos en el último: 270
+KIT "" -> Poné un nombre. | kits nuevos en base: 0
+KIT "Kit QA Retoma" (doble toque) -> Kit guardado. | kits nuevos en base: 1
+KIT "kit qa retoma" -> Kit guardado. | kits nuevos en base: 1
+  kits en base: |[[68, 2], [349, 1]]|f ; |[[68, 7], [349, 1]]|f
+  botones del kit al cargar cirugía: 2
+  usar el kit -> canasto: [{"id":68,"q":2,"k":2},{"id":349,"q":1,"k":1}]
+KITS pantalla: ‹ Volver | Kits | Para crear o cambiar un kit: armá la lista en Cirugía y tocá "Guardar como kit". Si usás un nombre que ya existe, lo reemplaza. | Oftalmología | Oftalmología · 1 × Equipo oftalmo | Inicial | Oculoplástica (equipo Devoto) | Oculoplástica · 1 × Equipo Devoto | Inicial | Plástica · lipo | Plástica · 1 × Equipo lipo | Inicial | Plástica · faciales | Plástica · 1 × Equipo Faciales | Inicial | Plástica · mamarios | Plástica · 1 × Equipo Mamarios | Inicial | Kit QA Retoma | Oftalmolog | botones quitar: 2
+  quitar kit (1 toque) -> Kit quitado. Queda en el historial.
+plazo de saldos vencidos "abc" -> Poné los días, de 0 a 120.
+plazo de saldos vencidos "-1" -> Poné los días, de 0 a 120.
+plazo de saldos vencidos "500" -> Poné los días, de 0 a 120.
+plazo de saldos vencidos "10" -> Guardado.
+VENCIMIENTOS: ‹ Volver | Vencimientos | Los vencimientos aparecen acá a medida que se cargan ingresos con lote y fecha. El Excel actual no los tiene.
+REPORTES: ‹ Volver | Reportes | 17 | cirugías · $ 21.798 | $ 1.257 | a facturar por excedentes | $ 0 | abierto sin usar | $ 0 | bajas, roturas y diferencias | TOTAL A FACTURAR POR MÉDICO | Dr. Prueba A | 11 cirugías · módulos $ 6.578.000 · excedente $ 1.257 | $ 6.579.257 | Dr Prueva A | 2 cirugías · módulos $ 1.196.000 · excedente $ 0 | $ 1.196.000 | Dr. Prueba D | 2 cirugías · módulos $ 1.196.000 · excedente $ 0 | $ 1.196.000 | Dra. Ejemplo B | 1 cirugías · módulos $ 598.000 · excedente $ 0 | $ 598.000 | Dr. Prueba C | 1 cirugías · módulos $ 598.000 · excedente $ 0 | $ 598.000 | Todo el período junto. El detalle por mes, con tiempo excedido y avisos, está en Más > Liquidación a médicos. | COSTO DE FA
+BALANCE: ‹ Volver | Stock para el balance | Stock al | Mostrar también los productos sin stock | $ 42.729.328 | a precio de última compra, sin IVA | $ 0 | a precio de reposición (faltan 322) | 322 | con stock y sin precio de reposición | Bajar a Excel | Buscar | Abbocath Jelco Nº 14 | 32 en stock · última compra $ 1.480 (Excel del 26/11/26) = $ 47.360 | Guardar | Abbocath Jelco Nº 16 | 19 en stock · última compra $ 1.480 (Excel del 26/11/26) = $ 28.120 | Guardar | Abbocath Jelco Nº 18 | 40 en stock · últ
+  suma propia stock × costo: {"total":42727728,"negativos":0,"aporteNegativos":0,"filas":322,"totalApp":0}
+errores de página: ninguno
+{"51": 0}|Cargado a mano|2026-12-14T02:23:14.056Z
+{"56": 0}|Cargado a mano|2026-12-14T02:24:01.986Z
+{"341": 54}|Sugerido aprobado|2026-12-14T02:24:02.002Z
+{"312": 3}|Cargado a mano|2026-12-14T02:24:03.353Z
+{"254": 28}|Sugerido aprobado|2026-12-14T02:24:03.367Z
+{"54": 1000}|Cargado a mano|2026-12-14T02:24:04.720Z
+{"272": 24}|Sugerido aprobado|2026-12-14T02:24:04.735Z
+alias vigentes: {"Dr Prueva A":"Dr. Prueba A"} | cuentas (Cuenta de cada médico): Dr Prueba A / Dr Prueva D / Dr. Historial Prueba / Dr. Prueba A / Dr. Prueba D / Dra Ejenplo B / Dra. Ejemplo B
+Reportes › Total a facturar por médico: TOTAL A FACTURAR POR MÉDICO | Dr. Prueba A | 11 cirugías · módulos $ 6.578.000 · excedente $ 1.257 | $ 6.579.257 | Dr Prueva A | 2 cirugías · módulos $ 1.196.000 · excedente $ 0 | $ 1.196.000 | Dr. Prueba D | 2 cirugías · módulos $ 1.196.000 · excedente $ 0 | $ 1.196.000 | Dra. Ejemplo B | 1 cirugías · módulos $ 598.000 · excedente $ 0 | $ 598.000 | Dr. Prueba C | 1 cirugías · módulos $ 598.000 · excedente $ 0 | $ 59
+Liquidación del mes › Por médico: POR MÉDICO | Dr. Prueba A | 12 cirugías · módulos $ 7.176.000 · insumos $ 1.257 | 2 para revisar | $ 7.177.257 | Dra. Ejemplo B | 2 cirugías · módulos $ 1.196.000 · insumos $ 0 | $ 1.196.000 | Dr. Prueba D | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000 | Dra Ejenplo B | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000 | Dr Prueva D | 1 cirugías · módulos $ 598.000 · insumos $ 0 | $ 598.000 | Desca

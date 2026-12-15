@@ -1,0 +1,27 @@
+== 1. Base nueva con el servidor VIEJO (297cc43)
+columnas de doc_history (viejo): hid,col,id,op,body,at
+tablas (viejo): blobs,dir_log,doc_history,docs,medicos
+{"done":["1","2","3","4","5","6"]}
+datos viejos: docs 5 · historial 6 · archivos 1 · doc_seq 7
+== 2. Arranque de la versión ACTUAL sobre la base vieja
+Farmacia escuchando en el puerto 4109
+Base lista
+columnas de doc_history (actual): hid,col,id,op,body,at,usuario,ip,antes
+tablas (actual): ajustes,blobs,dir_log,doc_history,docs,medicos,sesiones,treelan_dia,treelan_lectura,usuarios
+datos previos intactos (md5 de docs igual): SI
+contador de OC tras migrar (esperado 57, el número más alto que ya existía): 57|t
+historial viejo sin usuario/ip/antes (no se puede completar): 6
+archivo SVG viejo sigue en la base: image/svg+xml dueno=(vacío)
+registros viejos inválidos que siguen vivos (ingreso sin cantidad, cirugía sin fecha): 2 (la migración no revisa los datos existentes)
+usuarios sembrados: 7 · con clave: 0
+== 3. Segundo y tercer arranque (idempotencia)
+      2 Base lista
+      2 Farmacia escuchando en el puerto 4109
+esquema idéntico tras 2 arranques más: SI · contadores/usuarios: 57/7/7 → 57/7/7
+== 4. Un usuario inicial desactivado o renombrado ¿vuelve a aparecer al reiniciar?
+Johana activo tras reiniciar: f (bien: no se reactiva)
+== 5. ¿Hay tabla o número de versión del esquema?: 0 (0 = no; no se sabe qué versión del esquema tiene una base)
+== 6. Volver a la versión VIEJA sobre la base ya migrada (marcha atrás de un despliegue)
+Farmacia escuchando en el puerto 4109
+Base lista
+escritura con el servidor viejo sobre el esquema nuevo: 200 → viejo-oc1 queda: {} (el servidor viejo no tiene ninguna protección: vacía el registro)

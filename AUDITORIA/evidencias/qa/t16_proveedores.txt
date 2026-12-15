@@ -1,0 +1,49 @@
+PROVEEDORES: ‹ Volver | Proveedores | Cada proveedor con su CUIT y los otros nombres con que aparece en las facturas (así la lectura de la factura lo reconoce). Las facturas viejas no se cambian. | GF Sur | sin CUIT · 0 factura(s) | › | Dnfarma | sin CUIT · 0 factura(s) | › | Farmacia Magister | sin CUIT · 0 factura(s) | › | Covidien | sin CUIT · 0 factura(s) | › | Icom | sin CUIT · 0 factura(s) | › | Atramat | sin CUIT · 0 factura(s) | › | Martorani | sin CUIT · 0 factura(s) | › | BS Medical | sin CUIT · 0 factura(s) | › | Lasante | sin CUIT · 0 factura(s) | › | AGREGAR UN PROVEEDOR | Nombre | CUIT | Otros nombres (separados por coma) | Guardar
+PROV {"n":""}  -> Falta el nombre. | nuevos 0 
+PROV {"n":"Otro"}  -> Elegí otro nombre. | nuevos 0 
+PROV {"n":"atramat"}  -> Ya está en la lista: tocalo arriba para corregirlo. | nuevos 0 
+PROV {"n":"Proveedor Prueba SA","c":"30-12345678-0"}  -> El CUIT no es válido (revisá los 11 números). | nuevos 0 
+PROV {"n":"Proveedor Prueba SA","c":"123"}  -> El CUIT no es válido (revisá los 11 números). | nuevos 0 
+PROV {"n":"Proveedor Prueba SA","c":"30710000099"}  -> Proveedor guardado. | nuevos 1 | último: Proveedor Prueba SA|30-71000009-9|[]
+   (CUIT con resto 10 — ARCA no lo emite — probado: 30710000099 )
+PROV {"n":"Proveedor Prueba SA","c":"30712345671","a":"Prueba Sociedad Anónima, PRUEBA SA, Prueba Sociedad Anónima"} (doble toque) -> Ya está en la lista: tocalo arriba para corregirlo. | nuevos 0 | último: Proveedor Prueba SA|30-71000009-9|[]
+PROV {"n":"Proveedor  Prueba  SA","c":""}  -> Proveedor guardado. | nuevos 1 | último: Proveedor  Prueba  SA||[]
+PROV {"n":"Proveedor Prueba S.A.","c":""}  -> Proveedor guardado. | nuevos 1 | último: Proveedor Prueba S.A.||[]
+PROV {"n":"Otro Proveedor Prueba","c":"30712345671"}  -> Proveedor guardado. | nuevos 1 | último: Otro Proveedor Prueba|30-71234567-1|[]
+PROV {"n":"Otro Proveedor Prueba","c":"","a":"Atramat"}  -> Ya está en la lista: tocalo arriba para corregirlo. | nuevos 0 | último: Otro Proveedor Prueba|30-71234567-1|[]
+PROV {"edit":"Atramat","c":"30700000016","a":"Atramat SRL"}  -> Proveedor guardado. | nuevos 1 | último: Atramat|30-70000001-6|["Atramat SRL"]
+PROV {"edit":"Atramat","c":"","a":""}  -> Proveedor guardado. | nuevos 0 | último: Atramat||[]
+LISTA: ‹ Volver | Proveedores | Cada proveedor con su CUIT y los otros nombres con que aparece en las facturas (así la lectura de la factura lo reconoce). Las facturas viejas no se cambian. | GF Sur | sin CUIT · 0 factura(s) | › | Dnfarma | sin CUIT · 0 factura(s) | › | Farmacia Magister | sin CUIT · 0 factura(s) | › | Covidien | sin CUIT · 0 factura(s) | › | Icom | sin CUIT · 0 factura(s) | › | Atramat | sin CUIT · 0 factura(s) | › | Martorani | sin CUIT · 0 factura(s) | › | BS Medical | sin CUIT · 0 factura(s) | › | Lasante | sin CUIT · 0 factura(s) | › | Otro Proveedor Prueba | CUIT 30-71234567-1 · 0 factura(s) | › | Proveedor Prueba SA | sin CUIT · 0 factura(s) | › | Proveedor Prueba S.A. | sin CUIT · 0 factura(s) | › | Proveedor Prueba SA | CUIT 30-71000009-9 · 0 factura(s) | › | AGREGAR UN PROVEEDOR | Nombre | CUIT | Otros nombres (separado
+en el selector de proveedor de la factura: Elegir | GF Sur | Dnfarma | Farmacia Magister | Covidien | Icom | Atramat | Martorani | BS Medical | Lasante | Otro Proveedor Prueba | Proveedor  Prueba  SA | Proveedor Prueba S.A. | Proveedor Prueba SA | Otro
+CUIT que propone la factura al elegir el proveedor: 30-71000009-9
+sin letra page.selectOption: Timeout 30000ms exceeded.
+[2m 
+page.fill: Timeout 30000ms exceeded.
+[2m  - waiting for locator('[data-fac="i_n21"]')[22m
+[2m    - locator resolved to <input value="" data-m="" data-fac="i_n21" inputmode="decimal"/>[22m
+[2m    - fill("100.000")[22m
+[2m  - attempting fill action[22m
+[2m    2 × waiting for element to be visible, enabled and editable[22m
+[2m      - element is not visible[22m
+[2m    - retrying fill action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and editable[22m
+[2m      - element is not visible[22m
+[2m    - retrying fill action[22m
+[2m      - waiting 100ms[22m
+[2m    60 × waiting for element to be visible, enabled and editable[22m
+[2m       - element is not visible[22m
+[2m     - retrying fill action[22m
+[2m       - waiting 500ms[22m
+  ],
+  name: 'TimeoutError'
+en el selector de proveedor de la factura: Elegir | GF Sur | Dnfarma | Farmacia Magister | Covidien | Icom | Atramat | Martorani | BS Medical | Lasante | Otro Proveedor Prueba | Proveedor  Prueba  SA | Proveedor Prueba S.A. | Proveedor Prueba SA | Otro
+CUIT que propone la factura al elegir el proveedor: 30-71000009-9
+FACTURA -> Factura guardada. | nuevas 1 Proveedor Prueba SA|00003-00000077|121000|{"n21": 100000, "cuit": "30-71000009-9", "iva21": 21000, "letra": "A"}
+HOJA factura, sección Xubio: XUBIO | Se manda la factura con su detalle de impuestos. Si el proveedor no está en Xubio, se crea con su CUIT. | Enviar a Xubio | PAGOS | Sin pagos registrados. | Monto | Fecha | Medio de pago | Transferencia | Cheque | E-cheq | Efectivo | Registrar pago | Motivo para anular la factura | A | botón Enviar: 1 | estado: {"listo":false}
+  Enviar a Xubio (doble toque) -> Falta configurar Xubio en Render (XUBIO_CLIENT_ID y XUBIO_CLIENT_SECRET). | registros xubio en base: 0
+FACTURA con CUIT inválido 30-11111111-1 -> Factura guardada. | nuevas 1
+Paula (jefa): botón guardar 1 | Johana (circ): pantalla Más | FARMACIA DEL DÍA | Ingreso de mercadería | Recepción con proveedor, remito, lote, vencimiento y precio | › | Kits  | guardar 0
+proveedor nuevo en Ingreso de mercadería (Johana): true
+pedidos a direcciones externas durante la prueba: ninguno
+log del servidor (xubio): 1

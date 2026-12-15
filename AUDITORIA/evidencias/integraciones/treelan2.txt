@@ -1,0 +1,5 @@
+página normal: [{"q":"2","h":"08:00","cj":"DR PRUEBA A","cx":"FACO OD","c":"v","an":"LOCAL"}]
+Treelan cambia el nombre de una clase (content_turnos_datos → content_turno_datos): [] → el día se guardaría VACÍO y la lectura figura como correcta (la página sigue teniendo content_list)
+color nuevo (#A9DCA2): "#A9DCA2" → no cuenta como hecha
+grupo de un cirujano nuevo de oftalmología que no está en la lista fija: pl (pl = plástica)
+URL por defecto: http://<servidor de la clínica>/treelan/

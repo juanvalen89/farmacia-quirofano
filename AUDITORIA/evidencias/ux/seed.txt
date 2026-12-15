@@ -1,0 +1,16 @@
+{
+  ing: 220,
+  cx: 110,
+  ped: 35,
+  oc: 10,
+  fac: 45,
+  egr: 170,
+  ingr: 30,
+  mcobro: 60,
+  mcargo: 25,
+  arqueo: 3,
+  transf: 1,
+  sueliq: 16,
+  mficha: 4
+}
+pend 733

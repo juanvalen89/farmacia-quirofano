@@ -1,616 +1,657 @@
-# Auditoría contable y financiera (Agente 4 · finanzas) — 2026-12-12
+# Auditoría contable y financiera (Agente 4 · finanzas) — segunda auditoría, 2026-12-14
 
 ## Resumen para directores
 
-- Las cuentas que hace la app están bien en lo central. Comprobé el módulo de plástica con el IVA sobre una parte (módulo I = $ 546.107 con el 50 %), el tiempo excedido, el salto de módulo, la semana de lunes a domingo, los saldos vencidos y los saldos de caja en pesos, dólares y banco. En las pruebas, lo que muestra la app coincide con lo guardado en la base.
-- El error de los montos con punto de miles que encontró la auditoría anterior está corregido: hoy "85.430" se guarda como $ 85.430 en todos los campos de plata.
-- **El riesgo principal hoy es que se cargue dos veces la misma plata.** Un doble toque en "Guardar" mientras sube la foto del comprobante guarda dos salidas o dos pagos. Además se puede cargar dos veces la misma factura, pagar de más, y anotar el pago de un médico en Caja y también en su cuenta. Nada de eso avisa.
-- La deuda con proveedores puede quedar más baja que la real. Un "pago" con forma "Cuenta corriente" da la factura por pagada sin que salga plata. Las notas de crédito no se pueden cargar. Si se anula una factura, sus pagos quedan sueltos, sin que nadie los vea como saldo a favor.
-- Si el pago de un médico se carga en Caja con el nombre escrito distinto (por ejemplo "dr prueba b"), se abre otra cuenta. La deuda real queda igual y sigue figurando como vencida.
-- Hay definiciones de IVA pendientes con impacto en plata. La app todavía no arma el renglón mensual de IVA de Devoto y los socios (por cada módulo de Devoto pueden quedar $ 125.580 sin cobrar si no se carga a mano). En plástica, los insumos "costo + 26 %" entran en un total "con IVA" sin sumarles IVA, así que una vez facturados el margen real es del 4 %, no del 26 %.
-- El saldo del banco no se puede conciliar con el extracto: los e-cheq salen de la cuenta el día que se cargan, no el día que se cobran. En los arqueos, un gasto cargado tarde con fecha del mismo día del arqueo desaparece del saldo sin aviso.
-- Ninguno de estos errores borra datos. Todos se corrigen con poco trabajo (de 2 a 6 horas cada uno). Prioridad: el bloqueo del doble guardado y los controles de duplicado.
+- **La parte de plata mejoró de verdad.** De los 23 hallazgos de la auditoría anterior, 6 quedaron corregidos, 5 corregidos en parte, 8 siguen igual y 4 son decisiones que dependen de los directores y del contador. No encontré ningún error bloqueante (P0).
+- **Las cuentas centrales dan bien, al centavo.** Calculé aparte, sin usar el código de la app, la liquidación de tres médicos (plástica con IVA sobre una parte, salto de módulo por tiempo, tiempo excedido, insumos al costo más 26 %, ECG, pagos en pesos y en dólares) y los saldos de caja, banco y dólares. Todo coincidió. El portal del médico muestra el mismo saldo que Administración.
+- **Lo nuevo funciona en lo principal:** notas de crédito (la deuda total dio bien en los 12 casos), facturas en dólares con su IVA, cheques y e-cheq que cuentan el día del cobro, cotización obligatoria, costo de insumos con historia, y el cierre de semanas y meses, donde siempre se cumplió que lo cerrado más los ajustes es igual a lo real.
+- **El doble toque quedó resuelto.** Con la subida del comprobante demorada a propósito, un doble clic guardó un solo movimiento.
+- **Problema principal 1: el cierre no congela la cuenta.** La liquidación cerrada dice $ 608.000, pero la cuenta corriente, el PDF y el portal del médico ya muestran $ 623.000 si después se corrigió una cirugía. El ajuste solo se ve en la pantalla de Liquidación.
+- **Problema principal 2: los arqueos y la conciliación.** Lo que se carga tarde con fecha anterior al arqueo no mueve el saldo. Solo la salida de Caja avisa; los pases, los sueldos y los pagos de médicos no. El mes sigue figurando «Conciliado» aunque después cambie.
+- **Problema principal 3: permisos de plata por fuera de la pantalla.** Con usuarios personales, una circulante puede cambiar por la API el valor del módulo de una cirugía y a quién se cobra. Queda registrado quién lo hizo, pero el servidor no lo impide.
+- **Proveedores:** la deuda total es correcta, pero la diferencia de cambio de una factura en dólares queda como «pago de más», los saldos a favor no se ven, y dos pantallas pueden dar totales distintos.
+- **Siguen sin cambios:** sueldos con adelantos, el mismo pago de un médico cargado dos veces sin aviso, la coma como separador de miles, la fecha según el huso del celular y la cirugía que pasa la medianoche.
+- **Para el contador:** el Excel de facturas todavía no sirve directo como Libro IVA Compras (notas de crédito en positivo, sin dólares, decimales con punto), y se aceptan un IVA que no corresponde al neto y un CUIT inválido.
+- **Nota propuesta: 10 sobre 15** (antes 60/100, que equivale a 9/15).
 
 ## Alcance y método
 
-- **Código auditado:** `/home/user/farmacia-quirofano` (main, commit 297cc43). `public/app.html`, `public/shim.js` y `server.js` (endpoints /api/write y /api/docs y el prompt de lectura de facturas). No modifiqué el repo.
-- **Entorno:** server propio con `/home/user/audit/env/start.sh finanzas 4004` (base `audit_finanzas`, Postgres local 5433). Solo datos sintéticos ("Dr. Prueba A…E", "Paciente Prueba 0xx", "Empleada Prueba 1", "Proveedor Prueba…"). No hice ningún request a producción.
-- **Scripts** (en `/home/user/audit/work/finanzas/`):
-  - `h.js`: harness de Playwright. Hace login, elige el usuario Agustina Piccoli y abre la app real.
-  - `lib.js`: arma las cirugías igual que `A.cxsave` (app.html:1644-1656).
-  - `t1.js`: casos borde de `pm`, `pf`, `modPrecio`, `semDe`, `tExc`, `cxDur` y `prViejo`, ejecutados dentro de la app.
-  - `t3.js`: plástica con salto de módulo, plástica con insumos a costo 0, cuatro cirugías de oftalmología, un ECG, pagos en pesos, un pago en U$S sin cotización y otro con cotización. Después, cuentas corrientes, liquidación y vencidos.
-  - `t4.js`: Caja con los handlers reales (`A.arqueo`, `A.cajaegr`, `A.cajaing`, `A.transf`, `A.facsave`, `A.pagosave`, `A.cajapf`, `A.anular`). Arqueos, egresos en pesos y en dólares, aportes, cobros, pases entre cuentas, facturas con impuestos, factura duplicada, pago parcial con "Cuenta corriente", pago de más, pago de varias facturas con e-cheq y anulación de una factura pagada.
-  - `t5.js`: sueldos con sobre, adelanto en cuotas, sueldo solo en sobre con descuento de adelanto, e ida y vuelta por Excel (importación).
-  - `t6.js`: doble clic real con Playwright y subida del comprobante demorada 2,5 s.
-  - `t7.js`: cobro en Caja con el nombre distinto, cobro de una cirugía pasado a Fusavi después de pagada, y pago del historial en la caja.
-  - `t8.js`: respuesta del servidor cortada (reintentos de la cola offline) y registro con carácter nulo.
-  - `t9.js`: ingreso sin precio.
-  - `t10.js`: `today()` y `semDe()` en tres husos horarios, con el reloj fijado el domingo 13/12 a las 23:30.
-  - `pm_node.js`: copia literal de `pm`/`pf` probada en Node.
-- **Control final contra la base:** SQL sobre `docs`. Dr. Prueba B tiene 5 cobros por $ 1.545.050 (incluido el pago duplicado por el doble clic) y 4 × $ 601.124 + ECG $ 50.000 en cargos, así que el saldo es $ 909.446. Es el mismo número que muestra `ctaLineas` en la app.
-- Las reglas de negocio de referencia (módulos, costo + 26 %, IVA de plástica sobre una parte, liquidación semanal, renglón mensual de IVA, Fusavi) salen de los comentarios del código y de las notas del proyecto. Lo marco cuando es así.
+Soy la continuación de un agente que se cortó. Leí sus 13 scripts y 11 salidas, los usé como evidencia y agregué una prueba (`t11_conciliacion.js`) para lo que faltaba: conciliación de fin de mes, Excel de facturas y cierre mensual contra la cuenta corriente.
 
-## Cobertura
+Método: cada escenario se arma con datos sintéticos («Dr. Prueba A», «Paciente Prueba 001», «Proveedor Prueba 1»), se ejecuta con las funciones y los botones reales de la app, y el resultado se compara con un valor calculado aparte dentro del script (o a mano, indicado en cada caso).
 
-**Auditado y ejecutado:**
-- Parseo de montos (`pm`/`pf`) en todos los campos.
-- Módulos, IVA de plástica, tiempo excedido y salto de módulo.
-- Costo + 26 % y reparto de insumos dentro y fuera del módulo.
-- Liquidación semanal y mensual, cuenta corriente, vencidos y PDF "lo que se debe" (lectura de código).
-- Caja: egresos, entradas, cobros a médicos, USD, cuentas ARS/USD/Galicia, arqueos y pases.
-- Facturas de proveedor (impuestos, duplicados, pagos parciales y múltiples, e-cheq, anulación).
-- Sueldos, sobre, adelantos y cuotas.
-- Importación de Caja desde Excel y del historial.
-- Cobro a otra cuenta (Fusavi).
-- Cola offline (reintentos, registro inválido) y husos horarios.
+- **App sola** (se abre `public/app.html` en Chromium sin servidor y se le carga un estado sintético): `t01`, `t02`, `t03`, `t04`, `t05`, `t10`, `t11`.
+- **De punta a punta contra el servidor local** (puerto 4104, bases `a2_fin`, `a2_fin_med`, `a2_fin_v`), con los botones reales: `t06`, `t07`, `t07b`, `t08`.
+- **Con usuarios personales por rol** (jefa, circulante, administración, dirección de solo lectura) y la API: `t09`.
 
-**Auditado solo leyendo código (no ejecutado):**
-- Lectura de facturas con IA. No hay clave de API: verifiqué que las claves del esquema coinciden con `FAC_IMP` y cómo se llena el formulario.
-- QR de ARCA (`qrAfip`).
-- Planilla de sueldos del estudio (`liqParse`).
-- Fórmulas de Dirección: equilibrio, proyección y aportes.
-- PDF y mail semanal.
-- Portal del médico, que usa las mismas fórmulas.
+Los scripts están en `AUDITORIA/scripts/finanzas/` (ver su `README.md`) y las salidas en `AUDITORIA/evidencias/finanzas/`. No se tocó producción ni ningún sistema externo. No se modificó código de la app.
 
-**No auditado:**
-- Datos reales de producción (prohibido).
-- Facturación electrónica / Xubio (no existe en la app).
-- Lo impositivo de fondo: si corresponde IVA a cada médico o a cada concepto lo tienen que definir los contadores.
-- Rendimiento con volumen real.
+## Cobertura real
 
-## Tabla de fórmulas encontradas
+| Tema | Probado | Cómo |
+|---|---|---|
+| Lectura de montos (`pm`) y cantidades (`pq`) | Sí, 30 entradas y 8 idas y vueltas | `t01` |
+| Costo con historia (`costoAl`), ingresos estimados, IVA guardado | Sí, 8 casos | `t02` |
+| Notas de crédito y saldo por proveedor | Sí, 12 casos | `t03` |
+| Cheques y e-cheq, por acreditar y por debitar | Sí, 10 casos | `t04` |
+| Cierre de semanas y meses, ajustes, reabrir, desorden, duplicado, cambio de médico | Sí, 9 bloques | `t05`, `t11` g |
+| Caja, tres cuentas, arqueo con diferencia, pases, cotización obligatoria | Sí, de punta a punta | `t06` |
+| Facturas con IVA 21, 10,5 y 27 y percepciones; factura en dólares; pagos; anulación | Sí, de punta a punta | `t06` |
+| Liquidación de plástica y oftalmología, cuenta corriente, vencidos, Fusavi, portal | Sí, de punta a punta | `t07`, `t07b` |
+| Hallazgos anteriores FIN-01, 02, 07, 09, 10, 13, 17, 18, 20, 21 | Sí | `t08` |
+| Quién puede cambiar datos de plata por la API | Sí, 14 operaciones | `t09` |
+| IVA incoherente, CUIT, centavos, fecha futura, gasto fijo | Sí | `t10` |
+| Conciliación de fin de mes, Excel de facturas | Sí, 6 casos | `t11` |
 
-| # | Fórmula / función | Archivo:línea | Qué calcula | Evaluación |
-|---|---|---|---|---|
-| 1 | `pm(v)` | app.html:1548-1551 | Montos en formato argentino | **Correcta** para "85.430", "1.234.567,89", "$ 85.430", "U$S 1.200,50". Mal con formato inglés: "800,000" → 800 y "1,234.56" → 1,23456 (FIN-16). |
-| 2 | `pf(v)` | app.html:1545 | Cantidades, %, días y cuotas | Hoy se usa solo fuera de la plata (cantidades, `ivapl` %, días de vencido, cuotas). Bug previo **corregido**. "1.000" unidades da 1 (P3, no es plata). |
-| 3 | `okChico(m)` | app.html:1556 | Pide confirmar si el monto es < $ 1.000 | Está en egreso, entrada, cargo, pago de médico, factura, pago y módulo. **Falta** en sueldos, arqueo, pases, cotización, montos en USD y Fusavi. |
-| 4 | `money`, `num` | app.html:282-283 | Redondeo para mostrar | `money` redondea al peso. El dato guardado conserva los centavos. Correcto. |
-| 5 | `ivaDe`, `cIva` = costo × (1 + IVA) | app.html:350-351 | Costo con IVA (21 % por defecto) | Correcto. El costo interno es sin IVA (comentario l.349). |
-| 6 | Costo vigente: `pr = oc ? precio : precio/(1+IVA)` y `prF = fecha` | app.html:380 | Último costo y su fecha | La fecha se renueva aunque no se cargue precio (FIN-13). Hay una pequeña deriva de float (2479,33 → 2479,3305785). |
-| 7 | `modBase`, `modPrecio` = round(base/1,21 × (1 + 0,21 × pct/100)) | app.html:239-241 | Módulo de plástica con IVA sobre una parte | **Correcta.** Con 100 % da 598.000. Con 50 % da 546.107 (verificado). Solo plástica, como se pidió. |
-| 8 | `pFact` = costo × (1 + 0,26) | app.html:251 | Precio de cobro de lo que queda fuera del módulo | Correcta como fórmula. En plástica el total se presenta "con IVA" sin agregar IVA (FIN-06). Con costo 0 cobra 0 sin aviso (FIN-13). |
-| 9 | `prViejo` (costo con más de 2 meses) | app.html:254 | Marca "revisar valor" | Correcta en fechas. Pierde efecto por FIN-13. |
-| 10 | `calcMod` | app.html:256-273 | Lo incluido en el módulo, el excedente al costo y lo que se cobra | Correcta y con redondeo final en el registro (`Math.round`, l.1655). El módulo cubre **primero lo más barato** (FIN-19). Sin módulo: todo al costo sin 26 %, con alerta. `incPend`: cobra 0 con alerta. |
-| 11 | `T_EXC` = 350.000; `tExc` = ceil((dur − tope)/60) × T_EXC | app.html:986, 997 | Tiempo excedido de plástica y Devoto | **Correcta** (61 min → 350.000; 121 → 700.000). No se reduce con la proporción de IVA (pendiente de definición). |
-| 12 | `cxDur` = fin − inicio en minutos | app.html:998 | Duración | Correcta. No admite cirugías que pasan la medianoche (FIN-18). |
-| 13 | `saltoHdr` y bucle de salto en `liqCx` | app.html:994-996, 1006-1009 | Si módulo + tiempo ≥ siguiente − margen, se cobra el módulo siguiente con sus insumos | **Correcta.** Caso: módulo I 598.000 + 350.000 = 948.000 ≥ 978.000 − 50.000, entonces módulo II 978.000 e insumos 3.124 (en vez de 14.829). Total 981.124. |
-| 14 | `liqCx`: tot = mod + ext + ins | app.html:999-1012 | Liquidación por cirugía | Correcta. `mod` y `ins` quedan fijos al cargar (`modP`, `fac`, `facS`). `T_EXC` se lee del código y no queda guardado. |
-| 15 | `semDe`, `semFin`, `enPer` | app.html:1016-1020 | Semana de lunes a domingo | **Correcta** (UTC al mediodía; probada con cambio de año y 29/02/2028). Depende de que `today()` use el huso correcto (FIN-17). |
-| 16 | `ctaLineas`: suma acumulada de cargos − pagos | app.html:1059-1071 | Cuenta corriente del médico | Correcta. Comprobé que la app coincide con la base. Un pago en U$S sin cotización vale 0 (FIN-09). |
-| 17 | `vencidos` | app.html:552-563 | Saldo de semanas cerradas hace más de N días menos los pagos posteriores | **Correcta** (FIFO): $ 708.322 = 1.853.372 − 1.145.050, verificado a mano. |
-| 18 | `debeDatos`, `semDatos` | app.html:1212-1215 | PDF "lo que se debe" y PDF semanal | Coherentes con `ctaLineas` (lectura). |
-| 19 | `shCargo`: día × parte/total | app.html:1084 | Planilla compartida entre médicos | Correcta. Avisa si no coincide con lo cobrado. |
-| 20 | `cobrasave` (Fusavi: módulo ↔ `fusP`) | app.html:1766-1775 | Cobro a otra cuenta | Correcta en el valor. No avisa si la cirugía ya estaba pagada (FIN-11). |
-| 21 | `cajaMes` y totales de `vCaja` | app.html:1913-1919, 1929 | Lo que entró y salió en el mes, en pesos y en USD por separado | No convierte monedas (bien). Cuenta como salida los "pagos" en "Cuenta corriente" (FIN-04) y los pagos del historial (FIN-15). |
-| 22 | `ctaDe`, `ctaMovs`, `ctaSaldo` = último arqueo + movimientos con fecha posterior | app.html:2076-2084 | Saldo de caja en pesos, caja en dólares y Galicia | **Cierra** en la simulación (ARS 809.570; GAL 4.050.000 y después 3.836.000; USD 1.300). Lo cargado con fecha ≤ arqueo queda afuera (FIN-07). E-cheq en la fecha de carga (FIN-08). |
-| 23 | Arqueo: esperado = contado anterior + Σ movimientos; dif = contado − esperado (a centavos) | app.html:2242-2245 | Diferencia de arqueo | Correcta, con redondeo a centavos. |
-| 24 | Pase: `tc` = pesos/dólares redondeado a centavos | app.html:2246-2248 | Cambio de moneda | Correcto. |
-| 25 | Egreso o cobro en USD: monto = usd × tc (si hay tc) | app.html:2266, 2270-2271 | Equivalente en pesos | Correcto. Sin tc → monto 0 y no se puede completar después (FIN-09). |
-| 26 | `facImpSuma` y control \|total − Σ\| ≤ 1 | app.html:818, 1872-1875 | Neto + IVA + percepciones = total | **Correcto.** Bloquea si no cierra; si falta el total, usa la suma (124.000 verificado). |
-| 27 | `facPagado`, `provPend` (saldo > 0,5) | app.html:769, 571 | Saldo con proveedores | Suma bien, pero acepta pagos de más, facturas repetidas y "Cuenta corriente" (FIN-03, FIN-04). |
-| 28 | `facControl` (±1 % contra lo recibido) | app.html:770-774 | Factura contra orden de compra | Correcto. |
-| 29 | `cajapf`: un `pago` por factura por su saldo, unidos por `grp` | app.html:2259-2262 | Pagar varias facturas | Correcto en montos. Duplica con doble clic y comprobante (FIN-01). |
-| 30 | `adelDe`, `adelCuota` = min(pendiente, Σ monto/cuotas) | app.html:2005-2008 | Adelantos y cuota del mes | Correcto (300.000 en 3 cuotas = 100.000 por mes). Se pierde el descuento si el sueldo va solo en sobre (FIN-10). |
-| 31 | `suePer`, `liqPagado` | app.html:2017, 2150 | Sueldo directo + sobre por período | Correcto. |
-| 32 | `impParse` y `impClave` = tipo, fecha, monto y nombre | app.html:2170-2190 | Importación de Caja | Pierde los dólares en la ida y vuelta (FIN-09). La clave de duplicado es demasiado amplia (FIN-20). |
-| 33 | `dIvaF` = 1 − f × 0,21/1,21 | app.html:2402 | Ingreso neto de IVA en Dirección | Correcta (IVA dentro del precio sobre la parte facturada). |
-| 34 | `dGrupo`, `dEquilibrio`, `dProy`, `dResMes`, `dAportes` | app.html:2403-2448, 2582-2590 | Margen, equilibrio, semáforo y aportes | Bien armadas, pero salen de valores cargados a mano. No se cruzan con lo facturado ni lo cobrado en la app (FIN-22). |
-| 35 | `vFarm`: consumo al costo y "se cobra aparte" | app.html:1272-1285 | Farmacia: consumo y cobro | Agrupa por cirujano y no por la cuenta a la que se cobra (FIN-21). |
+**No auditado (lo digo para que no se dé por probado):**
 
-## Hallazgos (ordenados por gravedad)
+- El envío a Xubio de las facturas (cotización, alícuotas): lo cubre el informe de Integraciones. Solo lo menciono en la revisión cruzada.
+- El PDF de liquidación como archivo: comparé los números que lo alimentan (`semDatos`, `debeDatos`), no el PDF dibujado.
+- El mail de liquidación al médico.
+- «Plástica de hoy: para cobrar ahora» (parte de FIN-12): no se volvió a probar.
+- El tablero de Dirección y los aportes de socios (los cubre el informe de Rentabilidad).
+- Datos reales de producción: no se miró ninguno. Las búsquedas recomendadas al final quedan para hacer con el dueño.
+- Volumen: no probé la velocidad de los cálculos de cierre y ajustes con miles de cirugías.
+- La reprueba de FIN-22 y FIN-23 fue por lectura de código, no por ejecución.
 
-### FIN-01 — Doble toque en "Guardar" con comprobante: la plata se registra dos veces
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja (salidas, entradas, pagar facturas, sueldos), Cuenta del médico (registrar pago), Facturas |
-| Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (con wifi inestable la foto tarda varios segundos en subir, y el botón sigue activo) |
-| Descripción | El despachador de botones no bloquea el botón mientras se guarda. Los handlers esperan la subida del comprobante (`await tomarComp`/`subirComp`) y recién después crean el registro con un id nuevo y limpian el formulario. Un segundo toque durante la subida vuelve a correr el handler con el mismo formulario y crea otro registro con otro id. El servidor no puede detectarlo: son dos ids distintos. |
-| Evidencia | `node t6.js`, con la subida demorada 2,5 s y `page.dblclick` en Guardar. Salida: `EGRESOS con doble clic: [["mmxkas6zrzf2g0",123456,"9fe6…"],["mmxkas709r9hi4",123456,"ce1a…"]]` y `PAGOS MEDICO con doble clic: [["mmxkasch2fjrnx","2026-12-12",…],["mmxkaschjvjbe5","2026-12-12",…]]`. En la base, Dr. Prueba B tiene 2 cobros de $ 200.000 y el saldo bajó $ 400.000. |
-| Archivo y ubicación | app.html:2304-2308 (despachador sin bloqueo); 2220-2221 (`tomarComp`); 2265-2267 (`cajaegr`); 2269-2273 (`cajaing`); 1815-1817 (`ctapago`); 2048-2058 (`suesave`); 1870-1879 (`facsave`); 2259-2262 (`cajapf`) |
-| Pasos para reproducir | 1) Caja › Cargar una salida: monto 123.456, a quién, concepto y una foto. 2) Doble toque rápido en Guardar con la red lenta. 3) Movimientos del mes muestra dos salidas iguales. Lo mismo pasa en Cuenta del médico › Registrar pago con comprobante. |
-| Resultado esperado | Un solo registro. El botón queda deshabilitado ("Guardando…") hasta terminar. |
-| Resultado observado | Dos registros iguales, cada uno con su comprobante. |
-| Impacto operativo | Caja y cuentas de médicos con montos duplicados que hay que encontrar y anular a mano. |
-| Impacto económico | Un cobro duplicado baja la deuda del médico: si no se detecta, no se le cobra. Una salida duplicada infla los gastos y descuadra el arqueo. Monto = cada operación repetida. |
-| Solución propuesta | En el despachador (l.2306): si `b.dataset.busy` está activo, ignorar el clic. Si no, marcarlo, `b.disabled=true` y liberarlo en `finally`. Sumar un id de operación generado al abrir el formulario (no al guardar), para que dos guardados del mismo formulario pisen el mismo documento (`set` es idempotente). |
-| Complejidad | Baja (2-3 h) |
-| Verificación de la corrección | Repetir `t6.js`: tiene que quedar 1 egreso y 1 pago. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+## Estado de los hallazgos de la auditoría anterior
 
-### FIN-02 — Un registro con un carácter nulo bloquea para siempre la cola del celular (incluidos los pagos siguientes)
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Sincronización (shim.js) y servidor /api/write; afecta cualquier carga de plata |
-| Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Baja (pasa con texto pegado de un PDF o de un sistema que trae `\u0000`) |
-| Descripción | Postgres rechaza `\u0000` dentro de jsonb y el server responde 500. `shim.js` solo descarta los registros cuando la respuesta es 400. Con 500 reintenta para siempre el mismo lote, así que nada de lo que se cargue después en ese dispositivo llega al servidor. El cartel dice "Sin conexión · N sin enviar", que es falso. Si se cierra la pestaña se pierden. |
-| Evidencia | `node t8.js`: egreso con nota `"pegado\u0000de un pdf"` y después un egreso válido. 16 s más tarde: `{"pend":["Proveedor Nulo","Proveedor Valido"],"rech":0,"badge":"Sin conexión · 2 sin enviar"}`. Log del server: `detail: '\\u0000 cannot be converted to text.'`. En la base no hay ninguno de los dos. |
-| Archivo y ubicación | shim.js:57-73 (`flush`: solo trata el 400); server.js:268-291 (no limpia ni valida el contenido); server.js:484 (500) |
-| Pasos para reproducir | Ver `t8.js`, parte B. |
-| Resultado esperado | El server limpia los caracteres de control o responde 400 para ese registro. Los demás se guardan y el aviso dice "No se guardó X". |
-| Resultado observado | La cola queda trabada sin límite. |
-| Impacto operativo | Agustina cree que está sin wifi. Lo que cargue en ese navegador no lo ve nadie más. |
-| Impacto económico | Cobros, pagos y salidas no registrados en el servidor. Si se borra el navegador, se pierden. |
-| Solución propuesta | En el server: limpiar `\u0000` de forma recursiva (o responder 400 por operación). Validar cada operación por separado y devolver `done`/`rech` por operación, en lugar de un ROLLBACK de todo el lote. En el shim: después de N fallas 5xx del mismo lote, mostrar "No se puede guardar, avisale a Juan" en lugar de "Sin conexión". |
-| Complejidad | Baja (2-4 h) |
-| Verificación de la corrección | Repetir `t8.js`: el registro válido tiene que llegar a la base y el inválido quedar avisado en "rech". |
-| Estado vs auditoría previa / PR abierto | Nuevo. Relacionado con "registros rechazados (400) descartados en silencio" de la auditoría previa: ese caso hoy queda avisado; este (5xx) no. |
+| ID anterior | Estado | Evidencia en una línea |
+|---|---|---|
+| FIN-01 doble toque guarda dos veces | CORREGIDO | `t08`: doble clic con subida demorada 2,5 s → 1 salida y 1 pago |
+| FIN-02 carácter nulo traba la cola | CORREGIDO | `t08`: el servidor responde 400 «El registro tiene un carácter inválido.» (la cola que aparta el registro la probó Integridad de datos) |
+| FIN-03 factura repetida, pago de más, anular con pagos | CORREGIDO (queda FIN2-06) | `t06`: «Ya hay una factura 00001-00000001…» aun con otro formato de número; «El pago es mayor…»; «Esta factura tiene 1 pago(s)… Primero anulá esos pagos» |
+| FIN-04 «Cuenta corriente» como forma de pago | CORREGIDO | La lista de formas ya no la incluye (app.html:1142); los pagos viejos con esa forma ya no cuentan como salida de caja (`t10` e), pero siguen dando la factura por pagada: revisar en producción |
+| FIN-05 nombre del médico distinto en Caja | PARCIAL | `t07`: ahora avisa; al segundo toque abre otra cuenta (FIN2-14) |
+| FIN-06 IVA de insumos en plástica | PENDIENTE DE DIRECTORES | Sin cambios; funcionalidad pendiente (FIN2-23) |
+| FIN-07 arqueo y cargas tardías | PARCIAL | `t08`: la salida de Caja avisa; pase, sueldo y pago de médico no (FIN2-02) |
+| FIN-08 e-cheq baja el banco el día de carga | CORREGIDO (quedan FIN2-04 y FIN2-18) | `t04` a, b, c, g: saldo y «por acreditar / por debitar» iguales a lo esperado |
+| FIN-09 dólares sin cotización; Excel | PARCIAL | `t06`: «Falta la cotización del dólar de ese día»; el Excel ya trae Dólares y Cotización, pero al importarlo los pierde (FIN2-12) |
+| FIN-10 sueldos y adelantos | SIGUE | `t08`: pendiente $ 300.000 (esperado $ 200.000); adelanto guardado pese al aviso (FIN2-10) |
+| FIN-11 no hay cierre de período | PARCIAL | Hay cierre y ajustes que suman bien (`t05`), pero la cuenta y el PDF usan lo recalculado (FIN2-01) |
+| FIN-12 cobros duplicados | SIGUE | `t07`: el mismo pago dos veces, «Pago registrado.» las dos (FIN2-11). «Plástica de hoy»: NO VERIFICADO |
+| FIN-13 costo «rejuvenecido» y costo $ 0 | PARCIAL | La fecha del costo ya solo cambia con ingresos con precio (app.html:389); el costo $ 0 se cobra $ 0 pero queda marcado para revisar (`t08`) (FIN2-15) |
+| FIN-14 sin notas de crédito ni facturas en dólares | CORREGIDO (quedan FIN2-05, 06, 07) | `t03` 12 casos con deuda total correcta; `t06` factura en dólares con detalle que suma exacto |
+| FIN-15 renglón mensual de IVA y Devoto | PENDIENTE DE DIRECTORES | Funcionalidad pendiente (FIN2-23) |
+| FIN-16 coma de miles | SIGUE | `t01`: «1,234.56» → 1,23456; «800,000» → 800 (FIN2-16) |
+| FIN-17 fecha según huso del celular | SIGUE | `t08`: hoy = 14/12 con el aparato en otro huso (FIN2-17) |
+| FIN-18 cirugía que pasa la medianoche | SIGUE | `t08`: duración nula, tiempo excedido 0 (FIN2-17) |
+| FIN-19 «lo más barato primero» | PENDIENTE DE DIRECTORES | Funcionalidad pendiente (FIN2-23) |
+| FIN-20 importación: dos iguales como uno | SIGUE | `t08`: 2 renglones iguales → 1 cargado (FIN2-20) |
+| FIN-21 pagos del historial en Caja vieja | SIGUE | `t08`: aparece en Caja de junio de 2025, cuenta banco (FIN2-20) |
+| FIN-22 sin vista de resultado (devengado) | SIGUE (pendiente) | No existe la vista (búsqueda en el código); va en FIN2-23 |
+| FIN-23 Farmacia agrupa por cirujano | SIGUE | Lectura de código: `vFarm` agrupa por `m.cirujano` (FIN2-22) |
 
-### FIN-03 — Facturas de proveedor: se acepta la misma factura dos veces, se paga de más y al anular quedan pagos sueltos
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Compras › Facturas y pagos; Caja › Pagar facturas |
-| Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media |
-| Descripción | (a) `facsave` no revisa si ya hay una factura viva del mismo proveedor con el mismo número. (b) `pagosave` acepta cualquier monto > 0, aunque supere el saldo. Lo pagado de más desaparece: `provPend` filtra saldo > 0,5 y no hay "saldo a favor del proveedor". (c) Anular una factura no anula ni avisa de sus pagos. Esos pagos siguen como salida de caja y del banco, pero ya no están asociados a ninguna deuda. |
-| Evidencia | `node t4.js`. Dos veces "0001-00000002" de GF Sur por $ 50.000, ambas guardadas: `FAC […,{"nro":"0001-00000002","total":50000},{"nro":"0001-00000002","total":50000}]`. Pago de $ 70.000 sobre una factura de $ 50.000, aceptado. Después de anularla: `pagos: [["…","FAC ANULADA",70000,"Transferencia","2026-12-05"…]]`, `pend: []` y Galicia −70.000. Además `cajapf` pagó también la factura duplicada (otros $ 50.000 en el mismo e-cheq). |
-| Archivo y ubicación | app.html:1870-1879 (`facsave`); 1881-1884 (`pagosave`); 1886-1895 (`anular`); 571 (`provPend`); 769 (`facPagado`) |
-| Pasos para reproducir | Cargar la misma factura dos veces y después usar "Pagar facturas" con las dos tildadas. Registrar en otra factura un pago mayor al saldo y anularla. |
-| Resultado esperado | Aviso "Esta factura ya está cargada". El pago se limita al saldo o pide confirmar el excedente como "a cuenta". Al anular una factura con pagos, se pide qué hacer con ellos (anularlos o dejarlos como saldo a favor visible). |
-| Resultado observado | Se acepta todo en silencio. |
-| Impacto operativo | Saldo con proveedores mal, pagos dobles a proveedores y conciliación con el estado de cuenta del proveedor imposible. |
-| Impacto económico | Pago duplicado de facturas (monto completo de cada factura repetida) y plata a favor en proveedores que nadie reclama. |
-| Solución propuesta | Clave única proveedor + número (normalizado `PPPPP-NNNNNNNN`) con confirmación. Tope del pago = saldo, o confirmación explícita. Saldo a favor por proveedor en el Inicio. `anular` de una `fac` con pagos: pedir la acción a tomar. |
-| Complejidad | Media (4-6 h) |
-| Verificación de la corrección | Repetir `t4.js`: el segundo guardado tiene que pedir confirmación; el pago de 70.000 tiene que pedir confirmación; la anulación tiene que avisar. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-04 — Un "pago" con forma "Cuenta corriente" da la factura por pagada y cuenta como salida de caja, sin que salga plata
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Facturas › Registrar pago; Caja › Movimientos del mes |
-| Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (la opción está en la lista de "Medio de pago" de la factura) |
-| Descripción | Según el comentario de l.2071-2073, "Cuenta corriente" con un proveedor no mueve plata, y `ctaDe` la deja fuera de las cuentas. Pero `facPagado` la descuenta de la deuda y `cajaMes` la suma a "salió en pesos" del mes. Una compra a crédito queda como pagada y como gasto pagado. |
-| Evidencia | `t4.js`: pago de $ 30.000 en "Cuenta corriente" sobre la factura 0001-00000001. Después: la factura figura con $ 30.000 pagados; `cajaDic.salio = 329.430`, que incluye esos 30.000; las cuentas no cambian (ARS y Galicia no se mueven por ese pago). |
-| Archivo y ubicación | app.html:1533 (opciones del pago: "Transferencia", "Cuenta corriente", …); 769 (`facPagado`); 1913-1916 (`cajaMes` cuenta todo `pago`); 2076-2077 (`ctaDe` devuelve null) |
-| Pasos para reproducir | Abrir una factura, poner Monto 30.000, Medio "Cuenta corriente" y Registrar pago. Mirar el saldo de la factura y Caja › diferencia del mes. |
-| Resultado esperado | "Cuenta corriente" no debería ser un medio de pago: la factura ya está en cuenta corriente mientras no se pague. |
-| Resultado observado | Deuda subestimada y caja del mes con una salida que no existió. |
-| Impacto operativo | Facturas impagas que no aparecen en "Saldo con proveedores"; la diferencia del mes en Caja no coincide con los arqueos. |
-| Impacto económico | Deuda real con proveedores mayor a la que muestra la app, por el monto de cada "pago" de este tipo. |
-| Solución propuesta | Sacar "Cuenta corriente" y "Otro" de los medios de pago de facturas, o no contarlos en `facPagado` ni en `cajaMes`. Revisar en producción (solo lectura) los `pago` con `medio="Cuenta corriente"`. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir `t4.js`: la opción no aparece o no descuenta. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-05 — Cobro cargado en Caja con el nombre del médico escrito distinto: se abre otra cuenta y la deuda queda vencida
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja › Cargar una entrada (pago de médico); Cuenta de cada médico; Vencidos |
-| Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (el campo es texto libre con sugerencias) |
-| Descripción | `cajaing` guarda `med` tal como se escribe. `ctaLineas` busca con `canon(m.med)===med` (alias exactos). "dr prueba b" no es "Dr. Prueba B", así que se abre una cuenta nueva con saldo negativo y la deuda real no baja. Caja no usa `parecidos()` (sí se usa en el campo cirujano de la cirugía, l.1575). |
-| Evidencia | `t7.js`: `{"antes":909446,"despues":909446,"cuentaNueva":[["2026-12-10",-100000,-100000]],"meds":[…,"Dr. Prueba B",…,"dr prueba b"]}` |
-| Archivo y ubicación | app.html:2269-2273 (`cajaing`); 1069-1070 (`ctaLineas`); 1072 (`ctaMeds`); 533 (`parecidos`, no usado acá) |
-| Pasos para reproducir | Caja › Cargar una entrada › Pago de médico, escribir el nombre en minúscula y sin punto. Mirar la cuenta original. |
-| Resultado esperado | Aviso "¿Quisiste decir Dr. Prueba B?" o elección obligatoria de una cuenta existente (con opción explícita de crear una nueva). |
-| Resultado observado | Dos cuentas. La original sigue con la deuda y en vencidos. |
-| Impacto operativo | Se reclama una deuda ya pagada; el médico ve en el portal una deuda que no reconoce. |
-| Impacto económico | Errores de cobranza: reclamos indebidos o compensaciones mal hechas. |
-| Solución propuesta | En `cajaing` y en la importación: si el nombre no está en `ctaMeds()`, mostrar `parecidos()` y pedir confirmación. Normalizar con `nomK` al comparar. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Repetir `t7.js`: el cobro tiene que bajar la cuenta "Dr. Prueba B". |
-| Estado vs auditoría previa / PR abierto | Ya reportado (médicos duplicados por tilde) y sigue en Caja; mitigado en parte por los alias de Juan (PR 30). |
-
-### FIN-06 — IVA en plástica: insumos y tiempo excedido van dentro de un total "con IVA" sin sumarles IVA (margen real del 4 %, no del 26 %)
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Liquidación de plástica y oculoplástica |
-| Tipo | Riesgo potencial (lo tienen que definir directores y contador) |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta (afecta a toda cirugía plástica con insumos fuera del módulo) |
-| Descripción | El módulo de plástica incluye IVA (y desde el PR 22 solo sobre una parte). Los insumos se cobran al costo sin IVA × 1,26 (`pFact`) y se suman al "Total a cobrar (con IVA)". Si ese total se factura con IVA incluido, el neto de los insumos es costo × 1,26 / 1,21 = costo × 1,041: el recargo real es 4,1 %, no 26 %. El tiempo excedido ($ 350.000 "con IVA") no sigue la proporción de IVA del módulo (pendiente según notas del proyecto). |
-| Evidencia | `t3.js`: propofol, costo 2.479,33 → se cobra 3.124 (2.479,33 × 1,26). La pantalla lo muestra dentro de "Total a cobrar (con IVA)". Cuenta: 3.124 / 1,21 = 2.582 neto, que es costo + 4,1 %. |
-| Archivo y ubicación | app.html:251 (`pFact`); 1012 (`tot=mod+ext+ins`); 1106 (etiqueta "Total a cobrar (con IVA)"); 986 (`T_EXC`); 241 (`modPrecio` solo afecta al módulo) |
-| Pasos para reproducir | Cargar una plástica con un medicamento fuera del módulo y abrir su liquidación. |
-| Resultado esperado | Regla explícita: insumos de plástica = costo × 1,26 × 1,21 (si van con IVA), o una etiqueta que diga que van sin IVA. |
-| Resultado observado | Mezcla de conceptos con y sin IVA bajo un mismo "con IVA". |
-| Impacto operativo | Confusión al facturar (qué parte lleva IVA). |
-| Impacto económico | Por cada $ 100.000 de insumos de plástica facturados, unos $ 17.355 de IVA salen del margen de la clínica. |
-| Solución propuesta | Que directores y contador definan si los insumos de plástica llevan IVA y si el tiempo excedido sigue la proporción. Después, guardar la regla por cirugía (como `ivaPl`) y mostrar neto e IVA por renglón. |
-| Complejidad | Baja (2 h de código; la decisión es de negocio) |
-| Verificación de la corrección | Una cirugía de prueba con 1 propofol: el renglón muestra neto e IVA según la regla elegida. |
-| Estado vs auditoría previa / PR abierto | Nuevo (las notas del proyecto dejan pendiente el alcance a tiempo excedido e insumos) |
-
-### FIN-07 — Arqueo: lo cargado tarde con fecha igual o anterior al último arqueo desaparece del saldo sin aviso
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja › Saldos y arqueo |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media (es común cargar al día siguiente los gastos del día) |
-| Descripción | `ctaSaldo` arranca en el último arqueo y suma solo los movimientos con `fecha > arqueo.fecha`. Un gasto del mismo día del arqueo (o anterior) cargado después del arqueo no entra en el saldo ni aparece como diferencia. En el mes de Caja sí aparece. |
-| Evidencia | `t4.js`: arqueo de pesos 500.000 al 30/11; después, salida en efectivo de $ 1.500 con fecha 30/11. Saldo ARS = 809.570 (no incluye los 1.500), mientras que `cajaMes("2026-11")` muestra la salida de 1.500. |
-| Archivo y ubicación | app.html:2084 (`ctaSaldo`); 2242-2245 (`arqueo`) |
-| Pasos para reproducir | Hacer un arqueo hoy y después cargar una salida en efectivo con fecha de hoy. Mirar el saldo. |
-| Resultado esperado | Que el arqueo guarde también su `ts` y el saldo sume lo cargado después del arqueo aunque tenga la misma fecha. Para lo retroactivo anterior al arqueo: aviso "Este movimiento es anterior al último arqueo: va a aparecer como diferencia". |
-| Resultado observado | Lo cargado tarde se pierde del saldo sin aviso. |
-| Impacto operativo | El próximo arqueo da "sobran $ X" sin explicación. |
-| Impacto económico | Faltantes o sobrantes de caja que no se pueden rastrear. |
-| Solución propuesta | Comparar por (fecha, ts), o marcar los movimientos posteriores al arqueo por `ts`. Avisar al cargar movimientos retroactivos. |
-| Complejidad | Baja (2-3 h) |
-| Verificación de la corrección | Repetir `t4.js`: el saldo ARS tiene que dar 808.070 o mostrar el aviso. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-08 — E-cheq y cheques diferidos bajan el banco el día que se cargan, no el día que se cobran
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja › Saldos (Banco Galicia), Pagar facturas, Registrar pago |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta (la clínica paga con e-cheq) |
-| Descripción | `ctaMovs` usa `movFecha` (la fecha del pago) aunque el registro tenga `cheq.cobro`. El saldo de Galicia baja meses antes de que el banco debite. Lo mismo pasa con los cheques de médicos que entran. |
-| Evidencia | `t4.js`: pago de 2 facturas con E-cheq, fecha 06/12/2026 y cobro 15/01/2027. Galicia pasa de 4.050.000 a 3.836.000 el 06/12 (−144.000 de e-cheq − 70.000 de transferencia). |
-| Archivo y ubicación | app.html:2078-2082 (`ctaMovs`); 1057-1058 (`chqLeer` guarda `cobro`) |
-| Pasos para reproducir | Pagar una factura con E-cheq a 40 días y mirar el saldo de Galicia ese mismo día. |
-| Resultado esperado | Saldo "hoy" (con los cheques por fecha de cobro) más una lista de "cheques emitidos a debitar" y "cheques a depositar". |
-| Resultado observado | El saldo no coincide con el extracto bancario hasta la fecha de cobro. |
-| Impacto operativo | No se puede conciliar con el banco; riesgo de girar en descubierto si el saldo aparenta menos o más de lo real. |
-| Impacto económico | Errores de previsión de caja (fondos comprometidos y disponibles). |
-| Solución propuesta | Para `Cheque`/`E-cheq` con `cheq.cobro`, imputar en Galicia por la fecha de cobro y mostrar los pendientes aparte. |
-| Complejidad | Media (3-4 h) |
-| Verificación de la corrección | Repetir `t4.js`: el saldo GAL al 06/12 tiene que bajar solo los 70.000 y los 144.000 tienen que figurar "a debitar el 15/01". |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-09 — Dólares: cobro sin cotización que nunca descuenta, y exportar/importar Excel lo pasa a pesos
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja (entradas en U$S), Cuenta del médico, Importar Excel |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media (hay médicos que pagan en dólares, según las notas del proyecto) |
-| Descripción | (a) Un cobro de médico en U$S sin cotización guarda `monto:0`: en la cuenta corriente vale $ 0 ("cotización sin definir, no descuenta") y no hay forma de completar la cotización después, salvo anular y volver a cargar. (b) "Bajar a Excel" de Caja exporta los dólares con su equivalente en la columna Pesos y no tiene columna Moneda. Al reimportar esa planilla, como Pesos > 0, el registro entra como cobro **en pesos** (`monto 145.050`, sin `usd`) y va a la caja en pesos en lugar de la caja en dólares. |
-| Evidencia | `t3.js`: pago de U$S 500 sin tc → renglón `"Pago",0`. `t5.js` (IMP): la fila "Pesos 145050, Dólares 100, Cotización 1450.5" da `{"t":"mcobro","monto":145050}` sin `usd` y `cta:"ARS"`. |
-| Archivo y ubicación | app.html:1070 (renglón de pago en `ctaLineas`); 2270-2271 (`cajaing`); 2287 (`cajacsv`, columna Pesos); 2181-2183 (`impParse`, `enUsd`) |
-| Pasos para reproducir | (a) Caja › entrada de médico en U$S sin cotización. (b) Bajar a Excel un mes con un cobro en U$S con cotización y reimportar el archivo. |
-| Resultado esperado | (a) Botón "Cargar cotización" en el movimiento, con registro de cambio. (b) La exportación incluye "Moneda" o la importación prioriza la columna Dólares. |
-| Resultado observado | Deuda sin descontar y dólares convertidos en pesos. |
-| Impacto operativo | Reclamos a médicos que ya pagaron; caja en dólares con saldo menor al real y caja en pesos con más. |
-| Impacto económico | Errores de saldo por el equivalente del cobro (U$S 100 ≈ $ 145.050 en el ejemplo). |
-| Solución propuesta | (a) Acción `cajatc` que haga `updDoc` de `{tc, monto, tcH:[…]}`. (b) Agregar la columna "Moneda" a `cajacsv` y, en `impParse`, si hay Dólares > 0 tratar la fila como USD aunque tenga Pesos. |
-| Complejidad | Baja (2-3 h) |
-| Verificación de la corrección | Repetir el bloque IMP de `t5.js`: tiene que dar `usd:100, tc:1450.5`. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-10 — Sueldos: el descuento de adelanto se pierde si el sueldo va solo en sobre, y un adelanto se guarda aunque el aviso diga que no
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja › Sueldos y aguinaldos |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja / Media |
-| Descripción | (a) `descAdel` se guarda solo en la parte directa. Si el sueldo es todo en sobre (dir = 0), el descuento no se guarda y el adelanto queda pendiente para siempre. (b) Para "Adelanto", la validación "va sin sobre" se hace **después** de guardar la parte directa. Si quedó un monto de sobre de una carga anterior (el campo se oculta al cambiar a Adelanto), se guarda el adelanto, sale el aviso "El adelanto va sin sobre", el formulario no se limpia y el usuario vuelve a tocar Guardar. |
-| Evidencia | `t5.js`. SOLO SOBRE + DESC: `"recs":[[900000,"sobre",null]]` y `"pend":300000` sin cambios. ADEL: `t1:"El adelanto va sin sobre."`, el registro de 100.000 quedó guardado, y el segundo toque muestra "Ya hay un adelanto… tocá Guardar de nuevo" (un tercer toque lo duplica). |
-| Archivo y ubicación | app.html:2048-2058 (`suesave`: l.2056 `descAdel` solo si `dir>0`; l.2057 la validación va después del `addDoc`) |
-| Pasos para reproducir | Ver `t5.js`. |
-| Resultado esperado | Validar todo antes de guardar. Guardar el descuento aunque el sueldo vaya solo en sobre (o en un registro propio). |
-| Resultado observado | Adelantos que no se cancelan y riesgo de adelanto duplicado. |
-| Impacto operativo | Recordatorio de "adelanto sin descontar" falso; cuotas mal sugeridas. |
-| Impacto económico | Adelantos no descontados al empleado o descontados dos veces. |
-| Solución propuesta | Mover la línea 2057 antes de los `addDoc` y vaciar `d.sobre` al elegir Adelanto. Guardar `descAdel` en la parte que exista (o en un registro `t:"suedesc"`). |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Repetir `t5.js`: el pendiente baja a 200.000 y el adelanto con sobre no se guarda. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-11 — Pasar el cobro de una cirugía ya pagada a otra cuenta, o corregirla después, cambia saldos sin aviso (no hay cierre de período)
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Cobro a otra cuenta (Fusavi), liquidación semanal, cuentas corrientes |
-| Tipo | Error comprobado (pase de cobro) / Riesgo potencial (correcciones) |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | `cobrasave` no revisa si la cirugía ya fue cobrada (plástica paga al instante). La cuenta del cirujano queda con saldo a favor y la de destino con la deuda, sin aviso ni registro de devolución. En general, las liquidaciones se recalculan en vivo (`liqCx`) y no hay "semana cerrada": anular, corregir el consumo (reparto de canasto, l.1612-1615) o cambiar el cobro modifica semanas ya mandadas por PDF o cobradas. |
-| Evidencia | `t7.js` (pasarCobro): `D:[["Pago",-598000,-598000]]` y `Fusavi:[["Paciente Prueba 020 · Módulo I",598000,598000]]` |
-| Archivo y ubicación | app.html:1766-1775 (`cobrasave`); 999-1012 (`liqCx` en vivo); 1612-1615 (corrección por canasto compartido) |
-| Pasos para reproducir | Cargar una plástica, registrar el pago y después "Cambiar a quién se le cobra" a Fusavi. |
-| Resultado esperado | Aviso "Esta cirugía ya fue pagada por X: ¿devolver o dejar a favor?". Semanas o liquidaciones "cerradas" que solo Juan o administración reabren, con motivo. |
-| Resultado observado | Movimientos de saldo silenciosos. |
-| Impacto operativo | Diferencias entre el PDF enviado al médico y su cuenta actual. |
-| Impacto económico | Saldos a favor no devueltos ni compensados, o cobros dobles (médico + Fusavi). |
-| Solución propuesta | Guardar un "cierre" por semana y médico (registro `t:"liqcierre"` con el total), avisar si el total cambia después, y bloquear `cobrasave` sobre cirugías con pagos posteriores salvo confirmación. |
-| Complejidad | Media (4-6 h) |
-| Verificación de la corrección | Repetir `t7.js`: tiene que aparecer el aviso. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-12 — Cobros duplicados entre Caja, cuenta del médico y "Plástica de hoy: para cobrar ahora"
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja › entrada de médico; Cuenta del médico › Registrar pago; Cuenta › Plástica de hoy |
-| Tipo | Riesgo potencial (la falta de control está comprobada; el doble registro manual es inferido) |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | El mismo pago se puede registrar desde dos pantallas (las dos crean `t:"mcobro"`) sin control de "ya hay un pago igual de este médico ese día". "Plástica de hoy: para cobrar ahora" lista todas las plásticas del día aunque ya estén pagadas. Además, un cargo manual "Medicación" (`mcargo tipo med`) puede duplicar los insumos que la cirugía ya cobra sola. |
-| Evidencia | Código: app.html:2272 y 1817 (dos `addDoc` de `mcobro` sin buscar duplicados); 1136-1138 (`hoyPl` sin estado de pago); 1046 (`CARGOS.med`). En la base de prueba, Dr. Prueba B quedó con 2 cobros iguales de $ 200.000 del mismo día y ningún aviso. |
-| Archivo y ubicación | app.html:1815-1817, 2269-2273, 1136-1138, 1812-1814 |
-| Pasos para reproducir | Registrar $ 300.000 en Caja para un médico y después lo mismo desde su cuenta. |
-| Resultado esperado | "Ya hay un pago de $ 300.000 de este médico el 10/12: ¿es otro?". Marca "pagada" en Plástica de hoy (saldo de la cuenta ≤ 0 o pago del día ≥ total). |
-| Resultado observado | Dos pagos y la deuda baja el doble. |
-| Impacto operativo | Saldo a favor falso del médico. |
-| Impacto económico | Deuda que deja de cobrarse por el monto duplicado. |
-| Solución propuesta | Control de duplicados (médico + fecha + monto) con doble toque, como `confirmar2` en sueldos. Estado "cobrada" en `hoyPl`. |
-| Complejidad | Baja (2-3 h) |
-| Verificación de la corrección | Prueba manual con los dos caminos: tiene que aparecer el aviso. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-13 — Costos de insumos: un ingreso sin precio "rejuvenece" el costo, y los productos con costo $ 0 se cobran $ 0 sin aviso
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Ingresos de mercadería, precios de insumos, costo + 26 % |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta (muchos ingresos se cargan sin precio o desde la orden de compra) |
-| Descripción | (a) `ingsave` sin precio guarda `precio = cIva(prod)` (el costo viejo con IVA). La recepción de una OC guarda `precio = l[2]` (el costo al armar la OC). En los dos casos `compute` actualiza `prF` a la fecha del ingreso, así que "revisar valor" (más de 2 meses) deja de avisar aunque nadie haya cargado un precio nuevo. (b) 19 de 362 productos tienen costo 0 (alcohol, iodopovidona, sonda K 9…): fuera del módulo se cobran $ 0 y la cirugía no queda marcada. |
-| Evidencia | `t9.js`: `antes {"pr":2479.33,"prF":null}` y, después de un ingreso sin precio, `{"pr":2479.3305785123966,"prF":"2026-12-12"}`. `t2.js`: `"sinPrecio":19`. `t3.js` A2: 3 alcohol + 2 sonda K 9 → `fac:0`, `rev:[]`. |
-| Archivo y ubicación | app.html:380 (`compute`: `prF` con cualquier precio > 0); 1682 (`ingsave` precio por defecto); 1851 (`ocrec`); 254 (`prViejo`); 251 (`pFact`) |
-| Pasos para reproducir | Ver `t9.js` y la cirugía A2 de `t3.js`. |
-| Resultado esperado | `prF` cambia solo con un precio escrito por alguien (o tomado de una factura). Los productos con costo 0 cobrados fuera del módulo quedan "para revisar". |
-| Resultado observado | Costos viejos que parecen al día; insumos regalados. |
-| Impacto operativo | La regla provisoria "costo + 26 %" se aplica sobre costos desactualizados con inflación. |
-| Impacto económico | Recupero de insumos menor al costo de reposición. |
-| Solución propuesta | Guardar `precioManual:true` solo si el usuario escribió el precio y usar solo esos para `prF`. Sumar `C.pr[id]<=0` a `rev`. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Repetir `t9.js`: `prF` sigue en null. La cirugía A2 queda con "revisar valor". |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-14 — No se pueden cargar notas de crédito ni facturas en dólares
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Compras › Facturas |
-| Tipo | Funcionalidad pendiente |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | `facsave` exige total > 0 y no tiene tipo de comprobante: una nota de crédito (que la lectura por QR detecta, l.829) no se puede descontar de la deuda. Una factura en U$S se tiene que pasar a pesos a mano: no hay diferencia de cambio entre la factura y el pago. |
-| Evidencia | Código: app.html:1873 (`!(tot>0)` bloquea); 829 y 859-861 (`QR_NC`: avisa "no la guardes como factura"); 856-857 (USD: "cargá el total en pesos a mano"). |
-| Archivo y ubicación | app.html:1870-1879, 827-829, 849-865 |
-| Pasos para reproducir | Intentar cargar una NC de $ 10.000 de un proveedor. |
-| Resultado esperado | Tipo "Nota de crédito" que resta del saldo del proveedor (y se puede aplicar a una factura). |
-| Resultado observado | No hay forma de cargarla. |
-| Impacto operativo | Para cuadrar con el proveedor hay que inventar "pagos". |
-| Impacto económico | Deuda con proveedores sobreestimada por el monto de las NC. |
-| Solución propuesta | Campo `tipo` en `fac` (Factura, NC, ND). La NC resta en `provPend` y se puede aplicar a una factura. Moneda y cotización opcionales. |
-| Complejidad | Media (4-6 h) |
-| Verificación de la corrección | Cargar factura de 100.000 y NC de 10.000: la deuda da 90.000. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-15 — La app no arma el renglón mensual de IVA (Devoto y socios); Devoto se cobra con IVA incluido
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Cuenta corriente de médicos |
-| Tipo | Funcionalidad pendiente |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta |
-| Descripción | Según las notas del proyecto, el renglón de IVA 21 % sobre (módulos + medicación + suturas) sigue mensual para Devoto y los socios oftalmólogos alcanzados. En la app no existe un cargo tipo IVA (`CARGOS` no lo tiene). Devoto ("Oculoplástica") usa los valores de plástica con IVA incluido (`MODS["Oculoplástica"]=MODS["Plástica"]`), mientras administración le cobraba $ 598.000 + 21 %. Lo decide Juan (pendiente). |
-| Evidencia | app.html:1046 (`CARGOS={ecg,caf,otro,saldo,med}`); 228 (`MODS["Oculoplástica"]=MODS["Plástica"]`); 241 (`modPrecio` no toca Oculoplástica) |
-| Archivo y ubicación | app.html:1046, 228, 241 |
-| Pasos para reproducir | Revisar la cuenta de un médico que paga IVA: no hay renglón de IVA salvo que se cargue a mano como "Otro cargo". |
-| Resultado esperado | Botón "Generar IVA del mes" por médico marcado como "paga IVA", con base configurable y registro. |
-| Resultado observado | Depende de que Agustina lo cargue a mano. |
-| Impacto operativo | Olvido o diferencias de criterio mes a mes (las notas del proyecto registran meses sin ese renglón en 2026; montos reales omitidos en este informe). |
-| Impacto económico | Por cada módulo de Devoto: $ 598.000 × 21 % = $ 125.580 si la regla es "+ 21 %" y no se carga. |
-| Solución propuesta | Marca "paga IVA" en la ficha del médico y un cargo `tipo:"iva"` mensual calculado sobre la base acordada, con detalle. |
-| Complejidad | Media (4-6 h) |
-| Verificación de la corrección | Generar el IVA de un mes de prueba y compararlo con el cálculo manual. |
-| Estado vs auditoría previa / PR abierto | Ya conocido (pendiente de decisión de Juan); sigue |
-
-### FIN-16 — Parseo de montos: el bug de miles está corregido, pero el formato con coma de miles da montos 1000 veces menores
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Todos los campos de plata |
-| Tipo | Riesgo potencial |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja (la lectura "Se guarda: $ 800" debajo del campo ayuda) |
-| Descripción | `pm()` resuelve bien el formato argentino. Pero "800,000" (coma de miles, formato inglés o planillas pegadas) da 800 y "1,234.56" da 1,23. `okChico` (confirmar montos < $ 1.000) no está en sueldos, arqueo, pases, cotización, montos en U$S ni en el valor de Fusavi. En esos campos un sueldo de "800,000" se guarda como $ 800 con un solo toque. |
-| Evidencia | `node pm_node.js`: `"800,000" pm= 800`, `"1,234.56" pm= 1.23456`, `"85.430" pm= 85430`, `"U$S 1.200,50" pm= 1200.5`. En la app (`t1.js`): todos los campos de plata usan `pm`; `pf` quedó solo para cantidades, %, días y cuotas. |
-| Archivo y ubicación | app.html:1548-1551 (`pm`); 1556 (`okChico`); 2048-2052 (`suesave` sin `okChico`); 2242 (`arqueo`); 2246 (`transf`) |
-| Pasos para reproducir | Sueldos: parte directa "800,000" y Guardar. |
-| Resultado esperado | Si hay una coma seguida de exactamente 3 cifras y no hay punto, preguntar ("¿800 o 800.000?"). `okChico` en todos los campos en pesos. |
-| Resultado observado | Se guardan $ 800. |
-| Impacto operativo | Corregir exige anular y volver a cargar. "Más › Montos para revisar" no revisa sueldos ni arqueos. |
-| Impacto económico | Errores de 1000 veces en gastos, sueldos o saldos. |
-| Solución propuesta | Regla extra en `pm` para `^\d{1,3}(,\d{3})+$` (pedir confirmación o NaN). Aplicar `okChico` a sueldos, arqueos y pases. Sumar sueldos y arqueos a `revMontos`. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | `pm_node.js` con "800,000" tiene que pedir confirmación. |
-| Estado vs auditoría previa / PR abierto | Bug de miles (pf) **corregido** (PR 29). Este es un residuo nuevo. |
-
-### FIN-17 — La fecha de las cargas depende del huso horario del celular
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Todas las cargas con fecha por defecto (cirugías, caja), liquidación semanal |
-| Tipo | Riesgo potencial |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | `today()` usa el reloj local. Con el celular en UTC o en otro huso, una cirugía del domingo 23:30 (Buenos Aires) se carga con fecha del lunes y pasa a la semana siguiente. `semDe` en sí es robusta. Los informes de bajas de farmacia usan el `ts` en UTC por mes (l.1277). |
-| Evidencia | `t10.js`, reloj fijo el 13/12 23:30 ART: Buenos Aires `today 2026-12-13`, semana `2026-12-07`; UTC y Madrid `today 2026-12-14`, semana `2026-12-14`. |
-| Archivo y ubicación | app.html:284 (`today`); 1277 (`ts.slice(0,7)`) |
-| Pasos para reproducir | Ver `t10.js`. |
-| Resultado esperado | Fechas calculadas en America/Argentina/Buenos_Aires (`Intl.DateTimeFormat` con `timeZone`). |
-| Resultado observado | Depende del dispositivo. |
-| Impacto operativo | Cirugías en la semana equivocada (solo con celulares mal configurados). |
-| Impacto económico | Corrimiento de cobro de una semana. |
-| Solución propuesta | `today()` con `toLocaleDateString("sv-SE",{timeZone:"America/Argentina/Buenos_Aires"})`. |
-| Complejidad | Baja (0,5 h) |
-| Verificación de la corrección | Repetir `t10.js`: las tres filas tienen que dar 2026-12-13. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-18 — Una cirugía que pasa la medianoche no se puede cargar con horario (no cobra tiempo excedido)
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Cirugía y liquidación de plástica |
-| Tipo | Error comprobado (en la función) |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja (urgencias nocturnas) |
-| Descripción | Si fin < inicio, el guardado se bloquea ("La hora de finalización es anterior…") y `cxDur` devuelve null. Una cirugía de 23:30 a 00:40 no se puede cargar con horario y queda "sin horario", sin tiempo excedido. |
-| Evidencia | `t1.js`: `cxDur({hIni:"23:30",hFin:"00:40"}) = null` |
-| Archivo y ubicación | app.html:998, 1648 |
-| Pasos para reproducir | Cargar una plástica 23:30 a 00:40. |
-| Resultado esperado | Si fin < inicio, sumar 24 h (con confirmación). |
-| Resultado observado | Bloqueo o "sin horario". |
-| Impacto operativo | Carga incompleta. |
-| Impacto económico | Tiempo excedido no cobrado ($ 350.000 por hora o fracción). |
-| Solución propuesta | `d<0 ? d+1440 : d` con confirmación. |
-| Complejidad | Baja (0,5 h) |
-| Verificación de la corrección | `cxDur` tiene que dar 70. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-19 — El módulo incluye primero lo más barato (se cobra aparte lo más caro): regla no visible para los médicos
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Cálculo de insumos incluidos y excedentes (`calcMod`) |
-| Tipo | Recomendación de mejora |
-| Gravedad | P3 Bajo |
-| Probabilidad | Alta (siempre que se usan variantes de distinto precio) |
-| Descripción | Dentro de cada renglón del módulo (por ejemplo "Jeringas, 3"), `calcMod` ordena por precio ascendente y da por incluidas las más baratas. El excedente que se cobra son las más caras. Es la regla que más le conviene a la clínica; está en un comentario del código, pero no se le explica al médico. |
-| Evidencia | app.html:255 (comentario "El módulo cubre primero lo de menor precio"); 260 (`sort((x,y)=>x.pf-y.pf)`) |
-| Archivo y ubicación | app.html:255-262 |
-| Pasos para reproducir | Cirugía con 3 jeringas de $ 60 y 2 de $ 380 en el módulo I: se cobran las de $ 380. |
-| Resultado esperado | Regla aprobada por los directores y explicada en el PDF que recibe el médico. |
-| Resultado observado | Regla implícita. |
-| Impacto operativo | Posibles reclamos de médicos. |
-| Impacto económico | Favorable a la clínica; menor si se elige otra regla. |
-| Solución propuesta | Confirmar la regla con los directores y agregar una línea al PDF y al portal. |
-| Complejidad | Baja (0,5 h) |
-| Verificación de la corrección | Texto visible en el PDF. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-20 — Importación de Caja: dos movimientos iguales del mismo día se toman como uno
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja › Importar Excel |
-| Tipo | Riesgo potencial (inferido del código) |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | `impClave` = tipo + fecha + monto + persona. Dos cafés de $ 1.500 al mismo kiosco el mismo día se consideran duplicados: el segundo se saltea al cargar (`impok` vuelve a revisar contra `S.mov`). |
-| Evidencia | app.html:2190 (`impClave`); 2228-2230 (`impok`). En `t5.js` las dos filas iguales salen `dup:false` al previsualizar. El salteo al confirmar está inferido del código. |
-| Archivo y ubicación | app.html:2190, 2228-2230 |
-| Pasos para reproducir | Importar una planilla con dos filas idénticas. |
-| Resultado esperado | Considerar duplicadas solo las filas que ya están en la app, no las repetidas dentro del mismo archivo, o pedir confirmación. |
-| Resultado observado | Se puede perder un movimiento real. |
-| Impacto operativo | Bajo. |
-| Impacto económico | Gastos chicos sin registrar. |
-| Solución propuesta | Contar las ocurrencias de la clave en el archivo contra las de la app. |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Importar 2 filas idénticas: tienen que entrar 2. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-21 — Pagos del historial importado aparecen como plata que entró en meses pasados y como movimiento de banco
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja (meses anteriores), cuentas |
-| Tipo | Error comprobado |
-| Gravedad | P3 Bajo |
-| Probabilidad | Media (si se cargó el historial) |
-| Descripción | Los `mcobro` importados del historial (`origen: planilla`) entran en `cajaMes` ("entró en pesos") y en `ctaMovs` (Galicia o caja). Si el historial es posterior a un arqueo, mueven el saldo actual; en los meses viejos inflan lo que entró. |
-| Evidencia | `t7.js`: `hist: {"caja":[["2025-06-10","mcobro",0,700000]],"cta":"GAL"}` |
-| Archivo y ubicación | app.html:1913-1919 (`cajaMes`); 2078-2082 (`ctaMovs`); 1742-1745 (`histimp`) |
-| Pasos para reproducir | Importar el historial y mirar Caja de un mes anterior. |
-| Resultado esperado | Los registros con `origen` (historial) se muestran aparte, o no cuentan en Caja ni en cuentas salvo que estén marcados. |
-| Resultado observado | Se mezclan con la caja real. |
-| Impacto operativo | Totales de meses viejos que no coinciden con la caja de esos meses. |
-| Impacto económico | Ninguno directo; da lecturas equivocadas. |
-| Solución propuesta | Excluir `m.origen` de `cajaMes` y `ctaMovs`, o mostrarlo como "historial". |
-| Complejidad | Baja (0,5 h) |
-| Verificación de la corrección | Repetir `t7.js`: la caja de 2025-06 tiene que quedar vacía o marcada como historial. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FIN-22 — No hay vista de resultado (devengado): Caja es flujo de fondos y Dirección usa números cargados a mano
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Caja, Dirección, Liquidación |
-| Tipo | Recomendación de mejora |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta |
-| Descripción | La "diferencia en pesos" de Caja mezcla aportes de socios (`ingr`), cobros de deudas viejas y pagos de facturas de otros meses: es flujo de fondos, no resultado. Dirección calcula la pérdida del mes con cantidades y márgenes cargados a mano (`dResMes`, `dGrupo`), sin cruzarlos con lo facturado a médicos (`liqCx` + `mcargo`) ni con los gastos cargados en Caja. Tampoco hay un tablero "facturado vs cobrado" (A/B es opcional en cada cobro). |
-| Evidencia | app.html:1929 (totales de Caja); 2582-2586 (`dResMes`); 2403-2419 (`dGrupo`) |
-| Archivo y ubicación | app.html:1927-1944, 2403-2448, 2582-2590 |
-| Pasos para reproducir | Comparar en un mes Caja › diferencia, Dirección › resultado y Liquidación › total: no hay una pantalla que los reconcilie. |
-| Resultado esperado | Un "Resultado del mes" con ingresos devengados (liquidaciones + cargos), gastos (Caja por categoría, sin aportes ni pases) y la conciliación con Caja (aportes, variación de deudas de médicos y de proveedores). |
-| Resultado observado | Tres números sin relación explícita. |
-| Impacto operativo | Los directores pueden tomar el aporte de socios como ingreso, o la proyección como real. |
-| Impacto económico | Decisiones de aportes con base incierta (el pedido de aportes de diciembre es de varias decenas de millones; monto real omitido). |
-| Solución propuesta | Pantalla de resultado mensual con esas tres partes y su conciliación. Categorías de Caja cerradas (pendiente de Agustina). |
-| Complejidad | Alta (12-20 h) |
-| Verificación de la corrección | En un mes de prueba: resultado + aportes − variación de deudas = diferencia de Caja. |
-| Estado vs auditoría previa / PR abierto | Nuevo (la auditoría previa señaló que Dirección muestra la proyección como real) |
-
-### FIN-23 — "Farmacia: consumo y cobro" agrupa por cirujano y no por la cuenta a la que se cobra
-| Campo | Valor |
-|---|---|
-| Agente | 4 · finanzas |
-| Módulo | Más › Farmacia: consumo y cobro |
-| Tipo | Error comprobado (lectura de código) |
-| Gravedad | P3 Bajo |
-| Probabilidad | Media |
-| Descripción | `vFarm` agrupa por `m.cirujano` sin `canon()` ni `pagaDe()`, mientras la liquidación agrupa por `pagaDe`. Con alias o cobro a otra cuenta, los totales por médico de las dos pantallas no coinciden. |
-| Evidencia | app.html:1274 (`g[m.cirujano||"Sin dato"]`) contra 1034 (`pagaDe(x.m)`) |
-| Archivo y ubicación | app.html:1272-1285 |
-| Pasos para reproducir | Pasar una cirugía a Fusavi y comparar las dos pantallas. |
-| Resultado esperado | Mismo criterio que la liquidación. |
-| Resultado observado | Criterios distintos. |
-| Impacto operativo | Confusión al comparar. |
-| Impacto económico | Ninguno directo. |
-| Solución propuesta | Usar `pagaDe(m)`. |
-| Complejidad | Baja (0,5 h) |
-| Verificación de la corrección | Los totales coinciden en las dos pantallas. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+Resumen: 6 corregidos (01, 02, 03, 04, 08, 14), 5 parciales (05, 07, 09, 11, 13), 8 siguen (10, 12, 16, 17, 18, 20, 21, 23), 4 pendientes de decisión (06, 15, 19, 22).
 
 ## Lo que está bien (comprobado)
 
-- **Montos argentinos:** "85.430", "1.234.567,89", "$ 85.430" y "U$S 1.200,50" se guardan bien en todos los campos de plata. El bug previo está corregido.
-- **Módulo con IVA parcial de plástica:** 546.107 con el 50 %. Cada cirugía guarda `modP`, `ivaPl`, `salto` y `facS`, así que cambiar los precios no altera lo ya cargado.
-- **Tiempo excedido, salto de módulo, anestesia mínima y semana de lunes a domingo:** correctos.
-- **Vencidos:** cálculo FIFO correcto.
-- **Monedas:** pesos y dólares nunca se convierten por su cuenta. Los saldos de las tres cuentas cierran con lo cargado. Los arqueos redondean a centavos.
-- **Reintentos de la cola offline:** idempotentes. Con 2 respuestas cortadas quedó 1 solo registro, porque `set` con el mismo id hace upsert.
-- **Coherencia app y base:** lo que muestra la app coincide con lo guardado en Postgres (control SQL).
+- **Liquidación de médicos, al peso:** Dr. Prueba A $ 2.677.626, Dr. Prueba B $ 196.710 y Dr. Prueba D $ 948.000, iguales a lo calculado aparte (`t07`, `coincide: true` en los tres). Incluye módulo I de plástica a $ 546.107 con IVA sobre el 50 %, salto a módulo II y III por tiempo, tiempo excedido de $ 350.000 e insumos al costo más 26 %.
+- **Portal del médico:** mismo saldo y misma cantidad de renglones que Administración (`t07b`, `coincide: true`).
+- **Caja y cuentas:** pesos $ 809.569,45, banco $ 3.050.000 y U$S 800, iguales a lo esperado; entradas y salidas del mes también (`t06`, `ok: true`). El arqueo con diferencia exige escribir el motivo.
+- **Facturas:** los tres IVA y las percepciones se guardan por separado; el detalle que no suma el total se frena; la factura en dólares convierte neto e IVA y la suma da exacta ($ 1.485.046,65 + $ 311.855,43 = $ 1.796.902,08).
+- **Notas de crédito:** en los 12 casos la deuda total por proveedor coincide con facturas − notas − pagos, salvo cuando el resultado es a favor (FIN2-06).
+- **Cheques:** cuentan el día de cobro; los pendientes van aparte; un cheque anulado no cuenta; un e-cheq a 30 días para pagar varias facturas deja el banco en $ 1.198.160 y $ 130.300 por debitar, como se esperaba.
+- **Cierres:** en todos los pasos se cumple «lo cerrado + ajustes absorbidos + ajustes pendientes = lo real» (`t05`, columna `cierra`). Reabrir y volver a cerrar, cerrar en desorden, anular una cirugía cerrada y cargar una tarde dan ajustes correctos. El cambio de médico da −$ 608.000 y +$ 608.000.
+- **Conciliación de fin de mes:** lo esperado al último día excluye bien el e-cheq que se debita después ($ 1.199.999,45, igual a lo calculado aparte); un segundo arqueo corregido de la misma fecha reemplaza al primero (`t11` a, b, e).
+- **Centavos:** 300 cargos y 300 pagos de $ 1.234,56 dejan saldo $ 0 a la vista y ningún vencido falso; el resto de coma flotante es de 0,00000000004 y no se muestra (`t10` b).
+- **Permisos de plata en el servidor (con usuarios personales):** una circulante no puede cargar salidas, cobros ni cierres (403); el usuario de solo lectura no escribe; Administración no cambia el valor del módulo; la jefa no anula un movimiento de caja; el servidor pone el nombre real de quien carga aunque el registro diga otro (`t09`).
+
+## Hallazgos actuales
+
+Total: 23. P0: 0. P1: 3. P2: 10. P3: 10. (FIN2-23 agrupa las funcionalidades pendientes.)
+
+### FIN2-01 — El cierre de semana o mes no congela la plata: la cuenta corriente, el PDF y el portal siguen usando lo recalculado
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-01 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Liquidación a médicos › Cerrar semana/mes; Cuenta del médico; PDF «Lo que debe»; portal del médico |
+| Tipo | Error comprobado |
+| Gravedad | P1 alto |
+| Probabilidad | Alta (pasa cada vez que se corrige una cirugía de un período cerrado) |
+| Descripción | El cierre (`t:"cierre"`) guarda una foto del total por médico. Pero la cuenta corriente, el PDF de la semana, «Lo que debe», los vencidos y el portal del médico no leen esa foto: recalculan todo desde las cirugías. Entonces, si después del cierre cambia una cirugía, la deuda del médico cambia en el acto, sin aviso, aunque la liquidación cerrada diga otra cosa. El «ajuste» solo aparece en la pantalla de Liquidación. Además, los cargos manuales (ECG y otros, `mcargo`) no entran en el total cerrado, pero sí en la cuenta. Y la pantalla «¿A quién se le cobra?» deja pasar una cirugía de una semana cerrada y ya pagada a otra cuenta sin avisar que estaba cerrada. |
+| Evidencia concreta | `t05_cierres.txt` A2c: cerrado $ 608.000, cuenta y PDF de esa semana $ 623.000. `t11_conciliacion.txt` g (cierre mensual): cerrado $ 608.000, cuenta corriente y «Lo que debe» $ 623.000, ajuste de $ 15.000 recién el mes siguiente. `t05` I: cerrado $ 608.000, cuenta de la semana $ 658.000 (ECG de $ 50.000 fuera del cierre). `t07_medicos.txt` cierre: tras cerrar la semana, una cirugía pagada pasó a Fusavi con el cartel «Listo: ahora se le cobra a Fusavi.»; la cuenta del médico quedó en −$ 449.170 (a favor) y el PDF de la semana cerrada bajó de $ 1.341.760 a $ 695.880. |
+| Archivo y ubicación | public/app.html:1155 (`ctaLineas` recalcula con `liqCx`), 1308-1310 (`debeDatos`, `semDatos`), 1097-1108 (cierres y ajustes), 1915 (`cobrasave` sin control de cierre), 1970 (`liqcerrar`) |
+| Pasos para reproducir | 1) Cargar una cirugía y cerrar la semana. 2) Cambiar el monto de insumos de esa cirugía. 3) Abrir la cuenta del médico y el PDF de esa semana. |
+| Resultado esperado | Lo cerrado no cambia. La cuenta muestra lo cerrado y, aparte, un renglón «Ajuste de la semana X» con fecha del día del cambio. |
+| Resultado observado | La cuenta y el PDF muestran el número nuevo como si siempre hubiera sido así. El PDF de una semana ya enviada se puede volver a bajar con otro total. |
+| Impacto operativo | El médico recibe una liquidación y después ve otro número en su portal. Administración no puede explicar la diferencia sin comparar a mano. |
+| Impacto económico | Sin pérdida directa, pero la deuda cambia hacia atrás. En la prueba, $ 15.000 por cirugía corregida y $ 645.880 al cambiar a quién se cobra. |
+| Solución propuesta | Que la cuenta corriente y los PDF tomen, para los períodos cerrados, el total guardado en el cierre (campo `c` por cirugía) y muestren los cambios posteriores como renglones de ajuste con fecha propia. Incluir los `mcargo` en el cierre. Avisar (dos toques) al cambiar una cirugía o «a quién se cobra» de un período cerrado. |
+| Complejidad (horas) | 12-16 |
+| Verificación de la corrección | Repetir `t05_cierres.js` y `t11_conciliacion.js`: `cargosPDF` de la semana cerrada debe ser igual a `cerrado`, y el ajuste debe ser un renglón aparte. |
+| Estado vs auditoría anterior | Sigue en parte (FIN-11): hay cierre, pero no congela la cuenta |
+
+### FIN2-02 — Lo que se carga o se anula con fecha anterior al último arqueo no mueve el saldo; solo una pantalla avisa y el mes sigue «Conciliado»
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-02 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › Cuentas y arqueos; Conciliación de fin de mes; Pases; Sueldos; Cuenta del médico › Registrar pago |
+| Tipo | Error comprobado |
+| Gravedad | P1 alto |
+| Probabilidad | Alta (las cargas atrasadas son habituales; Administración es una sola persona) |
+| Descripción | El saldo de cada cuenta es «último arqueo + lo cargado con fecha posterior». Lo que se carga tarde con fecha igual o anterior al arqueo queda afuera. La salida de Caja ahora avisa. Pero los pases entre cuentas, el pago de un médico cargado desde su cuenta y los sueldos se guardan sin aviso y no mueven el saldo. Lo mismo pasa al anular un movimiento anterior al arqueo. La «Conciliación de fin de mes» guarda la diferencia del día en que se cargó el arqueo y no se recalcula: el mes sigue «Conciliado» aunque después cambien sus movimientos. |
+| Evidencia concreta | `t08_anteriores.txt` FIN07: saldo antes −$ 23.456, después −$ 23.456; debería ser −$ 53.456 (pase −20.000, pago del médico +30.000, sueldo −40.000). Carteles: «Pase guardado.», «Pago registrado.», «Sueldo guardado.». `t11_conciliacion.txt` c: pase de $ 80.000 del día 28 cargado después de conciliar: saldo igual ($ 999.999,45) y estado «Conciliado». d: se anula una salida de $ 100.000,55 del mes conciliado: lo esperado recalculado al fin de mes es $ 1.300.000 contra $ 1.199.999,45 contado, y sigue «Conciliado». |
+| Archivo y ubicación | public/app.html:1676 (`avArqueo`, solo lo llaman algunas pantallas), 2260 (`ctaSaldo`), 2265 (`concMeses`), 2427-2431 (`arqueo` guarda `esperado` y `dif` fijos), 2432 (`transf` sin aviso), 1964 (`ctapago`), 2221 (`suesave`) |
+| Pasos para reproducir | 1) Cargar un arqueo de caja en pesos del 10/12. 2) Cargar un pase, un sueldo y un pago de médico (desde su cuenta) con fecha 09/12. 3) Mirar el saldo. |
+| Resultado esperado | Aviso en todas las pantallas que mueven cuentas. El mes conciliado pasa a «Cambió después de conciliar» con la diferencia nueva. |
+| Resultado observado | Tres de cuatro pantallas guardan sin aviso; el saldo no cambia; el mes sigue «Conciliado». |
+| Impacto operativo | El saldo de la app deja de coincidir con la plata real y nadie se entera hasta el próximo arqueo, donde aparece como «diferencia» sin explicación. |
+| Impacto económico | En la prueba, $ 30.000 de diferencia neta en caja y $ 80.000 en banco sin aviso. En el uso real depende del volumen cargado con atraso. |
+| Solución propuesta | Llamar a `avArqueo` desde pases, sueldos, pagos de médicos, pagos de facturas y anulaciones. En la conciliación, recalcular lo esperado al mostrar y marcar el mes si cambió. Mejor aún: usar la hora de carga (`ts`) del arqueo para decidir qué quedó adentro. |
+| Complejidad (horas) | 6-8 |
+| Verificación de la corrección | Repetir `t08_anteriores.js` (bloque FIN07): las cuatro cargas deben avisar. Repetir `t11` c y d: el estado debe cambiar. |
+| Estado vs auditoría anterior | Sigue en parte (FIN-07): se corrigió solo la salida de Caja |
+
+### FIN2-03 — Con usuarios personales, una circulante puede cambiar por fuera de la pantalla lo que se cobra y a quién; cualquier perfil puede cambiar el costo; se aceptan montos inválidos
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-03 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Servidor (permisos y validación) sobre cirugías, ingresos de mercadería, pagos y arqueos |
+| Tipo | Vulnerabilidad confirmada |
+| Gravedad | P1 alto |
+| Probabilidad | Baja a media (requiere usar la API directamente, pero con un usuario legítimo) |
+| Descripción | Las reglas del servidor controlan por tipo de registro, no por campo. Una circulante puede crear y modificar cirugías, así que también puede cambiar el valor del módulo (`modP`), los insumos a cobrar (`fac`) y a quién se cobra (`cobra`), cosas que en pantalla son solo de Administración. Un ingreso de mercadería con precio lo puede cargar cualquier perfil y ese precio pasa a ser el costo, que define lo que se cobra (costo + 26 %). Además, con la validación en modo «registrar» (el modo por defecto), el servidor guarda un pago negativo y un arqueo con texto en lugar de número. Con la clave común nada de esto tiene restricción. |
+| Evidencia concreta | `t09_permisos_plata.txt`: `circ_cambiaLoQueSeCobra: 200` y la cirugía quedó `{modP: 1, fac: 0, cobra: "Fusavi"}`. `circ2_ingresoConPrecio: 200` con precio 9.999.999. `adm_pagoNegativo: 200` (−500.000). `adm_arqueoSinContado: 200` (contado «mucho»). Sí frena: egreso, cobro y cierre cargados por circulante (403), usuario de solo lectura (403), valor de módulo por Administración (403). |
+| Archivo y ubicación | permisos.js:22 y grupos de `cx` e `ing`; validar.js (modo `VALIDACION=registrar` por defecto, server.js) |
+| Pasos para reproducir | Ver `AUDITORIA/scripts/finanzas/t09_permisos_plata.js` (usa usuarios personales de prueba y la API local). |
+| Resultado esperado | El servidor rechaza cambios de `modP`, `fac`, `cobra` en cirugías cerradas si el usuario no es de Administración o Dirección; rechaza montos no numéricos o negativos. |
+| Resultado observado | Todo se guarda con respuesta 200. Queda registrado quién lo hizo (historial con el valor anterior). |
+| Impacto operativo | Un cambio así no se ve en pantalla salvo que alguien revise la cirugía. Un precio de ingreso disparatado cambia el costo de un producto para todas las cirugías siguientes. |
+| Impacto económico | Potencialmente alto: bajar una cirugía de $ 598.000 a $ 1, o pasarla a Fusavi. Hay rastro para detectarlo después. |
+| Solución propuesta | Reglas por campo en el servidor para `cx` (campos de plata solo `admin`/`dir` una vez cerrada). Pasar la validación a `rechazar` para montos. Tope de variación de precio en ingresos (por ejemplo, pedir confirmación de Administración si cambia más de 50 %). |
+| Complejidad (horas) | 8-12 |
+| Verificación de la corrección | Repetir `t09_permisos_plata.js`: las cuatro operaciones deben dar 403 o 400. |
+| Estado vs auditoría anterior | Nuevo (la auditoría anterior lo señaló como falta general de permisos, C-01) |
+
+### FIN2-04 — Un cheque o e-cheq cuya fecha de cobro es anterior al último arqueo no baja el banco y no avisa; y hay un aviso que dice lo contrario de lo que pasa
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-04 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › cheques y e-cheq; arqueos |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media |
+| Descripción | Los cheques cuentan en la fecha de cobro (correcto). Pero el aviso de arqueo compara la fecha de carga, no la de cobro. Caso 1: se carga un cheque con fecha de carga posterior al arqueo y fecha de cobro anterior: no avisa y el débito queda fuera del saldo. Caso 2: se carga un e-cheq con fecha de carga anterior al arqueo y cobro futuro: avisa que «no cambia el saldo», y sí lo va a cambiar el día del cobro. |
+| Evidencia concreta | `t04_cheques.txt` d: `avisoAntesDeGuardar=false`, saldo de la app $ 950.000; el banco real tendría $ 880.000 (débito de $ 70.000). e: `avisoAntesDeGuardar=true` y el cheque queda «por debitar» $ 30.000. |
+| Archivo y ubicación | public/app.html:1676-1677 (`avArqueo` usa `m.fecha`), 2255-2261 (`ctaMovs` usa la fecha de cobro) |
+| Pasos para reproducir | Ver `t04_cheques.js`, casos d y e. |
+| Resultado esperado | El aviso usa la misma fecha que el saldo (la de cobro). |
+| Resultado observado | Aviso ausente en un caso y falso en el otro. |
+| Impacto operativo | Diferencias en el arqueo del banco difíciles de rastrear. |
+| Impacto económico | En la prueba, $ 70.000 de más en el saldo del banco. |
+| Solución propuesta | En `avArqueo`, usar la fecha de cobro del cheque cuando exista. |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | Repetir `t04_cheques.js`: d debe avisar; e no. |
+| Estado vs auditoría anterior | Nuevo (función nueva de cheques por acreditar) |
+
+### FIN2-05 — Facturas en dólares: el pago no admite moneda ni cotización, y la diferencia de cambio queda como «pago de más» que baja la deuda con el proveedor
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-05 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Facturas › Registrar pago; Saldo con cada proveedor |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Alta (con el dólar en movimiento, toda factura en dólares pagada otro día) |
+| Descripción | La factura en dólares se guarda en pesos a la cotización del día (correcto, y el detalle de IVA convertido suma exacto). Al pagarla, la pantalla solo acepta pesos. Si el dólar subió, el pago supera el total guardado. La app pide confirmar, y la diferencia queda como saldo negativo de esa factura. En «Saldo con cada proveedor» ese negativo se resta de las otras facturas. Una nota de crédito en dólares a otra cotización tiene el mismo problema. |
+| Evidencia concreta | `t06_caja.txt` B2: factura U$S 1.234,56 a 1.455,50 = $ 1.796.902,08; pago a 1.500 = $ 1.851.840; `saldoF2: −54.937,92`; «Saldo con el proveedor» $ 75.362,08 cuando la otra factura pendiente es de $ 130.300. `campos de pago en dólares o cotización del pago: false`. `t03_nc.txt` caso 10: factura U$S 100 a 1.000 y NC U$S 10 a 1.500: la app deja $ 85.000; en dólares quedan U$S 90. |
+| Archivo y ubicación | public/app.html:2052-2056 (`pagosave`), 809 (`facPagado`), 930 (saldo por proveedor), 601 (`provPend`) |
+| Pasos para reproducir | 1) Cargar una factura en dólares. 2) Pagarla otro día con el dólar más alto. 3) Mirar «Saldo con cada proveedor». |
+| Resultado esperado | El pago se registra en dólares con su cotización; la factura queda saldada; la diferencia de cambio va a un renglón propio (decisión del contador: cuenta de diferencia de cambio). |
+| Resultado observado | La diferencia de cambio reduce la deuda que se muestra con el proveedor. |
+| Impacto operativo | Dos pantallas muestran deudas distintas con el mismo proveedor. |
+| Impacto económico | En la prueba, deuda subestimada en $ 54.937,92 por una sola factura. |
+| Solución propuesta | Pago con moneda y cotización cuando la factura tiene `usd`; saldo de la factura en dólares; diferencia de cambio como concepto aparte. Criterio contable: decisión del contador. |
+| Complejidad (horas) | 8-10 |
+| Verificación de la corrección | Repetir `t06_caja.js` bloque B2: saldo de la factura 0 y saldo del proveedor $ 130.300. |
+| Estado vs auditoría anterior | Nuevo (las facturas en dólares son función nueva; FIN-14 pedía tenerlas) |
+
+### FIN2-06 — Saldos a favor con proveedores que no se ven, y dos pantallas que dan totales distintos
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-06 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Facturas › Pagar facturas; Saldo con cada proveedor |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media |
+| Descripción | «Pagar facturas» suma solo las facturas con saldo positivo. «Saldo con cada proveedor» resta también los pagos de más. Ninguna de las dos muestra un saldo a favor: una nota de crédito mayor que la deuda, o de un proveedor sin facturas pendientes, queda en $ 0 a la vista. |
+| Evidencia concreta | `t03_nc.txt` caso 9: «Pagar facturas» $ 80.000; «Saldo con cada proveedor» $ 30.000. Caso 2: NC de $ 150.000 sobre deuda de $ 100.000: ambas pantallas $ 0; real: $ 50.000 a favor. Caso 8: NC de $ 30.000 de la empresa B sin facturas: no aparece en ninguna parte. (Caso 2b: cuando llega otra factura, la app sí aplica el sobrante: correcto.) |
+| Archivo y ubicación | public/app.html:601 (`provPend`), 803-809 (`ncAplicadas`, `facPagado`), 930 |
+| Pasos para reproducir | Ver `t03_nc.js`, casos 2, 8 y 9. |
+| Resultado esperado | Un solo número por proveedor, igual en todas las pantallas, que puede ser negativo («a favor $ 50.000»). |
+| Resultado observado | Totales distintos y saldo a favor invisible. |
+| Impacto operativo | Se puede pagar una factura nueva sin recordar que había crédito pendiente con otro proveedor del mismo grupo, o no reclamar un saldo a favor. |
+| Impacto económico | En la prueba, $ 50.000 y $ 30.000 a favor que no se ven. |
+| Solución propuesta | Calcular el saldo por proveedor como facturas − notas de crédito − pagos, mostrar los negativos como «a favor» y usar la misma función en las dos pantallas. |
+| Complejidad (horas) | 4-6 |
+| Verificación de la corrección | Repetir `t03_nc.js`: `saldoConCadaProveedor` debe ser igual a `deudaRealAparte` en los 12 casos. |
+| Estado vs auditoría anterior | Sigue en parte (FIN-03: pagos de más) y nuevo (notas de crédito) |
+
+### FIN2-07 — Notas de crédito sin factura asociada, y Excel de facturas que no sirve directo como Libro IVA Compras
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-07 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Facturas › Nota de crédito; «Bajar facturas a Excel» |
+| Tipo | Riesgo potencial |
+| Gravedad | P2 medio |
+| Probabilidad | Media |
+| Descripción | La nota de crédito no guarda a qué factura corresponde. Se aplica sola a la factura más vieja con saldo del proveedor. Si esa factura se anula, la nota pasa a otra. Con dos facturas de la misma fecha, depende del orden de carga. El total de deuda es correcto en todos los casos; lo que cambia es qué factura figura como pagada. En el Excel de facturas, la nota de crédito va con importes positivos, la columna «Pagado» de la factura incluye la nota, no hay columnas de dólares ni cotización, y los decimales salen con punto (Excel en español los puede leer como texto). |
+| Evidencia concreta | `t03_nc.txt` casos 4, 7a y 7b (7a: F1 70.000 y F2 50.000; 7b: F2 20.000 y F1 100.000; mismo total $ 120.000). `t11_conciliacion.txt` f: suma de la columna Total $ 1.987.202,58 contra compras netas $ 1.927.202,58; suma de «IVA 21 %» $ 338.062,04 contra $ 327.648,82 neto de la nota; texto crudo `1796902.08`; `hayColumnaDolares: false`. |
+| Archivo y ubicación | public/app.html:803 (`ncAplicadas`), 2013-2016 (`faccsv`) |
+| Pasos para reproducir | Ver `t03_nc.js` y `t11_conciliacion.js` bloque f. |
+| Resultado esperado | Nota de crédito con factura de origen (opcional), importes en negativo en el Excel, columnas de moneda y cotización, decimales con coma. |
+| Resultado observado | Lo descripto arriba. |
+| Impacto operativo | El contador tiene que corregir a mano el signo de las notas de crédito antes de usar el Excel. |
+| Impacto económico | Si se suma la columna tal cual, el crédito fiscal de IVA queda sobrestimado (en la prueba, $ 10.413,22). |
+| Solución propuesta | Agregar «factura asociada» a la nota de crédito; exportar notas en negativo; agregar dólares y cotización; escribir decimales con coma. El formato exacto del Libro IVA Compras es decisión del contador. |
+| Complejidad (horas) | 5-7 |
+| Verificación de la corrección | Repetir `t11` f: la suma de la columna Total debe dar $ 1.927.202,58. |
+| Estado vs auditoría anterior | Nuevo |
+
+### FIN2-08 — La factura acepta un detalle de IVA incoherente y un CUIT inválido
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-08 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Facturas › Cargar factura (detalle de impuestos) |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media (error de tipeo al copiar la factura) |
+| Descripción | La app controla que el detalle sume el total (bien: lo frena). No controla que cada IVA corresponda a su neto, ni que el CUIT tenga el dígito verificador correcto, aunque la función para verificarlo existe. |
+| Evidencia concreta | `t10_varios.txt` a: neto 21 % $ 100.000 con IVA 21 % de $ 5.000: «Factura guardada.». a2: CUIT 30-11111111-1 (`cuitOk: false`): «Factura guardada.». En cambio `t06_caja.txt`: «El detalle de impuestos suma $ 72.600 y el total es $ 80.000. Revisalo.» (frena). |
+| Archivo y ubicación | public/app.html:2035 (`facsave`), 875 (`cuitOk`) |
+| Pasos para reproducir | Cargar una factura A con neto 100.000, IVA 21 % 5.000 y total 105.000. |
+| Resultado esperado | Aviso: «El IVA 21 % debería ser $ 21.000» (con tolerancia de centavos) y «El CUIT no es válido». |
+| Resultado observado | Se guarda sin aviso. |
+| Impacto operativo | Errores de carga que llegan al contador y a Xubio. |
+| Impacto económico | Crédito fiscal mal informado; riesgo ante ARCA. Decisión del contador sobre la tolerancia. |
+| Solución propuesta | Control IVA = neto × alícuota (± $ 1) con confirmación de dos toques; validar CUIT con `cuitOk`. |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | Repetir `t10_varios.js` a y a2: deben pedir confirmación. |
+| Estado vs auditoría anterior | Nuevo (el detalle de impuestos es función nueva) |
+
+### FIN2-09 — Dos cierres de la misma semana duplican el ajuste
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-09 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Liquidación a médicos › Cerrar |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Baja (dos personas a la vez, o un cierre hecho sin conexión) |
+| Descripción | La pantalla no deja cerrar dos veces, pero el servidor sí acepta dos cierres del mismo período. Si existen dos, cada uno genera su ajuste y el médico ve el doble. |
+| Evidencia concreta | `t05_cierres.txt` C: `cierresVivos: 2`, ajustes `+15.000` y `+15.000` (esperado: una sola vez). `t09_permisos_plata.txt` `adm_cierreDuplicado: [200, 200]`. |
+| Archivo y ubicación | public/app.html:1103-1108 (`ajustesCalc` recorre todos los cierres), 1970; servidor sin unicidad para `cierre` |
+| Pasos para reproducir | Ver `t05_cierres.js` bloque C. |
+| Resultado esperado | Un solo cierre vivo por período (el servidor rechaza el segundo) o el cálculo usa solo el último. |
+| Resultado observado | Ajuste duplicado. |
+| Impacto operativo | Liquidación siguiente con un ajuste de más. |
+| Impacto económico | En la prueba, $ 15.000 de más. |
+| Solución propuesta | Id fijo para el cierre (`cierre-sem-2026-11-16`) con operación `create`, que el servidor ya rechaza si existe; y en `ajustesCalc` usar `cierreDe`. |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | Repetir `t05` C: un solo ajuste. |
+| Estado vs auditoría anterior | Nuevo |
+
+### FIN2-10 — Sueldos: el descuento de adelanto se pierde si el sueldo va solo en sobre, y un adelanto se guarda aunque el aviso diga que no corresponde
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-10 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › Sueldos y adelantos |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media |
+| Descripción | Sin cambios desde la auditoría anterior. |
+| Evidencia concreta | `t08_anteriores.txt` FIN10: adelanto de $ 300.000 en 3 cuotas; sueldo solo en sobre con descuento de $ 100.000: `descAdel: 0`, pendiente $ 300.000 (esperado $ 200.000). Adelanto con parte en sobre: aviso «El adelanto va sin sobre.» y aun así quedó guardado un adelanto de $ 100.000. |
+| Archivo y ubicación | public/app.html:2221 (`suesave`), 2178 (`adelDe`) |
+| Pasos para reproducir | Ver `t08_anteriores.js` bloque FIN10. |
+| Resultado esperado | El descuento baja el adelanto pendiente; si hay aviso, no se guarda. |
+| Resultado observado | Pendiente sin descontar; adelanto guardado. |
+| Impacto operativo | El adelanto se le vuelve a descontar al empleado, o queda como deuda que no existe. |
+| Impacto económico | En la prueba, $ 100.000 por empleado y por mes. |
+| Solución propuesta | Guardar `descAdel` en cualquiera de las partes; cortar el guardado cuando hay aviso. |
+| Complejidad (horas) | 3 |
+| Verificación de la corrección | Repetir el bloque FIN10: pendiente $ 200.000. |
+| Estado vs auditoría anterior | Sigue (FIN-10) |
+
+### FIN2-11 — El mismo pago de un médico se puede cargar dos veces sin aviso
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-11 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Cuenta del médico › Registrar pago; Caja › Entrada de médico |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media |
+| Descripción | El doble toque está bloqueado (corregido). Pero cargar a propósito dos veces el mismo pago (mismo médico, fecha, monto y forma), o una vez en Caja y otra en la cuenta, no da ningún aviso. Las facturas de proveedor sí tienen ese control. |
+| Evidencia concreta | `t07_medicos.txt`: «pago 500.000: Pago registrado.» y «MISMO pago otra vez (duplicado): Pago registrado.». La cuenta quedó con los dos. |
+| Archivo y ubicación | public/app.html:1964 (`ctapago`), 2456 (`cajaing`) |
+| Pasos para reproducir | Cargar dos veces el mismo pago en la cuenta de un médico. |
+| Resultado esperado | Aviso de dos toques: «Ya hay un pago igual de este médico ese día». |
+| Resultado observado | Se guarda sin aviso. |
+| Impacto operativo | La deuda del médico queda más baja que la real y la caja más alta. |
+| Impacto económico | En la prueba, $ 500.000. |
+| Solución propuesta | Mismo control `dosVeces` que usan las facturas. |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | Repetir `t07_medicos.js`: el segundo pago debe pedir confirmación. |
+| Estado vs auditoría anterior | Sigue (FIN-12) |
+
+### FIN2-12 — El Excel de Caja pierde centavos, suma lo anulado y, si se vuelve a importar, duplica todo y pasa los dólares a pesos
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-12 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › Bajar a Excel; Caja › Importar |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Baja a media |
+| Descripción | El Excel del mes redondea a pesos enteros. Incluye los anulados (con una columna «Anulado»), así que sumar la columna no da lo de la pantalla. Si ese mismo archivo se importa, la app no reconoce los movimientos como ya cargados, toma el anulado como salida válida y carga el cobro en dólares como pesos. |
+| Evidencia concreta | `t08_anteriores.txt` Excel: en pantalla salidas $ 85.430,55; suma de la columna Pesos de las salidas $ 135.431. Fila exportada «85431». Al reimportar: los tres renglones con `dup: false` y `errs: []`; el cobro de U$S 100 queda `monto: 145050, usd: 0, cuenta: ARS`. |
+| Archivo y ubicación | public/app.html:2474-2476 (`cajacsv`, `Math.round`), 2355 (`impParse`), 2413 (`impok`) |
+| Pasos para reproducir | Ver `t08_anteriores.js` bloque Excel. |
+| Resultado esperado | Centavos con coma; anulados fuera del total o con monto 0; al importar, reconocer lo ya cargado y respetar la moneda. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | El Excel no coincide con la pantalla; riesgo de duplicar un mes entero si alguien importa un archivo exportado. |
+| Impacto económico | En la prueba, $ 50.000,45 de diferencia entre pantalla y Excel. |
+| Solución propuesta | Exportar con dos decimales y coma; separar anulados; en la importación, leer «Dólares» y «Cotización», saltear filas con «Anulado» y comparar contra lo existente con tolerancia de $ 1. |
+| Complejidad (horas) | 4-5 |
+| Verificación de la corrección | Repetir el bloque Excel: suma de la columna = pantalla; `dup: true` al reimportar. |
+| Estado vs auditoría anterior | Sigue en parte (FIN-09: el Excel ahora tiene Dólares y Cotización, pero la importación no los lee) |
+
+### FIN2-13 — Ajustes que confunden: el mismo ajuste sale en la liquidación semanal y en la mensual, y unir dos nombres genera ajustes por todo lo cerrado
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-13 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Liquidación a médicos › ajustes |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Media |
+| Descripción | Si se cierran la semana y el mes, un cambio posterior aparece como ajuste en las dos series. Si después del cierre se unen dos nombres del mismo médico (alias), aparecen un ajuste negativo y otro positivo por todo lo cerrado. Un ajuste pendiente se muestra a la vez en todas las semanas abiertas posteriores (se absorbe en la primera que se cierre). Los ajustes menores a $ 0,50 se ignoran. En todos los casos la suma cierra: lo cerrado + ajustes = lo real. |
+| Evidencia concreta | `t05_cierres.txt` D: +15.000 en la próxima semana y +15.000 en el próximo mes. E2: −608.000 a «Dr. Prueba A» y +608.000 a «Prueba A». A2b: el mismo +15.000 en tres semanas abiertas. H: cambio de $ 0,49 sin ajuste. Columna `cierra: true` en los pasos A1 a G (salvo B1, que es el estado intermedio con la semana reabierta). |
+| Archivo y ubicación | public/app.html:1103-1108 |
+| Pasos para reproducir | Ver `t05_cierres.js` bloques D y E2. |
+| Resultado esperado | Definir una sola serie de cierre por médico (semanal o mensual) y aplicar los alias antes de comparar. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | Liquidaciones con renglones de ajuste que se anulan entre sí y hay que explicar. |
+| Impacto económico | Ninguno si se usa una sola serie; cobro doble del ajuste si alguien suma las dos. |
+| Solución propuesta | Guardar en la ficha del médico si liquida por semana o por mes; resolver alias al comparar cierres; mostrar el ajuste solo en la primera liquidación abierta. |
+| Complejidad (horas) | 4-6 |
+| Verificación de la corrección | Repetir `t05` D y E2. |
+| Estado vs auditoría anterior | Nuevo |
+
+### FIN2-14 — Cobro en Caja con el nombre del médico escrito distinto: ahora avisa, pero al segundo toque abre otra cuenta
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-14 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › Entrada de médico |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja |
+| Descripción | Mejoró: la app detecta el nombre parecido y pide confirmar. Si se confirma, se crea una cuenta nueva con saldo a favor y la deuda real sigue vencida. |
+| Evidencia concreta | `t07_medicos.txt`: «“dr prueba b” no tiene cuenta y se parece a Dr. Prueba A o Dr. Prueba B. Si es otro médico, tocá Guardar de nuevo.»; al segundo toque «Entrada guardada.» y `cuentaMinuscula: −100.000`. |
+| Archivo y ubicación | public/app.html:2456 (`cajaing`) |
+| Pasos para reproducir | Cargar en Caja un cobro a «dr prueba b» y tocar Guardar dos veces. |
+| Resultado esperado | Cuando la única diferencia son mayúsculas o acentos, usar la cuenta existente sin preguntar. |
+| Resultado observado | Cuenta nueva «dr prueba b». |
+| Impacto operativo | Hay que unir las cuentas después (existe la función de alias). |
+| Impacto económico | En la prueba, $ 100.000 mal imputados hasta que se unan. |
+| Solución propuesta | Igualar por nombre normalizado (sin mayúsculas ni acentos) antes de ofrecer cuenta nueva. |
+| Complejidad (horas) | 1-2 |
+| Verificación de la corrección | Repetir `t07`: no debe existir la cuenta en minúscula. |
+| Estado vs auditoría anterior | Sigue en parte (FIN-05) |
+
+### FIN2-15 — Costos de insumos: detalles que mueven el costo sin que nadie lo decida
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-15 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Farmacia › Ingresos con precio; costo con historia (`costoAl`); órdenes de compra |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Media |
+| Descripción | La historia de costos funciona: cada ingreso con precio deja fecha y costo, los ingresos «estimados» no lo cambian, y el IVA queda guardado en cada ingreso nuevo. Quedan cinco detalles. (1) La fecha del costo se toma en hora UTC: un ingreso cargado a las 21:30 queda con fecha del día siguiente. (2) Los ingresos viejos, sin IVA guardado, cambian de costo si hoy se cambia el IVA del producto. (3) En un ingreso por orden de compra el precio se toma sin IVA: si se carga con IVA por error, el costo queda 21 % arriba, sin tope ni aviso. (4) El costo es el del último ingreso, no un promedio (decisión del contador). (5) Un producto con costo $ 0 se cobra $ 0; queda marcado «para revisar», pero no frena. Además, el total «con IVA» de una orden de compra vieja usa el IVA de hoy. |
+| Evidencia concreta | `t02_costos.txt`: A `al1015: 1000`, `al1201: 1500`, estimado ignorado (correcto). D: ingreso del 10/12 a las 21:30: `prF: 2026-12-11`, `costoAl_10dic: 418,5`. C: costo 1.000 pasa a 1.095,02 al cambiar el IVA. F: costo 1.210 en lugar de 1.000; cobro 1.524,60. E: costo de la app 2.000; promedio ponderado 1.009,90. `t08_anteriores.txt` FIN13: costo 0, cobro 0, `marcaRevisar: true`. `t10_varios.txt` f: orden de $ 12.100 pasa a $ 11.050. |
+| Archivo y ubicación | public/app.html:389 (cálculo de `pr`, `prF`, `prH`), 255 (`costoAl`), 771 (`ocTotal`) |
+| Pasos para reproducir | Ver `t02_costos.js`. |
+| Resultado esperado | Fecha local; IVA congelado también en los registros viejos (migración de datos); aviso si el precio nuevo difiere mucho del anterior. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | Reportes de costo por fecha con un día de corrimiento; costos que cambian hacia atrás. |
+| Impacto económico | Con inflación alta, «último precio» sube lo cobrado apenas entra una compra cara aunque quede stock barato: a favor de la clínica, pero es una decisión. |
+| Solución propuesta | Usar la fecha local del ingreso; grabar el IVA vigente en los ingresos viejos (una sola vez, con respaldo); aviso de variación mayor al 30 %; guardar el IVA en cada renglón de la orden. |
+| Complejidad (horas) | 5-6 |
+| Verificación de la corrección | Repetir `t02_costos.js`: D con `prF: 2026-12-10`; C sin cambio. |
+| Estado vs auditoría anterior | Sigue en parte (FIN-13) y nuevo |
+
+### FIN2-16 — Lectura de montos: la coma como separador de miles da un monto mil veces menor
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-16 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Todos los campos de plata (`pm`) y de cantidad (`pq`) |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja (formato no argentino; la lectura «Se guarda: $ …» bajo el campo lo deja ver) |
+| Descripción | El formato argentino se lee bien en todos los casos probados. El formato con coma de miles (típico de un resumen bancario en inglés o de un copiar y pegar) se lee mal. Un número con tres decimales escrito con punto se toma como miles. |
+| Evidencia concreta | `t01_pm.txt`: «85.430» → 85430; «1.234.567,89» → 1234567,89; « $ 150.000,50 » → 150000,5 (correctos). «1,234.56» → 1,23456; «800,000» → 800; «0.500» → 500; ida y vuelta `0.125` → 125. Rechaza (bien): «1.200.50», «1e3», «1'000». |
+| Archivo y ubicación | public/app.html:1658-1661 (`pm`), 1664 (`pq`) |
+| Pasos para reproducir | Escribir «800,000» en un monto. |
+| Resultado esperado | «No se entiende el número» cuando hay coma seguida de exactamente tres cifras y ningún punto, o pedir confirmación. |
+| Resultado observado | Se guarda $ 800. |
+| Impacto operativo | Un monto pegado desde otro sistema queda mil veces menor. |
+| Impacto económico | Depende del monto; el aviso de «monto chico» (`okChico`) lo ataja en algunos campos. |
+| Solución propuesta | Tratar «d,ddd» y «d,ddd.dd» como ambiguos y pedir confirmación. |
+| Complejidad (horas) | 1-2 |
+| Verificación de la corrección | Repetir `t01_pm.js`. |
+| Estado vs auditoría anterior | Sigue (FIN-16) |
+
+### FIN2-17 — La fecha de carga depende del huso horario del aparato, y una cirugía que pasa la medianoche no cobra tiempo excedido
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-17 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Fechas por defecto; liquidación de plástica |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja |
+| Descripción | Sin cambios. La fecha «de hoy» sale del reloj del celular. Una cirugía de 23:00 a 01:30 queda «sin horario» y no calcula tiempo excedido. |
+| Evidencia concreta | `t08_anteriores.txt` FIN17: con el aparato en otro huso, hoy = 2026-12-14 cuando en Buenos Aires era 13/12 a las 21:38. FIN18: `dur_23a01: null`, `tiempoExcedido: 0`, alerta «sin horario». |
+| Archivo y ubicación | public/app.html:286 (`today`), 1068 (`cxDur`) |
+| Pasos para reproducir | Ver `t08_anteriores.js`. |
+| Resultado esperado | Fecha siempre en hora de Buenos Aires; duración que cruza la medianoche. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | Movimientos con fecha corrida si un aparato tiene mal el huso; cirugías nocturnas sin tiempo excedido. |
+| Impacto económico | $ 350.000 por hora no cobrada en una cirugía que cruce la medianoche (caso raro). |
+| Solución propuesta | `today()` con `timeZone: America/Argentina/Buenos_Aires`; si fin < inicio, sumar 24 horas. |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | Repetir FIN17 y FIN18. |
+| Estado vs auditoría anterior | Sigue (FIN-17 y FIN-18) |
+
+### FIN2-18 — Cheques: tres detalles de criterio (mes de la salida, cheques de terceros en mano, fechas futuras)
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-18 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › cheques, «Movimientos del mes» |
+| Tipo | Recomendación de mejora |
+| Gravedad | P3 bajo |
+| Probabilidad | Media |
+| Descripción | (1) Un e-cheq cargado este mes que se debita el mes que viene figura como salida de este mes en «Movimientos del mes», mientras el saldo del banco lo cuenta el mes que viene. Las dos cosas son defendibles, pero el mes no cierra contra el saldo. (2) Un cheque de tercero recibido se acredita solo en el banco el día de cobro, aunque nadie lo haya depositado: no hay «cheques en cartera» ni endoso. (3) Un movimiento común con fecha futura por error de tipeo queda «por debitar», mezclado con los cheques. |
+| Evidencia concreta | `t04_cheques.txt` h: `salioEsteMesSegunCaja: 300.000`, `salioMesQueVieneSegunCaja: 0`, `porDebitar: 300.000`. i: saldo del banco $ 1.100.000 con el cheque de $ 100.000. `t10_varios.txt` d: transferencia con fecha 2027: `porDebitar: 50.000`. |
+| Archivo y ubicación | public/app.html:2086 (`cajaMes`), 2248-2256 (`ctaDe`, `ctaMovs`) |
+| Pasos para reproducir | Ver `t04_cheques.js` h, i y `t10_varios.js` d. |
+| Resultado esperado | Criterio único, escrito en pantalla, definido con el contador. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | El resumen del mes no coincide con la variación del saldo cuando hay cheques diferidos. |
+| Impacto económico | Ninguno directo. |
+| Solución propuesta | Mostrar en «Movimientos del mes» el total «cheques emitidos que se debitan después»; agregar «depositado el…» a los cheques recibidos; avisar las fechas futuras en movimientos que no son cheques. Decisión del contador. |
+| Complejidad (horas) | 4-6 |
+| Verificación de la corrección | Revisión con el contador y repetir `t04`. |
+| Estado vs auditoría anterior | Nuevo (FIN-08 quedó corregido en lo principal) |
+
+### FIN2-19 — Pagos con forma «Otro» y cobros en dólares por transferencia: figuran en una cuenta que no es
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-19 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › cuentas |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja |
+| Descripción | Un pago con forma «Otro» da la factura por pagada y figura como salida del mes, pero no baja ninguna cuenta. Un cobro en dólares por transferencia va a la caja de dólares en efectivo. |
+| Evidencia concreta | `t03_nc.txt` caso 12: `movimientosEnCuentas: 0` y «Pago a proveedor de farmacia $ 100.000» en las salidas del mes. `t10_varios.txt` c: `USD`. |
+| Archivo y ubicación | public/app.html:2248 (`ctaDe`) |
+| Pasos para reproducir | Pagar una factura con forma «Otro». |
+| Resultado esperado | Pedir la cuenta de la que salió la plata, o no contar el pago como salida de caja. |
+| Resultado observado | Salida del mes sin cuenta. |
+| Impacto operativo | El arqueo siguiente muestra una diferencia. |
+| Impacto económico | El del monto pagado. |
+| Solución propuesta | Hacer obligatoria la cuenta cuando la forma es «Otro»; permitir elegir cuenta en cobros en dólares. |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | Repetir `t03` caso 12. |
+| Estado vs auditoría anterior | Nuevo |
+
+### FIN2-20 — Importaciones: dos movimientos iguales del mismo día se cargan como uno, y los pagos del historial aparecen en la Caja de meses viejos
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-20 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Caja › Importar; historial de médicos |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja |
+| Descripción | Sin cambios desde la auditoría anterior. |
+| Evidencia concreta | `t08_anteriores.txt`: `dosCafesIgualesCargados: 1` (el archivo tenía 2). FIN21: el pago de historial del 10/06/2025 aparece en la Caja de junio de 2025 y con cuenta `GAL`. |
+| Archivo y ubicación | public/app.html:2355 y 2413 (importación), 2086 (`cajaMes`), 2248 (`ctaDe`) |
+| Pasos para reproducir | Ver `t08_anteriores.js`. |
+| Resultado esperado | Cargar los dos renglones (o preguntar); excluir de Caja y de cuentas los pagos con `origen` de planilla histórica. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | Falta un movimiento; meses viejos con entradas que nunca pasaron por la Caja de la app. |
+| Impacto económico | Bajo. |
+| Solución propuesta | Contar repeticiones dentro del mismo archivo; filtrar por `origen` en Caja y cuentas. |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | Repetir los bloques Excel y FIN21. |
+| Estado vs auditoría anterior | Sigue (FIN-20 y FIN-21) |
+
+### FIN2-21 — El valor de la hora de tiempo excedido no queda guardado en cada cirugía
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-21 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Liquidación de plástica |
+| Tipo | Riesgo potencial |
+| Gravedad | P3 bajo |
+| Probabilidad | Media (con inflación, el valor se va a actualizar) |
+| Descripción | El valor del módulo y el porcentaje de IVA quedan guardados en cada cirugía (bien). El valor del tiempo excedido ($ 350.000 por hora) es un número fijo del programa. El día que se actualice, todas las cirugías anteriores con tiempo excedido se recalculan con el valor nuevo, incluidas las de semanas cerradas (que mostrarán ajustes). |
+| Evidencia concreta | `t10_varios.txt` g: «no: constante T_EXC=350000». |
+| Archivo y ubicación | public/app.html:1056, 1069 (`liqCx`) |
+| Pasos para reproducir | Lectura de código y `t10_varios.js` g. |
+| Resultado esperado | Guardar el valor de la hora en la cirugía al cargarla, igual que `modP`. |
+| Resultado observado | Constante global. |
+| Impacto operativo | Deudas pasadas que cambian el día de la actualización. |
+| Impacto económico | La diferencia de valor por cada hora excedida ya liquidada. |
+| Solución propuesta | Guardar `tExcP` en la cirugía y pasar el valor a un parámetro con historia. |
+| Complejidad (horas) | 3 |
+| Verificación de la corrección | Cambiar el parámetro en pruebas y comprobar que las cirugías viejas no cambian. |
+| Estado vs auditoría anterior | Nuevo |
+
+### FIN2-22 — «Farmacia: consumo y cobro» agrupa por cirujano y no por la cuenta a la que se cobra
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-22 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | Más › Farmacia: consumo y cobro |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Media |
+| Descripción | Sin cambios (lectura de código). Una cirugía que se cobra a Fusavi o a otro médico sigue sumando en el cirujano. |
+| Evidencia concreta | `vFarm` agrupa con `g[m.cirujano]` (no usa `pagaDe`). |
+| Archivo y ubicación | public/app.html:1377-1379 (`vFarm`) |
+| Pasos para reproducir | Cambiar «a quién se cobra» de una cirugía y abrir el reporte. |
+| Resultado esperado | Agrupar por la cuenta que paga, o aclararlo en el título. |
+| Resultado observado | Agrupa por cirujano. |
+| Impacto operativo | El «se cobra aparte» por médico no coincide con su cuenta. |
+| Impacto económico | Ninguno (es un reporte). |
+| Solución propuesta | Usar `pagaDe(m)` o agregar un selector. |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | Revisar el reporte con una cirugía reasignada. |
+| Estado vs auditoría anterior | Sigue (FIN-23) |
+
+### FIN2-23 — Definiciones pendientes de directores y contador (no son errores de la app)
+
+| Campo | Valor |
+|---|---|
+| Identificador | FIN2-23 |
+| Agente | 4 · Auditor contable y financiero |
+| Módulo | IVA de plástica; renglón mensual de IVA y Devoto; orden de inclusión en el módulo; resultado mensual |
+| Tipo | Funcionalidad pendiente |
+| Gravedad | P2 medio |
+| Probabilidad | — |
+| Descripción | Siguen pendientes de decisión: IVA de insumos y tiempo excedido en plástica (FIN-06), renglón mensual de IVA de Devoto y socios (FIN-15), regla «lo más barato primero» (FIN-19). Tampoco hay una vista de resultado por devengado (FIN-22): Caja es flujo de fondos. |
+| Evidencia concreta | No hay cambios de código en estos puntos. La nota de «Farmacia: consumo y cobro» dice: «en plástica y oculoplástica, provisorio hasta definirlo con los directores». |
+| Archivo y ubicación | public/app.html:1389 (nota), 1069 (`liqCx`) |
+| Pasos para reproducir | — |
+| Resultado esperado | Decisión tomada y cargada como parámetro. |
+| Resultado observado | Pendiente. |
+| Impacto operativo | Mientras tanto, el renglón de IVA de Devoto se carga a mano. |
+| Impacto económico | El calculado en la auditoría anterior (por ejemplo, $ 125.580 por módulo de Devoto si no se carga a mano). |
+| Solución propuesta | Reunión de directores con el contador; después, implementar. |
+| Complejidad (horas) | Según la decisión |
+| Verificación de la corrección | Pruebas nuevas con los valores acordados. |
+| Estado vs auditoría anterior | Sigue (FIN-06, FIN-15, FIN-19, FIN-22): funcionalidad pendiente |
+
+## Nota propuesta para la dimensión «lógica contable y financiera»: **10 / 15**
+
+- **A favor:** las fórmulas centrales dan exactas contra un cálculo independiente (liquidación, IVA parcial, salto de módulo, costo más 26 %, tres cuentas, factura en dólares, notas de crédito, cheques por fecha de cobro). El doble guardado, la factura repetida, el pago de más, la anulación con pagos y la cotización faltante ahora tienen control. Existen el cierre de períodos, la conciliación y el costo con historia, y sus sumas cierran. Con usuarios personales, el servidor frena a quien no maneja plata y registra quién hizo cada cambio, con el valor anterior.
+- **En contra:** el cierre todavía no congela la cuenta ni el PDF (FIN2-01). Los arqueos dejan cargas tardías fuera del saldo sin aviso en tres pantallas, y la conciliación no se entera (FIN2-02). Los campos de plata de una cirugía se pueden cambiar por la API con un usuario de circulante (FIN2-03). En proveedores hay saldos a favor invisibles y diferencia de cambio mal ubicada. Ocho hallazgos anteriores siguen igual. Las definiciones de IVA siguen pendientes.
+- **Por qué no más:** los tres P1 afectan justo a las funciones nuevas que debían dar firmeza a los números (cierre, conciliación, permisos).
+- **Por qué no menos:** ningún error probado calcula mal un monto; los problemas son de avisos que faltan, de plata que cambia hacia atrás y de presentación. No hay pérdida de datos ni P0.
+- Mientras siga activa la clave común, las protecciones del servidor no rigen: eso lo pondera la dimensión de seguridad.
 
 ## Recomendaciones (orden sugerido)
 
-1. **Esta semana:** bloquear el botón mientras guarda (FIN-01). Control de duplicados en facturas, pagos de facturas y cobros de médicos (FIN-03, FIN-12). Sacar "Cuenta corriente" como medio de pago (FIN-04). Validar el nombre del médico en Caja (FIN-05). Limpiar caracteres nulos y destrabar la cola (FIN-02).
-2. **Próximas dos semanas:** arqueo con `ts` y aviso de cargas retroactivas (FIN-07). E-cheq por fecha de cobro (FIN-08). Cotización editable y Excel con moneda (FIN-09). Arreglos de sueldos (FIN-10). Costos con fecha real y costo 0 marcado (FIN-13). `okChico` y coma de miles (FIN-16).
-3. **Con decisión de directores y contador:** IVA de insumos y tiempo excedido en plástica (FIN-06). Renglón mensual de IVA y Devoto (FIN-15). Notas de crédito y facturas en U$S (FIN-14). Cierre semanal de liquidaciones (FIN-11). Resultado mensual conciliado (FIN-22).
-4. **En producción (solo lectura):** buscar `pago` con `medio="Cuenta corriente"`, facturas con mismo proveedor y número, pagos de facturas anuladas, `mcobro` con `usd>0` y `tc=0`, `mcobro` duplicados (mismo médico, fecha y monto) y cuentas de médicos con saldo negativo y nombre parecido a otra.
+1. **Primero (1 a 2 semanas):** que la cuenta corriente y el PDF usen lo cerrado más renglones de ajuste (FIN2-01). Aviso de arqueo en todas las pantallas y conciliación que se recalcula (FIN2-02, FIN2-04). Reglas por campo en el servidor y validación en modo `rechazar` para montos (FIN2-03).
+2. **Después:** un solo saldo por proveedor que muestre los saldos a favor (FIN2-06). Pago de facturas en dólares con cotización (FIN2-05). Control de pago repetido de médicos (FIN2-11). Sueldos (FIN2-10). Cierre único por período (FIN2-09).
+3. **Con el contador:** formato del Excel de facturas para el Libro IVA Compras, signo de las notas de crédito, control de IVA contra neto y CUIT (FIN2-07, FIN2-08); criterio de costo (último precio o promedio, FIN2-15); mes de imputación de los cheques diferidos (FIN2-18); diferencia de cambio (FIN2-05).
+4. **Con los directores:** FIN-06, FIN-15, FIN-19 y la vista de resultado (FIN2-23).
+5. **En producción, solo lectura, con el dueño:** buscar pagos viejos con forma «Cuenta corriente»; cobros de médicos repetidos (mismo médico, fecha y monto); cuentas de médicos con saldo a favor y nombre parecido a otra; facturas con saldo negativo; ingresos sin IVA guardado; más de un cierre vivo del mismo período.
+6. **Pruebas automáticas:** sumar `t03`, `t05` y `t11` a la batería `pruebas/` como controles de regresión (no toqué esa carpeta).
 
-## Puntaje propuesto para la dimensión "lógica contable y financiera": **60 / 100**
+## Para la revisión cruzada (visto al pasar, de otras especialidades)
 
-- **A favor (+):** fórmulas centrales correctas y probadas (módulos, IVA parcial, salto, tiempo excedido, semanas, vencidos, saldos por cuenta). Bug de miles corregido. Separación de monedas. Datos inmutables con anulación y motivo. Reintentos idempotentes. Trazabilidad (quién y cuándo) en todo.
-- **En contra (−):** sin protección contra doble registro (comprobado en 2 pantallas). Sin control de duplicados en facturas ni cobros. Deuda con proveedores distorsionable (Cuenta corriente, pagos de más, anulaciones, sin NC). Saldo bancario no conciliable con e-cheq. IVA pendiente de definición con impacto directo. Sin cierre de períodos ni vista de resultado.
-
-## Pedidos de revisión cruzada
-
-- **Backend / seguridad:**
-  - FIN-02 (`/api/write` sin limpieza ni validación de contenido; un 5xx traba la cola). Riesgo derivado: si un lote de la cola incluye una operación inválida (400), el server hace ROLLBACK de todo y `shim.js` descarta `pend[0]`, que puede ser un registro válido (server.js:276-277, shim.js:70; inferido, no ejecutado). Un lote > 2 MB da 413 y también traba la cola.
-  - El server no valida montos (negativos, NaN→null) ni tipos: cualquier cliente con la clave común puede escribir cualquier saldo.
-- **UX / tester:** FIN-01 (el botón no muestra "Guardando…"), FIN-05 (sugerencias de nombre en Caja), FIN-12 (estado "cobrada" en Plástica de hoy), FIN-10 (campo de sobre oculto con valor).
-- **Datos / backup (PR #38):** ninguno de estos hallazgos borra datos, pero FIN-02 puede dejar registros solo en el navegador, y el backup de la base no los incluye.
-- **Producto / dirección:** FIN-06, FIN-15, FIN-19 y FIN-22 necesitan decisiones de Juan, de los directores y del contador.
+- **Seguridad / backend:** FIN2-03 (permisos por tipo y no por campo; `VALIDACION=registrar` deja pasar un pago negativo y un arqueo con texto). El servidor acepta dos cierres del mismo período.
+- **Integraciones:** el informe de Integridad de datos anota que `xubio.js:107` manda `cotizacion: 1` siempre. Con las facturas en dólares de este informe (guardadas en pesos con `usd` y `tc`), conviene que Integraciones confirme qué importe y qué moneda llegan a Xubio. No lo probé.
+- **UX:** los avisos de «tocá Guardar de nuevo» son la única barrera en varios controles de plata (pago mayor, nombre de médico, arqueo). No hay pantalla que liste lo confirmado «igual».
+- **Farmacia / stock:** cualquier perfil puede cargar un ingreso con precio, y ese precio pasa a ser el costo sin tope (FIN2-15, FIN2-03). El total con IVA de una orden de compra vieja cambia si cambia el IVA del producto.
+- **Rentabilidad:** el costo usado es el del último ingreso, no un promedio; si los reportes de margen usan `costoAl`, la fecha del costo puede estar corrida un día (FIN2-15).
+- **Testing:** `pruebas/` no tiene casos de cierre con ajustes ni de conciliación.

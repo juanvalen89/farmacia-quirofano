@@ -1,0 +1,150 @@
+✔ healthz responde sin sesión (29.362422ms)
+✔ login con la clave correcta da cookie fq HttpOnly y redirige a / (7.438229ms)
+✔ login con clave incorrecta da 401 y no da cookie (3.887281ms)
+✔ sin cookie: /api/* responde 401 JSON y / redirige a /login (8.589996ms)
+✔ cookie adulterada o vencida es rechazada (5.981255ms)
+✔ freno de intentos: al 11.º intento desde la misma IP responde 429 (aunque la clave sea correcta) (20.829368ms)
+✔ TST-03: el freno no se puede evadir cambiando X-Forwarded-For (41.211384ms)
+✖ TST-14 (clave del equipo): /salir debería invalidar la sesión en el servidor (5.584571ms) # Con la clave del equipo la sesión no se puede revocar una por una: se corta cambiando APP_PASSWORD o apagando la clave de
+✔ clave de Dirección: incorrecta 401, correcta da cookie fqd (5.647047ms)
+✔ sube una imagen y la devuelve igual, con caché privada y nosniff (18.536855ms)
+✔ tipos no permitidos: 415 (7.23043ms)
+✔ sin sesión: subir y leer dan 401; id inexistente 404 (4.48899ms)
+✔ el portal del médico no lee adjuntos que no son de su ficha (5.309893ms)
+✔ TST-04: un SVG con script no debería poder subirse ni servirse como documento activo (2.124236ms)
+✔ /api/dir sin clave de Dirección: on=true, ok=false y sin datos (14.599848ms)
+✔ endpoints de Dirección sin clave: 403 (6.633269ms)
+✔ la cookie fqd sola (sin fq) no alcanza (1.68127ms)
+✔ con clave: escribe renglones nuevos y los lee; valida claves (13.978516ms)
+✔ backup: con la clave del equipo sola, 403; con Dirección trae docs y dir_log (SEG-12) (3.428941ms)
+✔ E1-8: un mail que cargó el propio médico no se usa hasta que Administración lo confirme (103.218851ms)
+✔ E1-8: una circulante no puede mandar liquidaciones (64.55585ms)
+✔ E1-9: cuota de archivos por día (el portal del médico, más estricta) (153.366046ms)
+✔ el código se genera con formato XXXXX-XXXXX y el login acepta minúsculas (28.999124ms)
+✔ código incorrecto: 401 (2.994213ms)
+✔ cada médico ve solo lo suyo: nada de otros médicos, stock ni compras (3.82103ms)
+✔ la cookie del médico no sirve para la API del equipo ni para Dirección (3.224978ms)
+✔ el médico solo puede escribir renglones de SU ficha (13.944109ms)
+✔ el médico no puede pisar un registro existente (ON CONFLICT DO NOTHING) (7.110854ms)
+✔ regenerar el código anula la sesión anterior del médico (11.361459ms)
+✔ TST-10: un lote del médico con una operación inválida no debería guardar las válidas (7.471364ms)
+✔ TST-11: unir cuentas de médicos (malias) debería requerir la clave de Dirección (3.937354ms)
+✔ healthz pregunta a la base y responde 200 si está bien (25.316929ms)
+✔ DAT-07: si el celular leyó más allá de lo que hay (base restaurada), el servidor le pide volver a leer todo (9.94768ms)
+✔ los usuarios de siempre ya existen, sin clave; sin Dirección no se pueden administrar (18.060945ms)
+✔ cada persona entra con su usuario y su clave; la app abre con su nombre (112.170486ms)
+✔ lo que carga queda firmado por la persona real, aunque el celular diga otro nombre (SEG-06) (90.840023ms)
+✔ TST-14: salir corta la sesión en el servidor; una cookie copiada deja de servir (67.802121ms)
+✔ una clave nueva o desactivar al usuario cierra sus sesiones (196.990785ms)
+✔ el usuario de directores 'solo ver' no puede grabar (FUN-06) (61.259766ms)
+✔ no se pueden crear dos usuarios con el mismo nombre ni perfiles inventados (35.03991ms)
+✔ apagar la clave del equipo deja entrar solo con usuario propio (y se puede volver a encender) (130.875023ms)
+✔ set crea un registro, lo devuelve /api/docs y queda en doc_history (33.366197ms)
+✔ update mezcla campos (merge superficial) y crea el registro si no existía (8.620487ms)
+✔ validaciones: cada operación inválida responde 400 (17.951108ms)
+✔ lote con una operación inválida en el medio: no se guarda NINGUNA (transacción) (8.43364ms)
+✔ reenviar el mismo lote (reintento de la cola) no duplica: set es idempotente (5.658705ms)
+# respuesta a 2,1 MB: 413
+✔ cuerpo de más de 2 MB: se rechaza y no se guarda nada (17.223461ms)
+✔ TST-05b: cuerpo demasiado grande debería responder 413 (no cortar la conexión) (13.06848ms)
+✔ TST-09: JSON mal formado debería dar 400 (no 500) (4.385738ms)
+✔ TST-05: un texto con el carácter NUL (\u0000) debería rechazarse con 400, no con 500 (2.869288ms)
+✔ E1-4 (TST-02): un registro de plata con datos inválidos queda anotado en el historial (modo 'registrar') (9.599003ms)
+✔ E1-4: reglas de validación (las mismas que se aplican en modo 'rechazar') (0.749351ms)
+✔ op create: crea solo si no existe y no pisa lo que otro celular ya guardó (5.880254ms)
+✔ /api/rechazo deja en el historial el registro que un celular no pudo guardar (2.399798ms)
+# aviso sin conexión: Sin conexión · 1 sin enviar
+✔ cola sin conexión: lo cargado sin wifi queda en el celular y se envía UNA vez al volver (2244.273157ms)
+# número calculado en cada celular: OC-0001 OC-0001
+# después de sincronizar: OC-0002 OC-0001 
+✔ dos celulares arman una OC a la vez: el número se repite y luego se corrige solo (fixRepetidos) (766.744311ms)
+✔ TST-08: un número de OC repetido debería corregirse aunque su autora no abra la app (12118.084982ms)
+# rechazados en el celular: ["id con espacios"] | A en servidor: true | C en servidor: true
+# aviso: 1 registro(s) no se pudieron guardar · tocá para ver
+✔ TST-06: un lote con un registro inválido no debería descartar los registros válidos que van antes (664.876538ms)
+# a los 15 s: pendientes 0 | encabezado: ● En línea · todo guardado | la cirugía llegó: true
+✔ TST-05: un registro que el servidor no puede guardar (500) no debería trabar la cola de todo lo demás (15148.092343ms)
+✔ DAT-07: un celular que quedó 'adelantado' tras restaurar una copia vuelve a leer todo y no queda ciego (664.564408ms)
+# registros en la copia local tras reabrir sin wifi: 4041
+✔ C-03: una copia local de más de 5 MB se guarda y la app abre con todos los datos (antes abría casi vacía) (2131.250702ms)
+✔ dos 'update' simultáneos con campos distintos al mismo registro: se conservan los dos (20.266227ms)
+✔ 30 'update' simultáneos (campos distintos) al mismo registro: no se pierde ninguno (69.138342ms)
+✔ dos 'update' simultáneos al MISMO campo: gana uno entero, sin mezclas corruptas (6.026562ms)
+# items finales: [[89,1,418.5],[291,0.5,900],[56,1,16000]]
+✔ TST-07: dos celulares agregan a la misma lista (patrón leer-modificar-escribir de app.html) y no se pierde ninguno (9.179257ms)
+✔ E1-5: si otra persona cambió el mismo campo, el servidor avisa (409) en vez de pisar (10.183588ms)
+✔ E1-7: el número de orden de compra lo da el servidor: dos órdenes a la vez nunca quedan con el mismo número (11.417856ms)
+✔ TST-04: el equipo no puede subir un SVG (80.544512ms)
+✔ TST-04b: un médico no puede subir un SVG desde su portal (13.885706ms)
+✔ TST-04c: un SVG viejo que ya estaba guardado se descarga y no ejecuta código al abrirlo (1627.59671ms)
+✔ una foto JPG se sigue viendo, con sandbox (6.59625ms)
+✔ E2E 1 · Cirugía completa: entrega del canasto → consumo → cierre con devolución (Brenda) (889.921985ms)
+✔ E2E 2 · Ingreso de mercadería con lote, vencimiento y precio en formato argentino (Brenda) (475.647294ms)
+✔ E2E 3 · Cobro a un médico: Administración registra un pago y baja el saldo (Agustina) (1001.436449ms)
+✔ B-11: doble toque en 'Guardar salida' guarda una sola vez (2745.037839ms)
+✔ B-12: factura repetida pide confirmación, pago mayor que el saldo también, y no se anula una factura con pagos (2670.217199ms)
+✔ E2-8: factura en dólares guarda pesos + dólares + cotización; nota de crédito baja la deuda (1770.37964ms)
+✔ E2-1: salida en dólares sin cotización no se guarda; arqueo con diferencia pide el motivo (3571.167007ms)
+✔ E2-5: Administración cierra la semana; queda lo de cada médico y no se cierra dos veces (834.426049ms)
+✔ E2-4: Administración agrega un proveedor con CUIT; CUIT inválido o repetido no se guarda; aparece para elegir en Facturas (1856.94536ms)
+# Agustina Piccoli | errores: - | pantalla: No se pudo mostrar esta pantallaProbablemente hay un registro con un d
+# Juan | errores: - | pantalla: No se pudo mostrar esta pantallaProbablemente hay un registro con un d
+# Paula | errores: - | pantalla:  Ahora te tocaEntregar un canastoCirugías · 1 abiertasRecibir mercader
+# Agustina después de anular el registro: sin errores |  SaldosCaja en pesos (efectivo)sin arqueo: arranca
+✔ TST-12: un pago de médico con fecha en formato dd/mm/aaaa no debería trabar la app de Administración y Dirección (6931.566591ms)
+# aviso al guardar sin fecha: Falta la fecha de la cirugía.
+# cirugía guardada: false fecha: undefined estado: undefined | Agustina: - | 
+✔ TST-12 (por la interfaz): una cirugía guardada con la fecha borrada no debería trabar Inicio de Administración (554.93523ms)
+✔ TST-02a: un pago de médico (mcobro, solo Administración) no se acepta de una circulante (344.198986ms)
+✔ TST-02b: cambiar el valor de un módulo (modpr) solo lo puede Dirección (13.017213ms)
+✔ TST-02c: el campo 'por' (quién lo cargó) no se puede falsificar con usuario propio (6.662953ms)
+✔ TST-02d: anular un registro ajeno necesita permiso; la anulación queda firmada por quien la hizo (16.7567ms)
+✔ E1-3: una anulación no se quita ni se cambia (10.149097ms)
+✔ TST-02e: un 'set' no reemplaza entero un registro existente (si es idéntico, es un reenvío y no hace nada) (25.339501ms)
+✔ E1-2: cada perfil recibe solo lo que puede ver (las circulantes no reciben caja, sueldos, facturas ni cuentas de médicos) (99.922947ms)
+✔ E1-2: si el celular leyó con otro perfil, el servidor le pide volver a leer todo (7.87543ms)
+✔ E1-3: el historial guarda quién, desde qué IP y cómo estaba antes (7.702131ms)
+# pestañas Otra circulante: cx | Agustina: inicio,stock,pedidos,caja,mas
+✔ la interfaz oculta Caja a 'Otra circulante' y se la muestra a Administración (401.322438ms)
+✔ cualquiera puede elegir ser 'Juan' (acceso total) sin clave (140.505846ms)
+# aviso en el celular: 1 registro(s) no se pudieron guardar · tocá para ver
+✔ TST-02f: con usuario propio de 'Otra circulante', un pago de médico cargado a mano desde el navegador no se guarda (2737.692165ms)
+✔ pm(): montos en formato argentino (213.511705ms)
+# pm('1,234.56') = 1.23456 | pm('0.500') = 500
+✖ TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto (3.639287ms) # HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500
+✔ pf(): cantidades (coma o punto decimal) (6.061909ms)
+✔ modPrecio(): oftalmología sin IVA; plástica con la parte de IVA que define Juan (20.379891ms)
+✔ calcMod(): oftalmología — incluido en el módulo, excedente al costo y a facturar costo + 26 % (5.982439ms)
+✔ calcMod(): el módulo cubre primero lo más barato (2.772881ms)
+✔ calcMod(): sin módulo se factura todo; módulo con insumos sin definir no factura nada (8.591323ms)
+✔ stock: inicial + ingresos − salidas de cirugía ± ajustes; lo anulado no cuenta (11.078156ms)
+✔ canasto compartido: descuenta lo no asignado a ninguna cirugía; al cerrar, la diferencia queda en control (6.904104ms)
+✔ liqCx(): plástica cobra tiempo excedido por hora o fracción; oftalmología no (8.142363ms)
+✔ liqCx(): salto de módulo en plástica (módulo + tiempo llega al siguiente) (6.617241ms)
+# 22:00 a 01:00 → duración null | extra 0 | avisos sin horario
+✖ TST-15: una cirugía que cruza la medianoche debería calcular su duración (5.595587ms) # HALLAZGO TST-15: cxDur da null ("sin horario") y no se cobra el tiempo excedido
+✔ cuenta del médico: cirugía cerrada + cargo − pagos; lo anulado no cuenta (5.181278ms)
+✔ B-14: pq() lee cantidades como los montos: '1.000' son mil y '10abc' no se entiende (2.512901ms)
+✔ B-12: nroCmp() reconoce la misma factura escrita de distintas formas (3.086754ms)
+✔ B-15: Aportes compara por nombre completo, no por pedazos ('Dr. Gómez' no es 'Alejandro Gómez Pérez') (4.896854ms)
+✔ B-12: un pago con forma 'Cuenta corriente' no cuenta como salida de caja (3.700742ms)
+✔ E2-6: el costo guarda historia; un ingreso sin precio (estimado) no pisa el costo (3.381868ms)
+✔ E2-6: un ingreso con IVA guardado usa ese IVA y no el del catálogo (3.060934ms)
+✔ E2-8: la nota de crédito se descuenta de la factura más vieja pendiente del mismo proveedor (9.750677ms)
+✔ E2-1: un cheque o e-cheq cuenta en el banco el día de cobro; antes queda por acreditar o por debitar (5.723939ms)
+✔ E2-1: conciliación de fin de mes: el mes queda conciliado con un arqueo del último día (5.728525ms)
+✔ E2-5: cierre de semana: lo que cambia después va como ajuste en la siguiente y se absorbe al cerrarla (20.187135ms)
+✔ E2-4: padrón de proveedores: CUIT válido, lista con los nuevos, reconoce por CUIT y por otro nombre (5.247666ms)
+✔ E2-4: el último proveedor de un producto vuelve a sugerirse (había dos funciones con el mismo nombre) (3.248424ms)
+ℹ tests 119
+ℹ suites 0
+ℹ pass 116
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 3
+ℹ duration_ms 76035.792604
+✖ failing tests:
+✖ TST-14 (clave del equipo): /salir debería invalidar la sesión en el servidor (5.584571ms) # Con la clave del equipo la sesión no se puede revocar una por una: se corta cambiando APP_PASSWORD o apagando la clave de
+✖ TST-13a: pm() no debería convertir en silencio un formato ambiguo en otro monto (3.639287ms) # HALLAZGO TST-13: '1,234.56' se lee 1,23 y '0.500' se lee 500
+✖ TST-15: una cirugía que cruza la medianoche debería calcular su duración (5.595587ms) # HALLAZGO TST-15: cxDur da null ("sin horario") y no se cobra el tiempo excedido

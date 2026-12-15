@@ -1,33 +1,61 @@
-// Escenarios en el navegador SIN escribir en el server: se cambia DIR.cfg en memoria y se lee lo que muestra la app.
-const {chromium}=require("playwright");
-(async()=>{
-  const b=await chromium.launch(); const ctx=await b.newContext(); const p=await ctx.newPage();
-  await ctx.addInitScript(()=>{localStorage.setItem("fq_user",JSON.stringify("Juan"))});
-  await p.goto("http://localhost:4006/login"); await p.fill("input[name=clave]","prueba"); await Promise.all([p.waitForNavigation(),p.press("input[name=clave]","Enter")]);
-  await p.evaluate(()=>fetch("/api/dir/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clave:"dir"})}));
-  await p.waitForFunction(()=>typeof S!=="undefined"&&S.synced&&S.mov.length>0,null,{timeout:20000});
-  await p.evaluate(`S.view="mas";S.sub="dir";render()`); await p.waitForFunction(()=>DIR.st==="ok",null,{timeout:10000});
-  const kpi=async(tab)=>{await p.evaluate(`DIR.tab="${tab}";render()`); await p.waitForTimeout(300); return (await p.innerText("#main")).split("\n").filter(Boolean).slice(11,24).join(" | ")};
-  const ev=x=>p.evaluate(x);
-  console.log("A) precio oftalmo: Dirección dn('g:of:precio') =",await ev(`dn("g:of:precio")`),"| liquidación modPrecio =",await ev(`modPrecio("Oftalmología","of")`),"| fuente en DIR.cfg?",await ev(`"g:of:precio" in DIR.cfg`));
-  console.log("   material oftalmo usado:",await ev(`dn("g:of:mat")`),"en cfg?",await ev(`"g:of:mat" in DIR.cfg`),"| quirófanos:",await ev(`dn("cap:q")`),"en cfg?",await ev(`"cap:q" in DIR.cfg`));
-  const real=await ev(`JSON.stringify(DIR.cfg)`);
-  // B) sin ningún dato cargado
-  await ev(`DIR.cfg={};DIR.mes=null`); console.log("\nB) SIN DATOS faltan:",await ev(`JSON.stringify(dFaltan())`)); console.log("   SEM:",await kpi("sem")); console.log("   EQ :",await kpi("eq"));
-  // C) solo 1 gasto fijo cargado (circulantes 2 x 1.000.000), resto vacío
-  await ev(`DIR.cfg={"fijo:circ":{n:"Circulantes",cant:2,monto:1000000}};DIR.mes=null`); console.log("\nC) UN SOLO FIJO faltan:",await ev(`dFaltan().length`)); console.log("   SEM:",await kpi("sem")); console.log("   EQ :",await kpi("eq"));
-  // D) impuesto parejo 3 %: break-even vs precio mínimo
-  await ev(`DIR.cfg=${real}`); const m0=await ev(`JSON.stringify(DG.map(([g])=>Math.round(dGrupo(g).m)))`); const pmin0=await ev(`(()=>{DIR.tab="mod";render();return [...document.querySelectorAll("#main .row .q")].map(x=>x.innerText.split("\\n")[0]).slice(5,7)})()`);
-  await ev(`DIR.cfg["imp"]=3`); const m1=await ev(`JSON.stringify(DG.map(([g])=>Math.round(dGrupo(g).m)))`); const pmin1=await ev(`(()=>{render();return [...document.querySelectorAll("#main .row .q")].map(x=>x.innerText.split("\\n")[0]).slice(5,7)})()`);
-  console.log("\nD) margen por cx [of,dev,pl] sin imp:",m0,"con imp 3 %:",m1,"| precio mínimo Of y Plástica I sin imp:",pmin0,"con imp 3 %:",pmin1);
-  // E) cambiar un gasto fijo hoy recalcula el resultado de noviembre (mes cerrado)
-  await ev(`DIR.cfg=${real}`); const r0=await ev(`Math.round(dResMes("2026-11").perd)`); await ev(`DIR.cfg["fijo:circ"]={...DIR.cfg["fijo:circ"],monto:3000000}`); const r1=await ev(`Math.round(dResMes("2026-11").perd)`);
-  console.log("\nE) resultado nov-26 (perd, negativo=ganancia) antes:",r0,"después de subir sueldos HOY:",r1);
-  // F) dEsDe: a quién atribuye 'Dr. Prueba C'
-  await ev(`DIR.cfg=${real}`); console.log("\nF) cirugías atribuidas a 'Dr. Prueba C':",await ev(`JSON.stringify(dCx("").filter(m=>dEsDe(m,"Dr. Prueba C")).map(m=>m.cirujano))`), "| 'Dr. Gómez' vs 'Alejandro Gómez Pérez':",await ev(`dEsDe({cirujano:"Alejandro Gómez Pérez"},"Dr. Gómez")`));
-  // G) semáforo del mes en curso vs lo que la app ya registró
-  console.log("\nG) cirugías registradas en la app en dic-26:",await ev(`dCx("2026-12").length`),"| semáforo proyecta:",await ev(`Math.round(dProy("2026-12").N)`),"| caja dic entradas/salidas:",await ev(`JSON.stringify((()=>{const l=cajaMes("2026-12").filter(x=>!x.m.anul);return [l.filter(x=>!x.sal).reduce((a,x)=>a+x.ars,0),l.filter(x=>x.sal).reduce((a,x)=>a+x.ars,0)]})())`),"| semáforo res:",await ev(`Math.round(dProy("2026-12").res)`));
-  // H) cobranza: cuánto se liquidó vs cuánto se cobró en la app (dic) y qué % usa Dirección
-  console.log("\nH) liquidado dic:",await ev(`Math.round(liqData("2026-12").reduce((a,x)=>a+x.tot,0))`),"| cobrado (mcobro) dic:",await ev(`S.mov.filter(m=>m.t==="mcobro"&&!m.anul&&(m.fecha||"").startsWith("2026-12")).reduce((a,m)=>a+m.monto,0)`),"| cobranza que usa Dirección:",await ev(`dn("cobr")`));
+// Pruebas sobre el tablero de Dirección SIN escribir en el servidor: se cambia DIR.cfg / S.mov en la memoria del navegador y se lee lo que muestra.
+// Uso: node escenarios.js > ../../evidencias/rentabilidad/escenarios.txt
+const {abrir}=require("./lib.js");
+(async()=>{ const {b,p,go,ev}=await abrir(); await p.waitForFunction(()=>S.mov.length>20,null,{timeout:20000});
+  await go(`S.view="mas";S.sub="dir";render()`); await p.waitForFunction(()=>DIR.st==="ok",null,{timeout:15000});
+  const real=await ev(`JSON.stringify(DIR.cfg)`), mov0=await ev(`S.mov.length`);
+  const kpi=async(tab,pre="")=>{ const t=await go(`DIR.tab="${tab}";${pre};render()`,300); const l=t.split("\n"); const i=l.findIndex(x=>x==="Datos"); return l.slice(i+1,i+13).join(" | ").slice(0,620) };
+  const reset=()=>ev(`DIR.cfg=${real};DIR.mes=null;DIR.tl=null;1`);
+  console.log("A) BI-02 precio de oftalmología: Dirección =",await ev(`dn("g:of:precio")`),"(cargado en dir_log:",await ev(`"g:of:precio" in DIR.cfg`),") | Liquidación =",await ev(`modPrecio("Oftalmología","of")`));
+  await ev(`S.mov=[...S.mov,{id:"x-modpr",t:"modpr",esp:"Plástica",mod:"p1",precio:700000,ts:"2026-12-14T10:00:00Z",por:"Juan"}];compute();1`);
+  console.log("   Juan sube el módulo I de plástica a $ 700.000 en Liquidación → liquidación usa",await ev(`modPrecio("Plástica","p1")`),"| Dirección sigue con",await ev(`dn("pm:p1:precio")`));
+  await ev(`S.mov=S.mov.filter(m=>m.id!=="x-modpr");compute();1`);
+  console.log("\nB) SEMÁFORO GRIS / 'MODELO'");
+  await ev(`DIR.cfg={};DIR.mes=null;1`); console.log(" B1 sin ningún dato → faltan",await ev(`dFaltan().length`),"\n   SEM:",await kpi("sem"),"\n   EQ :",await kpi("eq"),"\n   APO:",await kpi("apo",`DIR.amo="2026-11"`),"\n   MOD:",(await kpi("mod")).slice(0,200));
+  await reset(); console.log(" B2 escenario cargado (faltan 5) → SEM:",await kpi("sem"));
+  // B3: se completan SOLO los datos que pide "Qué datos faltan"; precio 718.000, material 134.491, cirugías de Treelan del código, 5 quirófanos: siguen de fábrica
+  const completar=`Object.assign(DIR.cfg,{"g:dev:mat":24133,"pm:p1:mixdev":100,"cobr":100,"pm:p1:mix":15,"pm:p2:mix":70,"pm:p3:mix":15,"g:of:ester":0});1`;
+  await ev(completar); console.log(" B3 completando solo lo que la app pide → faltan",await ev(`JSON.stringify(dFaltan())`),"\n   SEM:",await kpi("sem"),"\n   EQ :",await kpi("eq"));
+  console.log("   valores que siguen saliendo del código sin aviso:",await ev(`JSON.stringify({precioOf:[dn("g:of:precio"),"g:of:precio" in DIR.cfg],matOf:[dn("g:of:mat"),"g:of:mat" in DIR.cfg],cxOct:[DG.map(([g])=>dMesCnt("2026-10",g)),"mes:2026-10:of" in DIR.cfg],quirofanos:[dn("cap:q"),"cap:q" in DIR.cfg],agendaEne27pl:[dn("agen:2027-01:pl"),"agen:2027-01:pl" in DIR.cfg],precioModII:[dn("pm:p2:precio"),"pm:p2:precio" in DIR.cfg],matModII:[dn("pm:p2:mat"),"pm:p2:mat" in DIR.cfg]})`));
+  await ev(`DIR.cfg["fijo:est"]={n:"Esterilización externa (abono fijo, si lo hay)",cant:1,monto:0};1`); console.log(" B4 un gasto fijo cargado en $ 0 a propósito → faltan",await ev(`JSON.stringify(dFaltan())`));
+  await reset(); await ev(completar);
+  console.log("\nC) BI-05 meses pasados con los gastos de HOY: resultado nov-26 =",await ev(`Math.round(-dResMes("2026-11").perd)`),"| sep-26 =",await ev(`Math.round(-dResMes("2026-09").perd)`));
+  await ev(`DIR.cfg["fijo:circ"]={...DIR.cfg["fijo:circ"],monto:2500000};1`); console.log("   después de subir HOY el sueldo de circulantes a 2.500.000: nov-26 =",await ev(`Math.round(-dResMes("2026-11").perd)`),"| sep-26 =",await ev(`Math.round(-dResMes("2026-09").perd)`));
+  await reset();
+  console.log("\nD) BI-06 costo histórico: Insumos sep-26 =",await ev(`Math.round(dInsumos("2026-09").reduce((a,x)=>a+x.costo,0))`),"| todo =",await ev(`Math.round(dInsumos("").reduce((a,x)=>a+x.costo,0))`),"| Reportes =",await ev(`Math.round(S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada").reduce((a,m)=>a+cxTotal(m),0))`));
+  await ev(`S.mov=[...S.mov,{id:"x-ing",t:"ing",prod:321,cant:10,precio:9999,oc:"x",fecha:"2026-12-10",ts:"2026-12-10T09:00:00Z",por:"Brenda"}];compute();1`);
+  console.log("   compra nueva de propofol el 10/12 a $ 9.999: Insumos sep-26 =",await ev(`Math.round(dInsumos("2026-09").reduce((a,x)=>a+x.costo,0))`),"| todo =",await ev(`Math.round(dInsumos("").reduce((a,x)=>a+x.costo,0))`),"| costo de hoy C.pr[321] =",await ev(`C.pr[321]`));
+  await ev(`S.mov=S.mov.filter(m=>m.id!=="x-ing");S.mov=[...S.mov,{id:"x-ing2",t:"ing",prod:51,cant:10,precio:40000,oc:"x",fecha:"2026-12-10",ts:"2026-12-10T09:00:00Z",por:"Brenda"}];compute();1`);
+  console.log("   producto SIN compras anteriores (Equipo Devoto): costo de la cirugía del 15/09 =",await ev(`costoAl(51,"2026-09-15")`),"(precio del Excel del 26/11, posterior a la cirugía) | después de la primera compra el 10/12 a 40.000 sigue",await ev(`costoAl(51,"2026-09-15")`));
+  await ev(`S.mov=S.mov.filter(m=>m.id!=="x-ing2");compute();1`);
+  console.log("   cirugía cargada tarde (s-cx-05, operada el 28/09, cargada el 05/11): precio guardado en la hoja =",await ev(`cxTotal(S.mov.find(m=>m.id==="s-cx-05"))`),"| costo de su fecha (Dirección) =",await ev(`(m=>{const s=cxSale(m);let c=0;for(const id in s)c+=s[id]*costoAl(id,m.fecha);return c})(S.mov.find(m=>m.id==="s-cx-05"))`),"| insumos cobrados al médico =",await ev(`S.mov.find(m=>m.id==="s-cx-05").fac`),"vs",await ev(`S.mov.find(m=>m.id==="s-cx-04").fac`),"de la cirugía cargada en fecha");
+  console.log("\nE) CIERRE: ¿Dirección y Reportes usan lo cerrado?");
+  await ev(`(()=>{const t=liqTot("2026-09");S.mov=[...S.mov,{id:"x-cierre",t:"cierre",tipo:"mes",per:"2026-09",tot:t.tot,c:t.c,n:Object.keys(t.c).length,fecha:"2026-10-05",ts:"2026-10-05T12:00:00Z",por:"Agustina Piccoli"}];compute()})();1`);
+  const med=`(m=>Math.round(m))`;
+  console.log("   septiembre cerrado. Total cerrado =",await ev(`Math.round(Object.values(cierreDe("2026-09").tot).reduce((a,v)=>a+v,0))`));
+  await ev(`S.mov=S.mov.map(m=>m.id==="s-cx-06"?{...m,anul:{por:"Agustina Piccoli",motivo:"prueba",ts:"2026-12-14T10:00:00Z"}}:m);compute();1`);
+  console.log("   después de anular la cirugía s-cx-06 (plástica, sep): cerrado sigue =",await ev(`Math.round(Object.values(cierreDe("2026-09").tot).reduce((a,v)=>a+v,0))`),"| recalculado liqData =",await ev(`Math.round(liqData("2026-09").reduce((a,x)=>a+x.tot,0))`),"| ajustes pendientes:",await ev(`JSON.stringify(ajustesPend("mes","2026-10"))`));
+  console.log("   Dirección › Insumos sep-26: módulos =",await ev(`Math.round(dInsumos("2026-09").reduce((a,x)=>a+x.mod,0))`),"(antes 5.831.000) | Aportes cuenta para Dr. Prueba C en sep:",await ev(`dCx("2026-09").filter(m=>dEsDe({cirujano:pagaDe(m)},"Dr. Prueba C")).length`),"| ¿Dirección lee algún cierre?",await ev(`/cierre/.test(String(dResMes)+String(dAportes)+String(dInsumos)+String(dProy)+String(dHoraMes)+String(vDirApo))`));
+  console.log("   Reportes 'a facturar' Dr. Prueba C =",(await go(`S.view="mas";S.sub="rep";render()`,300)).split("\n").filter((x,i,a)=>a[i-2]==="Dr. Prueba C"||a[i-1]==="Dr. Prueba C").slice(0,2).join(" "));
+  await ev(`S.mov=S.mov.filter(m=>m.id!=="x-cierre").map(m=>m.id==="s-cx-06"?(({anul,...r})=>r)(m):m);compute();S.view="mas";S.sub="dir";render();1`);
+  console.log("\nF) BI-09 impuesto parejo 3 %: margen por cx sin imp",await ev(`JSON.stringify(DG.map(([g])=>Math.round(dGrupo(g).m)))`)); await ev(`DIR.cfg.imp=3;1`); console.log("   con imp 3 %:",await ev(`JSON.stringify(DG.map(([g])=>Math.round(dGrupo(g).m)))`),"| precio mínimo plástica I con imp:",(await kpi("mod")).match(/Plástica · Módulo I[^|]*\|[^|]*\|[^|]*/)?.[0]); await reset(); console.log("   sin imp:",(await kpi("mod")).match(/Plástica · Módulo I[^|]*\|[^|]*\|[^|]*/)?.[0]);
+  console.log("\nG) BI-04 nombres. App: 'Dr. Gómez' vs 'Alejandro Gómez Pérez' =",await ev(`dEsDe({cirujano:"Alejandro Gómez Pérez"},"Dr. Gómez")`),"| 'Prueba C' vs 'Dr. Prueba C' =",await ev(`dEsDe({cirujano:"Dr. Prueba C"},"Prueba C")`),"| 'Dr. Prueba' vs 'Dr. Prueba C' =",await ev(`dEsDe({cirujano:"Dr. Prueba C"},"Dr. Prueba")`));
+  await ev(`DIR.tl={on:true,meses:{"2026-12":{dias:31,g:{of:{hechas:0,agen:0},dev:{hechas:0,agen:0},pl:{hechas:0,agen:0}},cj:{"GOMEZ PEREZ ALEJANDRO":{hechas:3},"GOMEZ JUAN":{hechas:2}}}}};DIR.cfg["ns:n9"]={n:"Dr. Gómez Juan"};1`);
+  console.log("   Camino Treelan (mes sin cirugías en la app): 'Dr. Gómez Juan' con agenda {GOMEZ PEREZ ALEJANDRO:3, GOMEZ JUAN:2} → cuenta",await ev(`dTlCj("2026-12","Dr. Gómez Juan")`),"| 'Dr. Gómez' →",await ev(`dTlCj("2026-12","Dr. Gómez")`),"| aporte que calcula la pantalla:",await ev(`JSON.stringify(dAportes("2026-12").ns.filter(x=>x.id==="n9").map(x=>[x.n,x.q,x.ap]))`));
+  await reset();
+  console.log("\nH) BI-12 valores inválidos en Dirección (en memoria):"); for(const [k,v] of [["cobr","abc"],["cobr",0],["cobr",900],["g:of:precio",-5]]){ await ev(`DIR.cfg=${real};DIR.cfg[${JSON.stringify(k)}]=${JSON.stringify(v)};DIR.mes=null;1`); console.log("  ",k,"=",JSON.stringify(v),"→ SEM:",(await kpi("sem")).slice(0,230)) }
+  await reset();
+  console.log("\nI) BI-16 reparto: socios 50 % y 30 % (suman 80) con pérdida fijada en $ 1.000.000 y sin no socios:"); await ev(`DIR.cfg["perd:2026-11"]=1000000;DIR.cfg.apCx=0;1`); console.log("  ",await ev(`JSON.stringify(dAportes("2026-11").soc.map(x=>[x.n,x.pct,Math.round(x.ap)]))`));
+  await ev(`DIR.cfg["perd:2026-11"]=100000;DIR.cfg.apCx=100000;1`); console.log("   pérdida $ 100.000 y no socios aportan $ 300.000:",await ev(`JSON.stringify((a=>({perd:a.perd,noSocios:a.tns,socios:a.resto}))(dAportes("2026-11")))`),"(el sobrante de $ 200.000 no se asigna)");
+  await reset();
+  console.log("\nJ) MODELO AJUSTADO A MANO con los datos reales del escenario (lo mejor que se le puede pedir al tablero):");
+  await ev(`Object.assign(DIR.cfg,{"g:of:precio":598000,"g:of:mat":Math.round(dMatApp("of").v),"g:dev:mat":Math.round(dMatApp("dev").v),"g:pl:mat":Math.round(dMatApp("pl").v),"pm:p1:mix":1,"pm:p2:mix":5,"pm:p3:mix":1,"pm:p1:mixdev":100,"cobr":100,"g:of:ester":0,"g:of:recup":5594,"g:dev:recup":2751,"g:pl:recup":63234,"g:of:horas":0.8,"g:dev:horas":0.9,"g:pl:horas":2.0,"cap:d":20,"mes:2026-10:of":5,"mes:2026-10:dev":1,"mes:2026-10:pl":2});1`);
+  console.log("   faltan:",await ev(`dFaltan().length`),"| márgenes:",await ev(`JSON.stringify(DG.map(([g])=>{const G=dGrupo(g);return [g,Math.round(G.ing),Math.round(G.mat),Math.round(G.m)]}))`));
+  for(const m of ["2026-09","2026-10","2026-11"]) console.log("  ",m,"resultado según Dirección =",await ev(`Math.round(-dResMes("${m}").perd)`),"| costo por hora:",await ev(`JSON.stringify((r=>r&&{h:r.h,fijoHora:Math.round(r.fh),totalHora:Math.round(r.th),cobraHora:Math.round(r.ih),uso:r.uso})(dHoraMes("${m}")))`),"| horas reales en la app:",await ev(`Math.round(dCx("${m}").reduce((a,x)=>a+(cxDur(x)||0),0)/6)/10`));
+  console.log("   SEM dic:",await kpi("sem",`DIR.mes="2026-12"`)); console.log("   EQ:",await kpi("eq")); console.log("   HORA:",(await kpi("hora")).slice(0,400));
+  await p.screenshot({path:__dirname+"/../../evidencias/rentabilidad/semaforo_verde_modelo_ajustado.png",clip:{x:0,y:0,width:1100,height:620}});
+  await reset(); await go(`DIR.tab="sem";DIR.mes="2026-12";render()`,300); await p.screenshot({path:__dirname+"/../../evidencias/rentabilidad/semaforo_gris_escenario.png",clip:{x:0,y:0,width:1100,height:620}});
+  await go(`DIR.tab="apo";DIR.amo="2026-11";render()`,300); await p.screenshot({path:__dirname+"/../../evidencias/rentabilidad/aportes_nov.png",clip:{x:0,y:0,width:1100,height:700}});
+  console.log("\n(sin escrituras: S.mov volvió a",await ev(`S.mov.length`),"de",mov0,")");
   await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});

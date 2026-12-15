@@ -1,0 +1,8 @@
+'Otra circulante' guarda una cirugía cerrada sin 'items' ni 'ent': respuesta 200 | avisos de validación: 0
+   error: pantalla TypeError: m.items is not iterable     at anomalos (app.html:1445:41)
+ROTA (jefa): Más › control
+   error: pantalla TypeError: Cannot read properties of undefined (reading 'reduce')     at vFarm (app.html:1382:22)
+ROTA (jefa): Más › farm
+   error: pantalla TypeError: m.items is not iterable     at vRep (app.html:1399:51)
+ROTA (jefa): Más › rep
+aviso de totales incompletos (errCalc): false

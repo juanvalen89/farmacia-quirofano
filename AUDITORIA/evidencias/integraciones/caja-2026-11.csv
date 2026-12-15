@@ -1,0 +1,3 @@
+﻿"Fecha";"Entrada o salida";"Categoría";"Concepto";"A quién / de quién";"Forma de pago";"Factura";"Pesos";"Dólares";"Cotización";"Gasto fijo";"Comprobante";"Nota";"Cargó";"Anulado"
+"03/11/26";"Salida";"Varios";"+5491100000000";"=HYPERLINK(""http://sitio.invalid/?d=""&A2;""Ver comprobante"")";"Efectivo";"No facturado (B)";"1235";"";"";"";"";"@SUM(1+1)";"Agustina Piccoli";""
+"04/11/26";"Salida";"Varios";"Repuesto";"Proveedor Prueba USD";"Efectivo";"Facturado (A)";"1455980";"1000.33";"1455.5";"";"";"";"Agustina Piccoli";""

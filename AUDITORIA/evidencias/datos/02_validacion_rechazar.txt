@@ -1,0 +1,67 @@
+MODO: rechazar | servidor http://127.0.0.1:4109
+400  no guard.  cx sin fecha → Datos incompletos o inválidos: fecha de la cirugía (falta).
+200  GUARDADO   cx fecha 2026-02-31 (no existe) 
+400  no guard.  cx fecha 2026-13-45 → Datos incompletos o inválidos: fecha de la cirugía ("2026-13-45").
+200  GUARDADO   cx fecha año 1900 
+200  GUARDADO   cx fecha año 2999 
+200  GUARDADO   cx items basura [[1,'x'],[null,-5]] 
+200  GUARDADO   cx insumo inexistente 999999 cant 1e9 
+200  GUARDADO   cx cirujano inexistente 
+400  no guard.  ing sin cantidad → Datos incompletos o inválidos: cantidad mayor que 0 (falta).
+400  no guard.  ing cantidad texto 'muchas' → Datos incompletos o inválidos: cantidad mayor que 0 ("muchas").
+400  no guard.  ing cantidad -500 → Datos incompletos o inválidos: cantidad mayor que 0 (-500).
+200  GUARDADO   ing cantidad 1e300 
+200  GUARDADO   ing producto inexistente 999999 
+200  GUARDADO   ing costo negativo y vencimiento basura 
+200  GUARDADO   aj cantidad 1e15 
+400  no guard.  aj sin producto → Datos incompletos o inválidos: producto (falta).
+400  no guard.  ped cantidad -1 → Datos incompletos o inválidos: cantidad mayor que 0 o vacía (-1).
+400  no guard.  fac total negativo → Datos incompletos o inválidos: total mayor que 0 (-100).
+400  no guard.  fac total texto '1.234,56' → Datos incompletos o inválidos: total mayor que 0 ("1.234,56").
+400  no guard.  fac sin proveedor (nota de crédito) → Datos incompletos o inválidos: proveedor (falta).
+200  GUARDADO   fac IVA que no suma el total 
+200  GUARDADO   fac en dólares sin cotización 
+400  no guard.  pago sin monto ni factura → Datos incompletos o inválidos: monto mayor que 0 (falta), fecha (falta).
+200  GUARDADO   pago de factura inexistente 
+200  GUARDADO   pago monto 1e18 
+400  no guard.  egr monto negativo → Datos incompletos o inválidos: monto (-50000).
+200  GUARDADO   egr medio inventado y fecha 2126 
+400  no guard.  egr en dólares sin cotización → Datos incompletos o inválidos: cotización del dólar (falta).
+400  no guard.  ingr monto texto → Datos incompletos o inválidos: monto ("mil").
+200  GUARDADO   mcobro médico inexistente 
+400  no guard.  mcargo monto texto → Datos incompletos o inválidos: monto ("cien").
+400  no guard.  mhist sin médico → Datos incompletos o inválidos: médico (falta).
+200  GUARDADO   arqueo sin montos 
+200  GUARDADO   transf sin monto ni cuentas 
+200  GUARDADO   transf monto negativo misma cuenta 
+200  GUARDADO   cierre vacío (sin período ni totales) 
+200  GUARDADO   cierre con totales basura 
+200  GUARDADO   prov vacío 
+200  GUARDADO   prov CUIT inválido 
+200  GUARDADO   oc sin proveedor ni renglones 
+200  GUARDADO   oc con items basura 
+200  GUARDADO   cxc vacío 
+200  GUARDADO   sueliq monto negativo 
+200  GUARDADO   modpr precio negativo 
+200  GUARDADO   libro (psicotrópicos) vacío 
+200  GUARDADO   min mínimo negativo 
+200  GUARDADO   vencd vacío 
+200  GUARDADO   mficha vacía 
+200  GUARDADO   tipo desconocido 'zzz' 
+200  GUARDADO   sin tipo 
+200  GUARDADO   tipo numérico 
+200  GUARDADO   registro vacío {} 
+200  GUARDADO   hora 1999 y autor inventado 
+200  GUARDADO   update sobre id inexistente (crea a medias) 
+200  GUARDADO   update sin tipo sobre id inexistente 
+200  GUARDADO   create con campo de 1,5 MB 
+200   kits: registro vacío
+200   kits: items basura
+400   update cx: fecha 'mañana' → Datos incompletos o inválidos: fecha de la cirugía ("mañana").
+200   update cx: cambia autor y hora 
+400   update cx: cirujano vacío → Datos incompletos o inválidos: cirujano ("").
+200   update cx: campo nuevo arbitrario 
+
+ACEPTADOS: 44  RECHAZADOS: 18  de 62
+avisos de validación anotados en doc_history: 0
+registros t=ing sin cantidad numérica guardados: 1

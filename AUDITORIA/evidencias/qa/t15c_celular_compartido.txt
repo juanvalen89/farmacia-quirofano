@@ -1,0 +1,9 @@
+settle timeout
+Johana sin conexión, cirugía -> Cirugía guardada. El stock ya se descontó.
+DIALOG beforeunload 
+DIALOG beforeunload 
+DIALOG beforeunload 
+vuelve el wifi, sesión cerrada -> url /login
+entra Otra circulante en ese celular -> franja: (oculta)
+en base: cx|Paciente Offline 5|Otra circulante| ; ing||Otra circulante|LOFF5
+historial: set|Otra circulante|{"t": "cx", "qx": "1", "ts": "2026-12-14T02:15:14.910Z", "esp": "Oftalmología",  ; set|Otra circulante|{"t": "ing", "ts": "2026-12-14T02:15:23.735Z", "por": "Otra circulante", "cant":

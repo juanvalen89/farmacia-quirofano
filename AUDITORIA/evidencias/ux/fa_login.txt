@@ -1,0 +1,48 @@
+campos login [
+  {
+    tag: 'INPUT',
+    name: 'usuario',
+    ph: 'Usuario (tu nombre)',
+    label: null,
+    h: 50,
+    fs: '16px',
+    ac: 'username',
+    type: 'text'
+  },
+  {
+    tag: 'INPUT',
+    name: 'clave',
+    ph: 'Clave',
+    label: null,
+    h: 50,
+    fs: '16px',
+    ac: 'current-password',
+    type: 'password'
+  },
+  {
+    tag: 'BUTTON',
+    name: '',
+    ph: undefined,
+    label: null,
+    h: 52,
+    fs: '16px',
+    ac: undefined,
+    type: 'submit'
+  }
+]
+clave mala { url: '/login', err: 'Usuario o clave incorrectos.' }
+usuario inexistente { url: '/login', err: 'Usuario o clave incorrectos.' }
+usuario en minúscula { url: '/', err: null }
+usuario con espacio final { url: '/', err: null }
+usuario+clave común { url: '/login', err: 'Usuario o clave incorrectos.' }
+sin usuario, clave personal { url: '/login', err: 'Clave incorrecta.' }
+ok { url: '/', err: null }
+chip {
+  t: 'Brenda',
+  aria: 'Usuario: Brenda. Tocá para salir',
+  YO: { nombre: 'Brenda', rol: 'circ' }
+}
+tras tocar chip http://127.0.0.1:4107/ Brenda
+✕
+Entraste con tu usuario y tu clave. Todo lo que cargás queda a tu nombre. Si este celular no es tuyo, salí al terminar.
+Salir

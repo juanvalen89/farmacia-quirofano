@@ -1,0 +1,6 @@
+pedido en curso (docs desde 0; ya estaba en el búfer del sistema, no prueba el corte): http 200, 1943933 bytes, error curl 0
+tras SIGTERM: healthz 000 (curl 7)
+.013154661 s: healthz 000 docs 000
+.153975359 s: healthz 200 docs 200
+1:Farmacia escuchando en el puerto 4111
+sesión tras reinicio (cookie vieja): docs 200

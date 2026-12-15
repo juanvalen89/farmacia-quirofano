@@ -1,0 +1,44 @@
+1) Inyección SQL (sondas en cada entrada que llega a una consulta):
+   "' OR '1'='1"                                  docs,login,medico,write(id),write(dato),xubio,mail,m/docs,dir/usuario,blob -> 200/108 401 401 400 200 400 400 200 404 404
+   "'; DROP TABLE docs;--"                        docs,login,medico,write(id),write(dato),xubio,mail,m/docs,dir/usuario,blob -> 200/109 401 401 400 200 400 400 200 404 404
+   "1) OR (1=1"                                   docs,login,medico,write(id),write(dato),xubio,mail,m/docs,dir/usuario,blob -> 200/110 401 401 400 200 400 400 200 404 404
+   "x' UNION SELECT clave_hash FROM usuarios--"   docs,login,medico,write(id),write(dato),xubio,mail,m/docs,dir/usuario,blob -> 200/111 401 401 400 200 400 400 200 404 404
+   tablas después: docs 145 -> 149 (solo los registros de prueba agregados), usuarios 16 -> 16 ; la tabla docs sigue existiendo
+2) Cuerpos raros en /api/write (usuario circ2):
+   t:'__proto__'              -> 500 {"error":"error del servidor"}
+   t:'constructor'            -> 500 {"error":"error del servidor"}
+   t:['egr'] (lista)          -> 403 {"error":"Tu usuario no tiene permiso para cargar esto."}
+   t:'egr ' (con espacio)     -> 200 {"done":["a"]}
+   t:'EGR'                    -> 200 {"done":["a"]}
+   ops:[null]                 -> 500 {"error":"error del servidor"}
+   ops:'texto'                -> 200 {"done":[]}
+   col:'usuarios'             -> 400 {"error":"operación inválida"}
+   col:'kits' con t:'egr'     -> 200 {"done":["a"]}
+3) Rutas y métodos (usuario circ2, sin clave de Dirección):
+   GET /api/backup/               -> 404 {"error":"no existe"}
+   GET //api/backup               -> 404 {"error":"no existe"}
+   GET /API/BACKUP                -> 404 {"error":"no existe"}
+   GET /api/backup?x=1            -> 403 {"error":"La copia completa necesita la clave de Dirección."}
+   POST /api/backup               -> 404 {"error":"no existe"}
+   GET /api/dir/usuarios/         -> 403 {"error":"clave"}
+   GET /api/dir/usuariosX         -> 403 {"error":"clave"}
+   GET /_blob/../api/backup       -> 403 {"error":"La copia completa necesita la clave de Dirección."}
+   GET /api/dir/medicos           -> 403 {"error":"clave"}
+   GET /api/dir/treelan           -> 403 {"error":"clave"}
+   POST /api/dir/treelan/leer     -> 403 {"error":"clave"}
+   GET /m/api/docs?since=0        -> 401 {"error":"login"}
+   GET /shim.js                   -> 200 "// Conecta la aplicación con el servidor propio (reemplaza la base de datos de 
+   GET /api/mail/estado           -> 200 {"listo":false,"desde":""}
+   GET /api/xubio/estado          -> 200 {"listo":false}
+   GET /api/factura/estado        -> 200 {"ia":false}
+   DELETE /_blob/<id real> -> 200 | el archivo sigue en la base: true (el servidor no mira el método: lo trata como una lectura)
+4) Dos usuarios que se diferencian solo por mayúsculas (los crea Dirección):
+   crear 'Dup 607f5' (circ2) -> 200 ; crear 'DUP 607F5' (dir) -> 200
+   entra la circulante con su clave -> 303 sesión de: {"nombre":"Dup 607f5","rol":"circ2"}
+   entra el director con su clave -> 401 sesión de: -
+5) Portal: un médico manda 300 renglones de ficha en un pedido (tope: 100 KB por pedido) -> 200 guardados: 300 en 68 ms (sin tope por día; cada renglón lo recibe todo el equipo con permiso de médicos)
+6) HTML subido como application/pdf -> 200
+6) HTML subido como image/png -> 200
+7) login con usuario "$`" -> 401, largo de la página 33359 (normal: ~16800), etiquetas <script> en la respuesta: 0, <form>: 2
+7) login con usuario "$&$&$&" -> 401, largo de la página 16811 (normal: ~16800), etiquetas <script> en la respuesta: 0, <form>: 1
+7) login con usuario "$'" -> 401, largo de la página 16810 (normal: ~16800), etiquetas <script> en la respuesta: 0, <form>: 1

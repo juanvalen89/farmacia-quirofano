@@ -1,0 +1,48 @@
+{
+ "a_ivaIncoherente": {
+  "toast": "Factura guardada.",
+  "guardada": [
+   {
+    "n21": 100000,
+    "iva21": 5000,
+    "letra": "A"
+   }
+  ]
+ },
+ "a2_cuitInvalido": {
+  "toast": "Factura guardada.",
+  "cuitOk": false,
+  "guardadas": 2
+ },
+ "a3_camposNC": "id,t,prov,nro,fecha,total,oc,foto,imp,por,ts",
+ "b_centavos": {
+  "saldoFinal": 4.18367562815547e-11,
+  "picoCargos": 370367.9999999994,
+  "esperadoPico": 370368,
+  "cajaARS": 370368,
+  "esperadoCaja": 370368,
+  "vencidos": 0
+ },
+ "c_usdTransferencia": "USD",
+ "d_fechaFutura": {
+  "saldo": 0,
+  "porDebitar": 50000
+ },
+ "e_ctaCteViejo": {
+  "pendiente": 0,
+  "cajaNov": 0
+ },
+ "f_ocIva": {
+  "antes": 12100,
+  "despuesDeCambiarElIvaDelProducto": 11050
+ },
+ "g_tExc": {
+  "guardaValorHora": "no: constante T_EXC=350000",
+  "ejemplo": 350000
+ },
+ "h_fijo": {
+  "fechaPropuesta": "2027-02-31",
+  "montoPropuesto": "85430.5",
+  "seLee": 85430.5
+ }
+}

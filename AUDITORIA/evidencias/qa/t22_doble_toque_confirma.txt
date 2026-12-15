@@ -1,0 +1,5 @@
+factura 1-1 $ 250.000 (un toque) -> Factura guardada. | guardadas: 1
+factura 1-1 $ 250.000 (un toque) -> Ya hay una factura 00001-00000001 de Atramat ($ 250.000, 13/12/26). Si es otra factura, tocá Guardar de nuevo. | guardadas: 0
+factura 1-1 $ 250.000 (DOBLE toque) -> Elegí el proveedor. | guardadas: 1
+factura 1-2 $ 85,43 (DOBLE toque) -> Factura guardada. | guardadas: 1
+pago de $ 900.000 sobre factura de $ 250.000 (DOBLE toque) -> Pago registrado. | pagos guardados: 1

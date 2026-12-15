@@ -1,0 +1,9 @@
+usuarios con clave personal: 0 | texto: Faltan claves para 7 usuario(s).
+apagar, 1er toque -> ¿Apagar la clave del equipo? Desde ese momento solo se entra con usuario y clave propios, y quien siga con la clave del equipo queda afuera.
+apagar, 2do toque -> Listo. | clave_comun = false
+Juan queda en: /login | Farmacia de Quirófano | Ingresá tu usuario y tu clave. Queda recordada en este celular. | Entrar
+sin usuario + clave del equipo -> 401 Escribí tu usuario y tu clave.
+Juan + clave del equipo -> 401 Usuario o clave incorrectos.
+Juan + clave de Dirección -> 401 Usuario o clave incorrectos.
+sesiones: 0; usuarios con clave: 0
+Salida: no hay pantalla ni variable de entorno para volver a encenderla; solo editando la base (ajustes.clave_comun).

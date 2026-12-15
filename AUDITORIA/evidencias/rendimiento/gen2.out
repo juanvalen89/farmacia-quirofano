@@ -1,0 +1,9 @@
+docs 8910 hist 11469
+{"docs":"8960","hist":"11469","blobs":"0","docs_b":"5136384","hist_b":"6709248","blobs_b":"24576","db_b":"19857935"}
+cx:1572(1108b) egr:1572(292b) ing:1310(217b) mcargo:1310(197b) mcobro:786(226b) ped:786(173b) arqueo:393(176b) ingr:262(204b) aj:262(178b) fac:262(372b) pago:206(192b) transf:112(166b) null:50(228b) cierre:32(3050b) prov:25(145b) mficha:20(158b)
+docs 36097 hist 48227
+{"docs":"36147","hist":"48227","blobs":"200","docs_b":"20373504","hist_b":"28106752","blobs_b":"53338112","db_b":"109814287"}
+cx:6264(1107b) egr:6264(292b) ing:5220(217b) mcargo:5220(197b) mcobro:3132(226b) ped:3132(173b) arqueo:1566(176b) aj:1044(178b) fac:1044(372b) ingr:1044(204b) pago:948(192b) oc:630(286b) transf:416(166b) cierre:128(3151b) null:50(228b) prov:25(145b) mficha:20(158b)
+docs 90200 hist 121227
+{"docs":"90250","hist":"121227","blobs":"0","docs_b":"50749440","hist_b":"71303168","blobs_b":"24576","db_b":"130064911"}
+cx:15660(1114b) egr:15660(292b) ing:13050(217b) mcargo:13050(197b) mcobro:7830(226b) ped:7830(173b) arqueo:3915(176b) aj:2610(178b) fac:2610(372b) ingr:2610(204b) pago:2448(192b) oc:1566(287b) transf:996(166b) cierre:320(3173b) null:50(228b) prov:25(145b) mficha:20(158b)

@@ -1,0 +1,8 @@
+# 5 años, CPU x4, red 4G simulada (4 Mbps): la apertura en frío NO terminó en 15 minutos (900 s)
+page.waitForFunction: Timeout 900000ms exceeded.
+    at esperaSync (/home/user/farmacia-quirofano/AUDITORIA/scripts/rendimiento/cliente.js:49:33)
+    at /home/user/farmacia-quirofano/AUDITORIA/scripts/rendimiento/cliente.js:54:9 {
+  log: [],
+  name: 'TimeoutError'
+}
+fin 1

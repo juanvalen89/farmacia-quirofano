@@ -1,0 +1,42 @@
+saldos al empezar: {"ARS":"0","USD":"0","GAL":"-250000 (-50000 por debitar)"}
+ARQUEO ARS 2026-12-13 "" "" -> Poné el saldo. | nuevos 0 
+ARQUEO ARS 2026-12-13 "abc" "" -> Poné el saldo. | nuevos 0 
+ARQUEO ARS 2026-12-13 "1.000.000" "" -> Poné el saldo. | nuevos 1 1000000|0|0|true
+ARQUEO GAL 2026-12-12 "5.000.000" "" -> Saldo inicial guardado. | nuevos 1 5000000|0|0|true
+ARQUEO USD 2026-12-12 "2.000" "" -> Saldo inicial guardado. | nuevos 1 2000|0|0|true
+saldos tras arqueos: {"ARS":"1000000","USD":"2000","GAL":"4750000 (-50000 por debitar)"}
+EGR {"monto":""} -> Falta el monto. | nuevos 0 
+EGR {"monto":"abc","aquien":"Frío Prueba SRL","concepto":"Arreglo aire"} -> No se entiende el monto. | nuevos 0 
+EGR {"monto":"-500","aquien":"Frío Prueba SRL","concepto":"Arreglo aire"} -> No se entiende el monto. | nuevos 0 
+EGR {"monto":"85.430","aquien":"","concepto":"Arreglo aire"} -> Falta a quién se le pagó. | nuevos 0 
+EGR {"fecha":"2026-12-13","monto":"85.430","aquien":"Frío Prueba SRL","concepto":"Arreglo aire","cat":"Mantenimiento","medio":"Efectivo"} -> Hay un arqueo de Caja en pesos (efectivo) del 13/12/26: lo que cargues con esa fecha o antes no cambia el saldo de la cuenta. Si está bien, tocá Guardar de nuevo. | nuevos 0 
+  FUN-04 saldos (salida en efectivo el MISMO día del arqueo, sin confirmar): {"ARS":"1000000","USD":"2000","GAL":"4750000 (-50000 por debitar)"}
+  confirmada. egr: 1 saldos: {"ARS":"1000000","USD":"2000","GAL":"4750000 (-50000 por debitar)"}
+EGR {"fecha":"2026-12-14","monto":"100.000","aquien":"Frío Prueba SRL","concepto":"Service","cat":"Mantenimiento","medio":"Efectivo"} -> Salida guardada. || otra vez: Falta el monto. | nuevos 1 100000|||Efectivo|2026-12-14|
+  saldos (salida fechada mañana 14/12): {"ARS":"1000000 (-100000 por debitar)","USD":"2000","GAL":"4750000 (-50000 por debitar)"}
+EGR {"fecha":"2026-12-13","monto":"500","aquien":"Kiosco Prueba","concepto":"Varios","medio":"Transferencia"} -> Es un monto chico: $ 500. Si está bien, tocá Guardar de nuevo. || otra vez: Salida guardada. | nuevos 1 500|||Transferencia|2026-12-13|
+sin campo moneda en salida: locator.evaluate: Timeout 30000ms exceeded.
+Call log:
+saldos: {"ARS":"1000000 (-100000 por debitar)","USD":"2000","GAL":"4749500 (-50000 por debitar)"}
+ING {"med":"","monto":"500.000"} -> Falta el cirujano. | nuevos 0 
+ING {"med":"Dr. Prueba A","monto":"500.000","fecha":"2026-12-14","medio":"Efectivo"} -> Entrada guardada. | nuevos 1 mcobro|Dr. Prueba A|500000|||Efectivo|
+ING {"med":"dr prueba a","monto":"200.000","fecha":"2026-12-14","medio":"Transferencia"} -> “dr prueba a” no tiene cuenta y se parece a Dr Prueba A o Dr. Prueba A. Si es otro médico, tocá Guardar de nuevo. || otra vez: Entrada guardada. | nuevos 1 mcobro|dr prueba a|200000|||Transferencia|
+ING {"med":"Dr. Prueba A","moneda":"USD","monto":"300","fecha":"2026-12-14","medio":"Efectivo"} -> Falta la cotización del dólar de ese día (pesos por dólar). | nuevos 0 
+ING {"med":"Dr. Prueba A","moneda":"USD","monto":"300","tc":"1.500","fecha":"2026-12-14","medio":"Efectivo"} -> Entrada guardada. | nuevos 1 mcobro|Dr. Prueba A|450000|300|1500|Efectivo|
+ING {"med":"Dr. Prueba A","monto":"400.000","fecha":"2026-12-14","medio":"Cheque","chB":"Banco Prueba","chN":"777","chF":"2027-01-15"} -> Entrada guardada. | nuevos 1 mcobro|Dr. Prueba A|400000|||Cheque|{"nro": "777", "banco": "Banco Prueba", "cobro": "2027-01-15"}
+ING {"med":"Dr. Prueba A","monto":"150.000","fecha":"2026-12-14","medio":"E-cheq","chB":"Banco Prueba","chN":"778","chF":"2026-12-12"} -> Entrada guardada. | nuevos 1 mcobro|Dr. Prueba A|150000|||E-cheq|{"nro": "778", "banco": "Banco Prueba", "cobro": "2026-12-12"}
+ING {"tipo":"otro","de":"","monto":"1.000.000"} -> Falta de quién. | nuevos 0 
+ING {"tipo":"otro","de":"Socio Prueba","monto":"1.000.000","fecha":"2026-12-14","medio":"Transferencia","nota":"Aporte"} -> Entrada guardada. | nuevos 1 ingr||1000000|||Transferencia|
+saldos: {"ARS":"1000000 (+500000 por acreditar) (-100000 por debitar)","USD":"2000 (+300 por acreditar)","GAL":"4749500 (+1600000 por acreditar) (-50000 por debitar)"}
+PANTALLA GAL: eo más lo cargado con fecha posterior. Un cheque o e-cheq cuenta el día de cobro que se cargó; hasta ese día queda "por acreditar" (si lo recibimos) o "por debitar" (si lo dimos). | BANCO GALICIA | Último arqueo: 12/12/26, Agustina Piccoli: $ 5.000.000. | CHEQUES Y E-CHEQ QUE TODAVÍA NO SE COBRAN (4) | Pago de dr prueba a | se acredita el 14/12/26 · Transferencia | +$ 200.000 | Socio Prueba | se acredita el 14/12/26 · Transferencia | +$ 1.000.000 | Pago de Dr. Prueba A | se acredita el 15/01/27 · Cheque · Banco Prueba · n.º 777 · se cobra el 15/01/27 | +$ 400.000 | Pago a Atramat | se debita el 20/01/27 · Cheque · Banco Prueba · n.º 00012345 · se cobra el 20/01/27 | −$ 50.000 | CONCILIACIÓN DE FIN DE MES | noviembre 2026 | Falta: cargá abajo el saldo del resumen del banco al 30/11/26. | Sin conciliar | octubre 2026 | Falta: cargá abajo el saldo del resumen del banco al 31/10/26. | Sin conciliar | septiembre 2026 | Falta: cargá abajo el saldo del resumen del banco al 30/09/26. | Sin conciliar | Fecha (al cierre del día) | Saldo según el banco | Nota (si hay diferencia, el motivo) | Guardar arqueo | MOVIMIENTOS DESDE EL ÚLTIMO ARQUEO (3) | Var
+PASE {"de":"ARS","a":"ARS","monto":"1000","fecha":"2026-12-14"} -> Elegí dos cuentas distintas. | nuevos 0 | saldos {"ARS":"1000000 (+500000 por acreditar) (-100000 por debitar)","USD":"2000 (+300 por acreditar)","GAL":"4749500 (+1600000 por acreditar) (-50000 por debitar)"}
+PASE {"de":"ARS","a":"GAL","monto":"","fecha":"2026-12-14"} -> Falta el monto. | nuevos 0 | saldos {"ARS":"1000000 (+500000 por acreditar) (-100000 por debitar)","USD":"2000 (+300 por acreditar)","GAL":"4749500 (+1600000 por acreditar) (-50000 por debitar)"}
+PASE {"de":"ARS","a":"GAL","monto":"1.000.000","fecha":"2026-12-13"} -> Pase guardado. | nuevos 1 | saldos {"ARS":"1000000 (+500000 por acreditar) (-100000 por debitar)","USD":"2000 (+300 por acreditar)","GAL":"5749500 (+1600000 por acreditar) (-50000 por debitar)"}
+PASE {"de":"ARS","a":"GAL","monto":"9.000.000","fecha":"2026-12-14"} -> Pase guardado. | nuevos 1 | saldos {"ARS":"-8000000 (+500000 por acreditar) (-100000 por debitar)","USD":"2000 (+300 por acreditar)","GAL":"14749500 (+1600000 por acreditar) (-50000 por debitar)"}
+PASE {"de":"USD","a":"ARS","monto":"100","fecha":"2026-12-14"} -> Poné lo que entra en la otra cuenta. | nuevos 0 | saldos {"ARS":"-8000000 (+500000 por acreditar) (-100000 por debitar)","USD":"2000 (+300 por acreditar)","GAL":"14749500 (+1600000 por acreditar) (-50000 por debitar)"}
+PASE {"de":"USD","a":"ARS","monto":"100","montoA":"150.000","fecha":"2026-12-14"} -> Pase guardado. | nuevos 1 | saldos {"ARS":"-7850000 (+500000 por acreditar) (-100000 por debitar)","USD":"1900 (+300 por acreditar)","GAL":"14749500 (+1600000 por acreditar) (-50000 por debitar)"}
+ARQUEO ARS 2026-12-14 "100.000" "" -> Hay una diferencia de $ 7.550.000 con lo que da la app ($ -7.450.000). Escribí el motivo en la nota. | nuevos 0 
+ARQUEO ARS 2026-12-14 "100.000" "Prueba QA: diferencia" -> Arqueo guardado: sobran $ 7.550.000. | nuevos 1 100000|-7450000|7550000|
+ARQUEO ARS 2026-12-10 "5" "" -> Hay una diferencia de $ 5 con lo que da la app ($ 0). Escribí el motivo en la nota. | nuevos 0 
+saldos finales: {"ARS":"100000","USD":"1900 (+300 por acreditar)","GAL":"14749500 (+1600000 por acreditar) (-50000 por debitar)"}
+arqueos: ARS|2026-12-13|1000000|0|0 ; GAL|2026-12-12|5000000|0|0 ; USD|2026-12-12|2000|0|0 ; ARS|2026-12-14|100000|-7450000|7550000

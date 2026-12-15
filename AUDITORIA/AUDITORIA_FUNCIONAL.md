@@ -1,633 +1,560 @@
-# Auditoría funcional y QA — Farmacia de Quirófano (main, commit 297cc43)
+# Auditoría funcional y QA — segunda auditoría
 
-Agente 1 · "qa" · 12/12/2026 · Server local `http://localhost:4001`, base `audit_qa` (Postgres local 5433), datos sintéticos.
-Scripts reproducibles: `/home/user/audit/work/qa/` (`lib.js` + `t01…t49*.js`). Capturas: `/home/user/audit/AUDITORIA/evidencias/qa/`.
+Agente 1 · carpeta `qa` · 14/12/2026 · rama `claude/auditoria-2` (igual a `main` de hoy).
+Servidor local `http://127.0.0.1:4101`, bases `a2_qa` y `a2_qa_lock` (Postgres local 5433). Solo datos sintéticos.
+Scripts: `AUDITORIA/scripts/qa/` (`lib.js`, `lib2.js`, `t01…t22`). Evidencia: `AUDITORIA/evidencias/qa/` (texto recortado y 4 capturas).
 
 ## Resumen para directores
 
-- Probamos la app como la usarían Paula, Johana, Brenda, la Otra circulante, Agustina, Juan, los Directores y un médico en su portal. Hicimos cada circuito de punta a punta y miramos qué quedó grabado en la base, no solo lo que mostraba la pantalla.
-- **Lo central anda.** La cirugía en 3 pasos, el canasto compartido, el ingreso con lote y vencimiento, el circuito faltante → orden → pedida → recibida, las facturas y los pagos, la caja, la cuenta del médico, la liquidación, Dirección y el portal del médico funcionan.
-- **Varios errores de la auditoría anterior están corregidos y los comprobamos:** el de los montos con punto de miles ("85.430" ya se guarda como $ 85.430), que la Otra circulante viera precios, la app sin wifi y los números de orden repetidos.
-- **Quedan 5 problemas serios (P1) que pueden dar números falsos sin que nadie se entere:**
-  1. Una cirugía guardada **sin fecha** traba la pantalla de inicio de Agustina y de Juan.
-  2. Una cirugía **ya cerrada se puede reabrir y pisar** desde otro celular que tenía la carga abierta.
-  3. Al **anular una factura ya pagada**, el pago sigue descontando del banco pero desaparece del saldo con el proveedor.
-  4. En Caja, lo que se carga **el mismo día de un arqueo no se cuenta**: un pase de $ 1.000.000 sumó al banco y no restó de la caja.
-  5. Se puede **cargar dos veces la misma factura** (mismo proveedor y número) sin ningún aviso.
-- Además, hoy **cualquiera que tenga la clave común puede grabar cualquier cosa**, incluso el usuario "Directores (solo ver)": los permisos existen solo en la pantalla.
-- Recomendación: corregir esos 6 puntos antes de usarla en serio con plata (son arreglos chicos: 1 a 6 horas cada uno). Después, revisar las cantidades escritas con punto ("1.000" se lee como 1).
+- Probamos la app en un navegador real, tocando los mismos botones que tocaría cada persona, y después miramos qué quedó grabado en la base. Lo hicimos de dos formas: con la clave del equipo y con usuario y clave propios para cada perfil (jefa, circulante de farmacia, otra circulante, administración, dirección y directores de solo lectura).
+- **La app mejoró de verdad.** De los 22 hallazgos funcionales de la auditoría anterior, 5 quedaron corregidos, 5 quedaron a medias, 10 siguen igual y 2 no los volvimos a probar. Lo corregido es parte de lo que más dolía: el formulario ya no deja guardar una cirugía sin fecha, no se puede anular una factura que tiene pagos, la factura repetida y el pago mayor que la deuda piden confirmar, y "1.000" ya se lee como mil.
+- **Lo nuevo funciona.** Usuarios y claves personales, ingreso por perfil, cierre de semana con ajustes, padrón de proveedores con CUIT, cobro a otra cuenta, unión de cuentas, portal del médico, importaciones y el modo sin conexión hicieron lo que prometen en las pruebas normales. Con usuario propio, el servidor rechazó todo intento de grabar plata desde un perfil que no corresponde, y la persona ve una franja roja "no se pudo guardar".
+- **Quedan 2 problemas serios (P1):**
+  1. **Una cirugía ya cerrada se puede reabrir y pisar** desde otro celular que tenía la carga abierta. Lo reprodujimos con usuarios personales: la cirugía pasó de "cerrada" a "falta cerrar" y lo usado cambió de 3 a 1. Es el mismo error de la auditoría anterior.
+  2. **El botón "Apagar la clave del equipo" deja a todos afuera** si se toca antes de generar las claves personales. Lo probamos: nadie pudo volver a entrar, ni Juan. Solo se arregla tocando la base de datos.
+- **Hay 11 problemas medios (P2).** Los que más importan: un doble toque rápido se saltea todas las confirmaciones de "tocá de nuevo" (guardó una factura repetida y un pago de $ 900.000 sobre una factura de $ 250.000); un solo registro incompleto deja sin pantalla a Compras o al Inicio de administración; la importación de Caja cargó una fecha "32/13/2026"; y Reportes muestra un total "a facturar por médico" distinto del de Liquidación.
+- No encontramos ningún P0 (pérdida de información, error económico grave o falla de seguridad explotable) dentro de lo funcional.
+- **Nota propuesta: 13 sobre 20.** La app sirve para el trabajo diario y los circuitos de plata cierran. No llega a más porque todavía acepta datos que después rompen pantallas, y porque dos de los errores serios dependen de un solo toque equivocado.
 
 ## Alcance y método
 
-**Qué ejecuté (comprobado):**
-- Levanté la app con `/home/user/audit/env/start.sh qa 4001` (APP_PASSWORD=prueba, DIR_PASSWORD=dir) sobre una base vacía. El catálogo de 362 productos viene embebido en `public/app.html:185` (PROD_RAW).
-- Usé Playwright/Chromium: celular 390×844 para circulantes y PC 1280×900 para administración, con `deviceScaleFactor` 1, zona horaria de Buenos Aires y locale es-AR. Entré por `/login`, elegí el usuario en la app y toqué los mismos botones (`data-a=…`) que tocaría una persona. Para llegar rápido a una pantalla usé a veces `S.view/S.sub` + `render()`, `openSheet(...)` o `S.cx = nuevoCx()` para limpiar el borrador. Así se navega; no se salta ninguna validación.
-- Después de cada acción leí el aviso (toast) y consulté la base con `psql` (`docs`, `doc_history`). También miré el efecto en otras pantallas: stock, vencimientos, control, liquidación, cuenta del médico, portal, caja y saldos.
-- Casos extremos: 0, negativos, decimales, texto en campos numéricos, "1.000", "85.430", "$ 250.000,50", "85,43", campos vacíos, fechas vacías, pasadas (2020) y futuras (2031/2099), doble clic, dos celulares a la vez, recarga sin conexión y cambio de usuario.
-- Revisé uno por uno los bugs de `/mnt/project-files/auditoria-ux/findings/6-tester.md` y `7-revision-cruzada.md` (ver la tabla del final).
+**Qué se ejecutó (todo comprobado en navegador real, Playwright/Chromium):**
 
-**Qué inferí leyendo código (marcado como "inferido"):** la causa de cada error (archivo:línea) y que el aviso de registros rechazados (400) ahora existe (`shim.js`). Esto último no lo forcé.
+1. Lectura del informe anterior y de las salidas de la primera corrida (que se cortó). Esas salidas están en `evidencias/qa/corrida1_t01…t10.txt` y se usaron tal cual: arranque, cirugías en 3 pasos, canasto compartido, stock, ingresos, ajustes, compras, órdenes, facturas (nota de crédito y dólares), pagos, caja, sueldos y gastos fijos.
+2. En esta retoma se probó lo que faltaba, con datos sintéticos, mirando la base después de cada acción:
+   - Usuarios y claves personales, ingreso por cada perfil, apagar y volver a encender la clave del equipo (t11, t21).
+   - Cuentas de médicos, liquidación, cierre de semana, cambios después del cierre, reabrir y volver a cerrar, cobro a otra cuenta, cargos y pagos (t12, t12b, t12d).
+   - Barrido de todas las pantallas con cada perfil, con datos normales y con registros incompletos (t13).
+   - Intentos de grabar desde un perfil sin permiso, registros apartados, borrador viejo sobre cirugía cerrada (t14, t14b).
+   - Modo sin conexión: cola, recarga sin wifi, vuelta del wifi, sesión cerrada con pendientes, celular compartido (t15, t15b, t15c).
+   - Padrón de proveedores, CUIT, botón "Enviar a Xubio" sin claves (t16). No salió ningún pedido fuera de 127.0.0.1.
+   - Código de acceso del médico, portal `/medico`, unión de cuentas, las 10 pestañas de Dirección (t17).
+   - Importaciones: Caja por CSV y por Excel, historial de cuentas, datos de Dirección, planilla de sueldos inválida (t18).
+   - Stock mínimo, kits, plazo de vencidos, reportes, stock para el balance (t19); Caja › Pagar facturas y perfil de solo lectura (t20); doble toque sobre las confirmaciones (t22).
+3. El modo sin conexión con recarga se probó en `http://localhost:4101`, porque la app solo instala su copia para trabajar sin wifi en `https` o en `localhost`.
 
-## Cobertura
+**Aclaración de método.** Para llegar rápido a una pantalla se usó a veces `S.view/S.sub + render()` u `openSheet(...)`. Eso es navegar; no saltea validaciones. Donde se forzó una escritura desde la consola del navegador (t13, t14, t17) está dicho en el hallazgo: sirve para ver qué hace el servidor, no es algo que haga una usuaria normal.
 
-### Tabla Módulo × funcionalidad × resultado
+### Lo que NO se pudo auditar (cobertura real)
 
-| Módulo | Funcionalidad | Resultado | Evidencia |
-|---|---|---|---|
-| Login / usuarios | Login con clave común, elección de usuario, pestañas por rol (7 usuarios) | OK | t01, capturas 01-* |
-| Login / usuarios | Cambio de usuario limpia la cuenta del médico abierta (B19) | OK | t24 |
-| Permisos | "Directores (solo ver)" no ve botones de carga | OK (pantalla) | t38, t40 |
-| Permisos | Bloqueo real de escritura para "solo ver" | **Falla** (FUN-06) | t40 |
-| Permisos | Otra circulante sin precios en el detalle (B3) | OK | t06, captura 04 |
-| Permisos | Johana no puede anular el registro de otra persona | OK | t29 |
-| Productos | Alta de producto nuevo | **No existe** (FUN-20) | grep de acciones |
-| Cirugía | Entrega de canasto (kit + buscador + cantidades) | OK | t04, captura 02 |
-| Cirugía | Validación "Falta el cirujano" | OK | t04 |
-| Cirugía | Cantidad 0 / negativa / texto en el ítem | **Falla silenciosa** (FUN-10) | t04 |
-| Cirugía | Fecha vacía | **Falla grave** (FUN-01) | t44–t47, capturas 28/29 |
-| Cirugía | Fecha futura (2031) | Falla menor (FUN-17) | t44 |
-| Cirugía | Carga de lo usado (Otra circulante) | OK | t05/t06, captura 03 |
-| Cirugía | Dos personas cargando lo usado a la vez / borrador viejo | **Falla** (FUN-02) | t06, t09 |
-| Cirugía | Cierre con devolución (valores precargados) | OK | t07, captura 05 |
-| Cirugía | Cierre: devuelto negativo o texto | OK (lo rechaza) | t07 |
-| Cirugía | Cierre: devuelto mayor que lo entregado | Falla menor (FUN-15) | t07 |
-| Cirugía | Doble clic en "Cerrar cirugía" | OK (un solo registro) | t07 |
-| Cirugía | Corrección de lo que volvió (motivo obligatorio, historial) | OK | t08, captura 06 |
-| Cirugía | Medicación controlada exige paciente y pasa al libro | OK | t37 |
-| Cirugía | Plástica: tiempo excedido, salto de módulo, IVA | OK (cálculo coherente; no se validaron las reglas de negocio) | t26, captura 18 |
-| Cirugía | Hora de fin anterior a la de inicio | OK (lo rechaza) | t26 |
-| Canasto compartido | Entrega → 2 cirugías → cierre, stock | OK | t39 |
-| Kits | Crear kit (nombre obligatorio), aplicarlo | OK | t37 |
-| Kits | "Vaciar" sin confirmación | Falla menor (FUN-18) | t37 |
-| Ingreso | Ingreso con lote y vencimiento, aparece en Vencimientos y en la ficha | OK | t10, capturas 07/08 |
-| Ingreso | Cantidad 0 / negativa / texto | OK (la rechaza) | t10 |
-| Ingreso | Cantidad "1.000" o "10abc" | **Falla** (FUN-07) | t10 |
-| Ingreso | Precio "abc" / precio 5× distinto (pide confirmar) | OK | t10 |
-| Ingreso | Precio mal confirmado se vuelve la referencia | **Falla** (FUN-09) | t10, t12, t43 |
-| Ingreso | Vencimiento ya pasado o lote vacío | Falla (FUN-13) | t10 |
-| Ingreso | Doble clic | OK (un solo registro) | t10 |
-| Stock / ajustes | Rotura, conteo, devolución, motivo obligatorio | OK | t16 |
-| Stock / ajustes | Rotura mayor que el stock → negativo | **Falla** (FUN-11) | t16, captura 13 |
-| Stock | Buscador por palabras sueltas y sinónimo lidocaína | OK (corregido) | t30 |
-| Stock | "xilo 1%", "sutura", filtros por rubro cortados en 80 | Falla menor (FUN-19) | t30, t31 |
-| Stock mínimo | Aprobar mínimo; "-3"/"abc" rechazados; "1.000" → 1 | Parcial (FUN-07) | t37 |
-| Compras | Faltante manual (cantidad negativa rechazada) | OK | t12 |
-| Compras | Faltantes automáticos sin duplicar (B5) | OK (18/18 distintos) | t11 |
-| Compras | Hoja "Revisar la orden" antes de crear la OC | OK (corregido) | t13, captura 10 |
-| Compras | Doble clic en "Armar la orden" | OK (una sola OC) | t13 |
-| Compras | OC armada → pedida (Paula) | OK | t14, captura 11 |
-| Compras | Recepción parcial con remito, lote y vencimiento → stock | OK | t15 |
-| Compras | Recepción de más, renglón con texto, recepción antes de pedirla | **Falla** (FUN-12) | t14, t15, captura 12 |
-| Compras | Dos celulares arman OC a la vez (B2) | OK con matiz (FUN-16) | t33 |
-| Compras | Anular OC recibida en parte | **Falla** (FUN-14) | t29 |
-| Facturas | Validaciones (proveedor, total vacío, texto, negativo, "$ 250.000,50") | OK | t18 |
-| Facturas | Factura duplicada (mismo número) | **Falla** (FUN-05) | t18, captura 14 |
-| Facturas | Fecha 2099 aceptada y mostrada "01/01/99" | Falla menor (FUN-17) | t18 |
-| Facturas | Control contra lo recibido de la OC | OK | t18/t19 |
-| Pagos a proveedor | Pago normal, punto de miles | OK | t19 |
-| Pagos a proveedor | Pago mayor que el saldo | **Falla** (FUN-08) | t19, captura 15 |
-| Pagos a proveedor | Anular factura con pago | **Falla** (FUN-03) | t29, t34, captura 21 |
-| Pagos a proveedor | Anular un pago suelto | OK desde Movimientos; no desde la hoja de la factura | t43 |
-| Caja | Salida: validaciones, "85.430", aviso de monto chico, doble clic | OK | t21 |
-| Caja | Entrada de un médico (impacta en su cuenta) | OK | t23 |
-| Caja | Arqueo inicial y arqueo con diferencia | OK | t35 |
-| Caja | Saldos tras arqueo + pase o salida del mismo día | **Falla** (FUN-04) | t35, t36, captura 25 |
-| Caja | Pase mayor que el saldo de la cuenta | Falla (dentro de FUN-04) | t35 |
-| Cuenta del médico | Pago "500.000", doble clic, anular con motivo | OK | t23/t24 |
-| Cuenta del médico | Pago mayor que lo que debe | Falla menor (FUN-08) | t23 |
-| Cuenta del médico | Nombre parecido ("Dr Prueba A") crea otra cuenta | Falla (FUN-21) | t23/t24 |
-| Liquidación | Semana: módulos, insumos +26 %, "para revisar" | OK | t25, captura 17 |
-| Liquidación | Envío por mail / PDF / importación desde Excel | No probado (sin SMTP; el PDF no se abrió) | — |
-| Dirección | Clave incorrecta / correcta, abre en el mes actual | OK | t27, captura 19 |
-| Dirección | Generar código de médico (pide la clave de Dirección) | OK; sin confirmación (FUN-22) | t27 |
-| Portal /medico | Código incorrecto, código en minúsculas y sin guion, ve solo lo suyo | OK | t28, captura 20 |
-| Movimientos | Filtros por usuario, proveedor, tipo y fecha | OK (se ven); sin búsqueda por texto | t30, captura 22 |
-| Montos para revisar | Marca montos chicos y precios 5× | OK; no marca los ingresos que heredaron el precio malo | t43, captura 26 |
-| Sin conexión | Cola local, aviso y sincronización al volver | OK | t32, captura 23 |
-| Sin conexión | Recargar sin señal (service worker) (B17) | OK (corregido) | t32, captura 24 |
-| Barrido de pantallas | 31 pantallas × 6 usuarios sin "false/NaN/undefined" ni errores JS | OK (con datos válidos) | t38 |
-| Sueldos y aguinaldos, Importar Excel de Caja, Stock para el balance, Reportes, lectura de factura con IA o QR, Dirección (pestañas internas y carga de datos) | — | **No probado** | — |
+- Envío real de mails y de facturas a Xubio, lectura de facturas con IA o QR, lectura de Treelan: no hay claves y está prohibido salir de 127.0.0.1. Solo se probó el botón de Xubio sin claves.
+- "Conteo del día": está apagado en el código (`CONTEO_CIEGO=false`, `public/app.html:1417`). No hay pantalla que probar.
+- Importación de la planilla de sueldos con un Excel verdadero del estudio (no hay modelo sintético del formato). Solo se probaron archivos inválidos.
+- Celulares reales (iOS/Android), impresión de PDF y uso de varios días. La prueba corrió a las 23 h de Buenos Aires, cerca del cambio de día.
+- Búsquedas y listados largos (FUN-19) y el alta de producto (FUN-20) no se volvieron a probar; para FUN-20 ver STK2-14 del informe de farmacia.
+- Las reglas de cobro (módulos, IVA de plástica, +26 %) no se juzgan acá: se verificó que los números coincidan entre pantallas.
+- No se probó cada formulario con doble toque. La lista de los probados está en "Doble toque" más abajo.
 
-### Lo que NO pude auditar
-- Envío de mails (sin SMTP), lectura de facturas con IA (sin clave) y por QR (sin imagen real), y la importación de Excel de Caja y de la liquidación.
-- Sueldos, aguinaldos y adelantos en cuotas; Stock para el balance; Reportes; las pestañas internas de Dirección (break-even, simulador, etc.). Solo entré y miré el Semáforo.
-- El comportamiento en celulares reales (iOS/Android) y con varios días de uso: los datos son de un solo día.
-- Las reglas de negocio de cobro (módulos, IVA de plástica, +26 %): verifiqué que los números sean coherentes entre pantallas, no que la regla sea la correcta.
+## Estado de los hallazgos de la auditoría anterior
 
-## Hallazgos (ordenados por gravedad)
+| ID anterior | Estado | Evidencia en una línea |
+|---|---|---|
+| FUN-01 cirugía sin fecha traba el Inicio | PARCIAL | El formulario ya dice "Falta la fecha de la cirugía" (corrida1_t02). Pero un registro sin fecha que ya exista sigue tirando el Inicio de Agustina y Juan: "Invalid time value" (t13, captura 03). Ver QA2-04. |
+| FUN-02 borrador viejo pisa y reabre una cirugía cerrada | SIGUE | t14: con usuarios personales, `cerrada` → `consumo`, lo usado 3 → 1. Ver QA2-01. |
+| FUN-03 anular factura con pagos | CORREGIDO | corrida1_t08: "Esta factura tiene 1 pago(s) por $ 200.000. Primero anulá esos pagos…", no se anuló. |
+| FUN-04 caja: mismo día del arqueo y pases sin control | PARCIAL | Salidas y entradas ya avisan (corrida1_t09). El pase del mismo día sigue sumando al banco sin restar de la caja, y un pase de $ 9.000.000 dejó la caja en $ −8.000.000 sin aviso. Ver QA2-10. |
+| FUN-05 factura repetida | CORREGIDO con reserva | Pide confirmar (corrida1_t07). Un doble toque la guarda igual (t22) y dos facturas sin número entran sin aviso. Ver QA2-03. |
+| FUN-06 permisos solo en pantalla | PARCIAL | Con usuario propio el servidor rechazó salida de caja, pago, factura, precio de módulo y cierre desde circulante, otra circulante y solo lectura (t14: "guardó en base: 0"). Con la clave del equipo no hay restricción, y el stock no se controla por perfil (t15c; ver STK2-02). |
+| FUN-07 cantidades "1.000" y "10abc" | CORREGIDO | "1.000" → 1000 en cirugía, ingreso y mínimo; "10abc" rechazado en ingreso (corrida1_t02, t04, t19). |
+| FUN-08 pago mayor que la deuda | CORREGIDO con reserva | Proveedor y médico piden confirmar (corrida1_t08, t12d). Un doble toque lo guarda (t22). |
+| FUN-09 precio mal confirmado se propaga | SIGUE | corrida1_t04: tras confirmar $ 4,09 el costo del producto pasó a $ 4,09. |
+| FUN-10 cantidad 0, negativa o texto en la cirugía | SIGUE | corrida1_t02: "0", "-3", "abc", "10abc" se ignoran en silencio y queda la cantidad anterior. |
+| FUN-11 baja mayor que el stock | SIGUE | corrida1_t04: baja de 99.999 → stock −98.980,5, "Registrado". |
+| FUN-12 recepción de más, texto ignorado, recibir antes de pedir | SIGUE | corrida1_t06b: 25 de 20 y 1.000 de 5 aceptados; campos de recepción visibles antes de "pedida". |
+| FUN-13 vencimiento pasado o sin lote | SIGUE | corrida1_t04: vence 01/01/2020 → "Ingreso guardado". |
+| FUN-14 anular OC recibida en parte | SIGUE | corrida1_t06b: los 3 renglones vuelven a "pendiente" y los 2 ingresos siguen vivos. |
+| FUN-15 "volvió" mayor que lo entregado | SIGUE | corrida1_t02: volvió 10 de 4 entregados → "Cerrada con 1 diferencia(s)". |
+| FUN-16 número de OC renumerado en silencio | CORREGIDO | El número lo pone el servidor: "OC-0001 armada" (corrida1_t06) y una orden enviada como OC-9999 quedó OC-0001 (t13). |
+| FUN-17 fechas futuras o raras | SIGUE | Cirugía 2031 (corrida1_t02), factura 2099 y factura sin fecha (corrida1_t07), cargo del médico 01/01/2031 (t12c). |
+| FUN-18 mensajes que confunden | PARCIAL | Mejoraron los de montos. Quedan los de QA2-18. |
+| FUN-19 búsqueda y listados | NO VERIFICADO | No se volvió a probar. |
+| FUN-20 alta de producto | NO VERIFICADO | No se probó acá; STK2-14 lo da como pendiente. |
+| FUN-21 médicos con nombre parecido | PARCIAL | Cirugía y Caja piden confirmar (corrida1_t03, t09, t12). No avisan "Cambiar a quién se le cobra" ni las importaciones. Ver QA2-11. |
+| FUN-22 generar código del médico anula el anterior sin confirmar | SIGUE | t17: un toque generó un código nuevo y el anterior dio "Código incorrecto". |
 
-### FUN-01 — Una cirugía guardada sin fecha traba el Inicio de Administración y Dirección
+Cuenta: 5 corregidos (2 con reserva), 5 parciales, 10 siguen, 2 no verificados.
+
+## Lo que se probó y anduvo bien
+
+| Función | Resultado comprobado | Evidencia |
+|---|---|---|
+| Ingreso por perfil con usuario propio | Cada perfil ve solo sus pestañas; el usuario queda fijo; clave de otra persona → "Usuario o clave incorrectos" | t11b |
+| Apagar la clave del equipo (con claves ya repartidas) | Pide 2 toques; las sesiones con clave del equipo salen a `/login` en segundos; las personales siguen | t11b |
+| Permisos de plata en el servidor | 11 intentos forzados desde perfiles sin permiso: 0 guardados, todos anotados como "rechazado" | t14 |
+| Registros apartados | Franja roja "1 registro(s) no se pudieron guardar"; al tocar explica el motivo (permiso u "otra persona lo cambió antes") | t14b |
+| Sin conexión | 2 cirugías cargadas sin wifi quedaron en cola, sobrevivieron al cierre de la app y se enviaron una sola vez; la recarga sin wifi abre con los 34 registros | t15, t15b |
+| Cierre de semana y ajustes | Cierra con 2 toques; el cambio posterior aparece como ajuste en la próxima semana abierta y queda absorbido al cerrarla; reabrir exige motivo | t12c |
+| Cuenta del médico | Cargos y pagos validan vacío, texto, negativos y fecha; el doble toque registró un solo pago; el saldo del portal coincide con el de administración ($ 4.953.756,50) | t12d, t17 |
+| Portal del médico | Recibe solo sus registros (tipos `cx`, `mcargo`, `mcobro`, un solo médico); un pago forzado desde el portal fue rechazado | t17 |
+| Padrón de proveedores | Valida nombre, repetidos, CUIT de 11 dígitos y CUIT ya usado; el proveedor nuevo aparece en Factura e Ingreso | t16 |
+| Xubio sin claves | "Falta configurar Xubio en Render…", 0 registros, ningún pedido a direcciones externas | t16 |
+| Importar Caja | Marca monto vacío, negativo y dólares sin cotización; doble toque no duplica; reimportar el mismo archivo da "6 ya estaban cargados" | t18 |
+| Barrido de pantallas con datos normales | 22 pantallas × 6 perfiles, 9 pestañas de Caja y 10 de Dirección: 0 errores | t13_barrido_limpio |
+
+**Doble toque probado sin duplicar:** cerrar cirugía, ingreso, armar orden, marcar pedida, recepción, pago a proveedor, salida de caja, importar caja, cerrar y reabrir semana, cobro a otra cuenta, pago del médico, guardar proveedor, pagar facturas, guardar kit, unir cuentas, cargar historial, ficha del médico en el portal, generar clave, cirugía sin conexión. **Con problema:** aprobar mínimo (QA2-14) y todas las confirmaciones de "tocá de nuevo" (QA2-03).
+
+**Médico parecido probado:** avisa en cirugía, en canasto compartido y en Caja › Entrada. No avisa en "Cambiar a quién se le cobra", en Importar Caja ni en Cargar historial (QA2-11).
+
+## Hallazgos actuales (ordenados por gravedad)
+
+### QA2-01 — Una cirugía cerrada se reabre y se pisa desde otro celular que tenía la carga abierta
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-01 |
 | Agente | qa |
-| Módulo | Cirugía → Inicio (saldos vencidos) |
+| Módulo | Cirugía › Cargar lo usado |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (el campo de fecha se puede borrar, y en el celular hay botón "Borrar") |
-| Descripción | Cirugía no valida la fecha. Un registro `t:"cx"` con `fecha:""` hace que `vencidos()` llame a `semFin("")`, que tira `RangeError: Invalid time value`. Se cae todo el `render()` del Inicio para cualquier usuario que vea saldos vencidos (Agustina y Juan). Al elegir el usuario, la pantalla se queda en "¿Quién sos?". |
-| Evidencia | t44: Brenda guarda con la fecha vacía → "Cirugía guardada. El stock ya se descontó." En la base: `fecha=""`. t46: `render inicio -> ERROR: Invalid time value at semFin (…:1018) at vencidos (…:556)` para Agustina y Juan; Paula y Johana, OK. t47: Agustina ve "¿Quién sos?" con las pestañas activas; tocando "Caja" puede seguir. Después de que Paula anula la cirugía, el Inicio de Agustina vuelve a funcionar. Capturas `28-inicio-agustina-con-cirugia-sin-fecha.png` y `29-agustina-bloqueada-por-cirugia-sin-fecha.png`. Además, esa cirugía queda "Sin fecha" en la cuenta del médico (captura 27) y fuera de toda liquidación semanal. |
-| Archivo y ubicación | public/app.html:1644 (`hdr={fecha:d.fecha…}` sin validar), :1017 (`semFin`), :552-556 (`vencidos`) |
-| Pasos para reproducir | 1) Brenda › Cirugía › Cargar sin entrega previa. 2) Borrar la fecha, poner cirujano e insumo y guardar. 3) Entrar como Agustina. |
-| Resultado esperado | "Falta la fecha" y no se guarda. Ningún dato debería poder romper el Inicio. |
-| Resultado observado | Se guarda. A Agustina y Juan no les abre el Inicio, y la cirugía no entra en ninguna liquidación. |
-| Impacto operativo | Administración y dirección se quedan sin pantalla de inicio hasta que alguien encuentre y anule el registro. El "por qué" no es visible. |
-| Impacto económico | La cirugía sin fecha no aparece en la liquidación semanal: módulo de $ 598.000 sin cobrar. |
-| Solución propuesta | Validar `fecha` en `cxsave` (todos los pasos) y en `pagosave`. En `semFin`/`semDe`, devolver "" si la fecha no es válida, y envolver los bloques del Inicio en try/catch para que un dato malo no tire la pantalla entera. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir t44/t46: debe aparecer "Falta la fecha" y `render()` del Inicio de Agustina, sin error. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P1 alto |
+| Probabilidad | Media. Pasa cuando dos personas abren la misma cirugía y una guarda tarde. |
+| Descripción | "Cargar lo usado" queda abierto como borrador en el celular. Si otra persona carga lo usado y farmacia cierra, quien tenía el borrador todavía puede guardar. El guardado cambia el estado a "consumo" y reemplaza lo usado. El control de versión del servidor solo lo frena si ese celular todavía no recibió el cambio; si ya sincronizó (5 segundos), pasa. |
+| Evidencia concreta | t14: Paula carga 3 y Johana cierra → `cerrada\|[[68, 3, 800, 0, 1]]\|Paula`. Otra circulante espera 7 s y guarda su borrador (1) → aviso "Consumo guardado. Falta que farmacia cierre con la devolución." → base `consumo\|[[68, 1, 800, 0, 3]]\|Otra circulante`; historial `set:Johana > update:Paula > update:Johana > update:Otra circulante`. Sin esperar, el servidor lo rechazó (409). |
+| Archivo y ubicación | public/app.html:1771 (`cxsave` no mira el estado actual del registro) |
+| Pasos para reproducir | 1) Johana entrega un canasto. 2) Otra circulante abre "Cargar lo usado" y lo deja. 3) Paula carga lo usado y Johana cierra. 4) Otra circulante espera unos segundos y toca Guardar. |
+| Resultado esperado | "Esta cirugía ya fue cerrada por Johana. Si hay que corregir, usá Corregir." No se guarda. |
+| Resultado observado | Se guarda. La cirugía vuelve a "falta cerrar", se pierde la devolución contada y cambia lo que se cobra. |
+| Impacto operativo | Farmacia tiene que cerrar de nuevo una cirugía que ya había cerrado, sin saber por qué. El stock se recalcula con datos distintos. |
+| Impacto económico | Cambia lo usado y, con eso, lo que se cobra fuera del módulo. En el caso probado la diferencia fue chica; con insumos caros puede ser de cientos de miles de pesos por cirugía. |
+| Solución propuesta | En `cxsave`, releer el registro antes de guardar: si está `cerrada` o si `cons.ts` cambió desde que se abrió el borrador, no guardar y avisar. En el servidor, rechazar un `update` que cambie `estado` de `cerrada` a `consumo` salvo corrección. |
+| Complejidad (horas) | 3-4 |
+| Verificación de la corrección | Repetir `t14_roles.js`: en las dos variantes la base debe quedar `cerrada` con lo usado de Paula. |
+| Estado vs auditoría anterior | Sigue (FUN-02). Coincide con STK2-01. |
 
-### FUN-02 — Un borrador viejo de "Cargar lo usado" pisa el consumo de otra persona y reabre una cirugía cerrada
+### QA2-02 — "Apagar la clave del equipo" deja a todos afuera si nadie tiene clave personal
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-02 |
 | Agente | qa |
-| Módulo | Cirugía (paso 2 y paso 3) |
+| Módulo | Más › Usuarios y permisos |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (varios celulares abiertos en el quirófano; el borrador queda guardado en `fq_cx`) |
-| Descripción | Al guardar el paso "cons" se hace `updDoc` con `estado:"consumo"` sin verificar el estado actual ni quién cargó antes. Si alguien tenía la carga abierta desde antes, al guardar: a) reemplaza lo que cargó otra persona; b) si farmacia ya la cerró, la vuelve a "Falta cerrar" y deja la devolución vieja con lo usado nuevo. |
-| Evidencia | t06: Otra circulante guarda guantes = 2. Johana, con la carga abierta antes, guarda 4: la base queda con `items [68,4]` y `cons.por=Johana`, sin aviso. El historial muestra los dos `update`. t09: Juan abre la carga, Otra la guarda, Brenda cierra (`estado=cerrada, dev=[[68,1]]`), Juan guarda su borrador → `estado=consumo`, `items [68,3]`, `dev [[68,1]]`, y la cirugía vuelve a "ABIERTAS". |
-| Archivo y ubicación | public/app.html:1656-1658 (`if(paso==="cons"){ updDoc(… estado:"consumo" …)`), :1598 (`cxcons`) |
-| Pasos para reproducir | 1) Brenda entrega un canasto. 2) Juan y Otra circulante tocan "Cargar lo usado". 3) Otra guarda. 4) Brenda cierra. 5) Juan cambia una cantidad y guarda. |
-| Resultado esperado | Bloquear o avisar: "Esta cirugía ya la cargó Otra circulante / ya está cerrada. ¿Querés ver lo cargado?". |
-| Resultado observado | Se pisa en silencio y una cirugía cerrada se reabre con datos inconsistentes. |
-| Impacto operativo | Consumos perdidos, cierres que hay que rehacer y diferencias de stock sin explicación. |
-| Impacto económico | Cambia lo que se factura al médico (insumos fuera del módulo) y el stock. |
-| Solución propuesta | En `cxsave` paso "cons": releer `S.mov` y rechazar si `m.estado!=="entregada"` (o si `m.cons` cambió desde que se abrió el borrador). Guardar `consTs` al abrir y comparar. Al reabrir la app, descartar borradores de cirugías que ya no están "entregada". |
-| Complejidad | Baja (2-3 h) |
-| Verificación de la corrección | Repetir t06/t09: el segundo guardado debe dar un aviso, y en la base `estado` debe seguir en "cerrada". |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P1 alto |
+| Probabilidad | Media. Es un botón rojo a la vista y la pantalla no lo impide. Pasa una sola vez, pero ese día nadie trabaja. |
+| Descripción | El botón apaga la clave del equipo sin revisar que exista al menos un usuario de Dirección con clave personal. Si se toca antes de generar las claves, no queda ninguna forma de entrar. No hay pantalla ni variable de entorno para volver atrás: solo cambiar a mano el valor `clave_comun` en la base. |
+| Evidencia concreta | t21: "usuarios con clave personal: 0 · Faltan claves para 7 usuario(s)". 2 toques → "Listo." → `clave_comun = false`. Juan queda en `/login`. Intentos: sin usuario + clave del equipo → 401 "Escribí tu usuario y tu clave."; Juan + clave del equipo → 401; Juan + clave de Dirección → 401. Sesiones: 0. |
+| Archivo y ubicación | server.js:688-690 (acción `clave-comun` sin control); public/app.html:1712 (solo pide 2 toques) |
+| Pasos para reproducir | 1) Entrar con la clave del equipo como Juan. 2) Más › Dirección, poner la clave. 3) Más › Usuarios y permisos › "Apagar la clave del equipo", 2 toques. |
+| Resultado esperado | "Primero generá tu clave personal y probala." El servidor no debería apagarla si no hay un usuario de Dirección activo con clave y con una sesión iniciada. |
+| Resultado observado | Se apaga. Nadie puede entrar. |
+| Impacto operativo | Quirófano, farmacia y administración sin sistema hasta que alguien con acceso técnico a la base lo revierta. |
+| Impacto económico | Un día de trabajo en papel y la recarga posterior. Sin pérdida de datos. |
+| Solución propuesta | En el servidor: rechazar el apagado si quien lo pide entró con la clave del equipo, o si no hay al menos un perfil `dir` activo con clave. Agregar una salida de emergencia documentada (variable `CLAVE_COMUN=on` en Render). |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | Repetir `t21_bloqueo.js`: debe responder con un mensaje y `clave_comun` debe seguir en `true`. |
+| Estado vs auditoría anterior | Nuevo (función agregada en el PR 43) |
 
-### FUN-03 — Al anular una factura ya pagada, el pago sigue vivo: baja el banco pero no figura con el proveedor
+### QA2-03 — Un doble toque rápido se saltea todas las confirmaciones de "tocá de nuevo"
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-03 |
 | Agente | qa |
-| Módulo | Compras › Facturas y pagos / Caja |
+| Módulo | Facturas, pagos, caja, cierre de semana, usuarios (todas las confirmaciones) |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media |
-| Descripción | `anular` sobre una factura marca solo la factura. Sus pagos (`t:"pago"`) quedan activos: `facPagado` ya no los cuenta para el proveedor, pero `ctaMovs` los sigue restando de la cuenta (Banco Galicia) y de "salió en pesos". El pago queda huérfano. |
-| Evidencia | t29: factura A-0001-00000002 con un pago de $ 50.000. Antes: Atramat facturado $ 519.365 / pagos $ 50.000. Después de anular la factura: el pago en la base sigue `50000|f` (sin anular), el proveedor dice "pagado $ 0" y la Caja sigue mostrando "Pago a proveedor de farmacia … Atramat −$ 50.000". t34: Banco Galicia $ 450.000 = 500.000 − 50.000 del pago huérfano. Captura `21-caja-pago-de-factura-anulada.png`. |
-| Archivo y ubicación | public/app.html:1886-1893 (`anular`), :769 (`facPagado`), :2077-2081 (`ctaMovs`) |
-| Pasos para reproducir | Agustina: cargar una factura, registrar un pago y anular la factura con motivo. Mirar el saldo con el proveedor y Caja › Saldos. |
-| Resultado esperado | No dejar anular una factura con pagos ("Primero anulá los pagos") o anular los pagos juntos, con el mismo motivo. |
-| Resultado observado | El pago queda contado en la caja y el banco, pero no en el saldo con el proveedor. |
-| Impacto operativo | La conciliación banco/proveedor no cierra y no hay pista visible del motivo. |
-| Impacto económico | Plata pagada que "desaparece" del saldo con el proveedor: riesgo de pagar dos veces o de reclamar mal. |
-| Solución propuesta | En `anular`, si `m.t==="fac"` y `facPagado(m)>0`: bloquear con un mensaje, o anular en cascada los `pago` con `fac===m.id` (como ya se hace con los `ped` al anular una OC). |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir t29: o no deja anular, o el pago queda con `anul` y Banco Galicia vuelve a $ 500.000. |
-| Estado vs auditoría previa / PR abierto | Nuevo. Relacionado con "el pago a proveedor no se anula por separado" (Tester T7): hoy se puede anular desde Movimientos, pero no desde la hoja de la factura. |
+| Gravedad | P2 medio |
+| Probabilidad | Alta. El doble toque es justamente el gesto que estas confirmaciones quieren frenar. |
+| Descripción | Las confirmaciones nuevas (factura repetida, pago mayor que la deuda, monto chico, precio muy distinto, cerrar semana, apagar la clave) funcionan así: el primer toque muestra el aviso y el segundo guarda. No hay espera mínima entre los dos. Un doble toque hace las dos cosas en un gesto y la persona no llega a leer el aviso. |
+| Evidencia concreta | t22: factura 1-1 de Atramat ya cargada; un toque → "Ya hay una factura 00001-00000001… tocá Guardar de nuevo", guardadas 0. Doble toque → guardadas 1 (repetida). Factura de "85,43" con doble toque → "Factura guardada" ($ 85,43). Pago de $ 900.000 sobre factura de $ 250.000 con doble toque → "Pago registrado", pagos guardados 1. |
+| Archivo y ubicación | public/app.html:1672 (`dosVeces`), :1679 (`okChico`), :482 (`confirmar`) |
+| Pasos para reproducir | Cargar una factura con el mismo proveedor y número que una existente y tocar Guardar dos veces seguidas. |
+| Resultado esperado | El segundo toque dentro de 1 segundo no debería contar como confirmación. |
+| Resultado observado | Guarda sin que se lea el aviso. |
+| Impacto operativo | Las protecciones de FUN-05 y FUN-08 quedan anuladas justo en el caso que querían cubrir. |
+| Impacto económico | Factura duplicada: se le "debe" dos veces al proveedor. Pago de más: saldo falso con el proveedor o el médico. |
+| Solución propuesta | En `dosVeces`, `okChico` y `confirmar`, guardar la hora del primer toque y aceptar el segundo recién después de 800-1000 ms. Mejor todavía: una hoja de confirmación con botón aparte. |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | `t22_doble_confirma.js`: los tres casos con doble toque deben dar 0 guardados. |
+| Estado vs auditoría anterior | Nuevo (debilita la corrección de FUN-05 y FUN-08) |
 
-### FUN-04 — Caja: lo cargado con la misma fecha del último arqueo no cuenta en el saldo; los pases no controlan el saldo
+### QA2-04 — Un solo registro incompleto deja sin pantalla a Compras, al Inicio o a Control de stock
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-04 |
 | Agente | qa |
-| Módulo | Caja › Saldos y arqueo / Pase entre cuentas |
+| Módulo | Inicio, Compras, Control de stock, Farmacia, Reportes, Stock |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Alta (es normal arquear y seguir cargando el mismo día) |
-| Descripción | `ctaSaldo` suma solo los movimientos con fecha **posterior** al último arqueo (`x.f > a.fecha`). Todo lo que se carga después del arqueo con la fecha de hoy se ignora en esa cuenta. En un pase, la cuenta de destino (sin arqueo) sí lo suma: aparece plata que no existe. Tampoco se avisa cuando un pase o una salida dejan la cuenta en negativo. |
-| Evidencia | t35: arqueo inicial de $ 20.000 y luego uno de $ 19.500 ("faltan $ 500", correcto). Después, un pase de "1.000.000" desde la Caja en pesos → "Pase guardado.". Saldos: Caja en pesos **$ 19.500** (no bajó), Banco Galicia **$ 1.450.000** (subió). t36: una salida en efectivo de $ 5.000 con fecha de hoy → la Caja en pesos sigue en $ 19.500. Captura `25-caja-saldos-arqueo.png`. |
-| Archivo y ubicación | public/app.html:2084 (`ctaSaldo`), :2243 (esperado del arqueo), :2246-2248 (`transf` sin control de saldo) |
-| Pasos para reproducir | Agustina › Caja › Saldos y arqueo: arqueo de hoy; después, un pase o una salida en efectivo con fecha de hoy; mirar los saldos. |
-| Resultado esperado | El arqueo es una foto a una hora: lo cargado después (por `ts`) debe sumar. Un pase debe mover la misma plata en las dos cuentas, y avisar si deja saldo negativo. |
-| Resultado observado | La caja no baja, el banco sube y el total de las cuentas aumenta $ 1.000.000. |
-| Impacto operativo | Los arqueos siguientes dan diferencias falsas y la caja deja de ser confiable. |
-| Impacto económico | Saldos de caja y banco inflados o desinflados por el monto de lo cargado ese día. |
-| Solución propuesta | Comparar por fecha y, en el mismo día, por `ts` (`x.f > a.fecha \|\| (x.f===a.fecha && x.m.ts > a.ts)`), igual en el esperado del arqueo. En `transf` y `cajaegr` efectivo, avisar si deja la cuenta por debajo de 0. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Repetir t35/t36: la Caja en pesos debe bajar a −980.500 (con aviso) y luego a −985.500. |
-| Estado vs auditoría previa / PR abierto | Nuevo (la funcionalidad de saldos y arqueo es del PR #36, posterior a la auditoría) |
+| Gravedad | P2 medio |
+| Probabilidad | Baja por pantalla normal; media si se suman importaciones, versiones viejas en un celular y la clave del equipo. En esta auditoría apareció por una importación hecha desde la pantalla (QA2-05). |
+| Descripción | Ahora, cuando una pantalla falla, la app muestra "No se pudo mostrar esta pantalla… Avisale a Juan con este texto" en vez de quedar en blanco. Es una mejora. Pero la pantalla entera sigue sin poder usarse, para todos, hasta que alguien encuentre el registro. Y el servidor, en su modo por defecto (`VALIDACION=registrar`), guarda esos registros igual. |
+| Evidencia concreta | t13_registros_raros: cirugía con fecha vacía → Inicio de Juan y de Agustina: "Invalid time value" (captura 03). Cirugía sin lista de insumos → Control de stock, Farmacia y Reportes: "m.items is not iterable". Orden sin renglones → Compras (Lista y Órdenes) para todos los perfiles: "Cannot read properties of undefined (reading 'map')" (captura 04). Ingreso con cantidad "cinco" → stock del producto "NaN" en Inicio, Stock, Movimientos y Mínimo. El servidor guardó 26 de 27 registros incompletos. |
+| Archivo y ubicación | public/app.html:582 (`vencidos`), :825 (`vLista`), :1445 (`anomalos`), :1382 (`vFarm`), :1399 (`vRep`); validar.js (no cubre `oc` ni `items` de `cx`); server.js (modo por defecto "registrar") |
+| Pasos para reproducir | `node t13_barrido.js raros` (siembra con la clave del equipo) y después `node t13c_culpables.js`. |
+| Resultado esperado | El registro malo se saltea y se lista aparte ("1 registro con datos incompletos"); el resto de la pantalla funciona. El servidor lo rechaza. |
+| Resultado observado | Pantalla completa caída para todos los que la usan. |
+| Impacto operativo | Farmacia sin Compras, o administración y dirección sin Inicio, hasta que alguien técnico anule el registro. |
+| Impacto económico | Indirecto: horas sin poder pedir o recibir mercadería. |
+| Solución propuesta | 1) Filtrar al leer: descartar de los cálculos los registros sin los campos mínimos y mostrarlos en una lista "para revisar". 2) Pasar a `VALIDACION=rechazar` y agregar reglas para `oc.lines` y `cx.items`. 3) Proteger cada bloque del Inicio por separado. |
+| Complejidad (horas) | 6-8 |
+| Verificación de la corrección | `t13_barrido.js raros` debe dar 0 pantallas con "Avisale a Juan" y 0 "NaN". |
+| Estado vs auditoría anterior | Sigue en parte (FUN-01). Relacionado con DAT2-03 y STK2-16. |
 
-### FUN-05 — Se puede cargar dos veces la misma factura (mismo proveedor y número)
+### QA2-05 — Las importaciones cargan fechas imposibles y montos mal leídos
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-05 |
 | Agente | qa |
-| Módulo | Compras › Facturas y pagos |
+| Módulo | Caja › Importar Excel; Cuenta de cada médico › Cargar historial |
 | Tipo | Error comprobado |
-| Gravedad | P1 Alto |
-| Probabilidad | Media (dos personas, o la misma con dudas de si se guardó; ahora también al leer la factura con foto/QR) |
-| Descripción | `facsave` no busca otra factura vigente con el mismo `prov` + `nro`. |
-| Evidencia | t18: Atramat "A-0001-00000001" con "$ 250.000,50" → guardada; de nuevo con "250.000,50" → "Factura guardada." En la base hay 2 filas idénticas `Atramat\|A-0001-00000001\|250000.5`. El saldo con Atramat pasa a $ 519.365 y Caja › "Pagar facturas (3)" ofrece las dos. Captura `14-facturas.png`. |
-| Archivo y ubicación | public/app.html:1870-1879 (`facsave`) |
-| Pasos para reproducir | Agustina: cargar la misma factura (proveedor y número) dos veces. |
-| Resultado esperado | "Ya está cargada la factura A-0001-00000001 de Atramat (12/12/26, $ 250.000,50)". No se guarda, o se pide confirmar. |
-| Resultado observado | Se guarda duplicada en silencio. |
-| Impacto operativo | Saldo con el proveedor inflado y riesgo de pagarla dos veces desde "Pagar facturas". |
-| Impacto económico | Pago doble de una factura (el monto entero de la factura). |
-| Solución propuesta | Antes de `addDoc`, buscar en `vivos("fac")` el mismo proveedor y número normalizado (sin espacios ni ceros a la izquierda). Si el número está vacío, avisar si coinciden proveedor, fecha y total. |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Repetir t18: la segunda carga debe dar el aviso, y la base debe seguir con 1 fila. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Media. Un error de tipeo en una fecha del Excel alcanza. |
+| Descripción | Importar Caja no valida que la fecha exista: "32/13/2026" se muestra en la revisión sin marca de error y se guarda como `2026-13-32`. Ese movimiento no aparece en ningún mes. Cargar historial acepta la fecha como texto libre ("03/11/2026") y lee "598.000" como 598; la fecha mal escrita tiró el Inicio de Juan y de Agustina. |
+| Evidencia concreta | t18: revisión "Fila 4 · Salida · X · 32/13/26 · Fecha mala · $ 100" dentro de "6 para cargar"; en base `egr\|X\|100\|2026-13-32`. t18b: aparece en noviembre, diciembre y enero: no, no, no. Historial: `h-qa-2\|mhist\|03/11/2026` y `h-qa-3 … mod 598`; "Inicio de Juan tras el historial: ROTO… Invalid time value". En la cuenta: "undefined/undefined//11/2026". |
+| Archivo y ubicación | public/app.html:2351 (`impFecha`), :2355 (`impParse`), :1882 y :1896 (`histimp`: `ok(c)` solo pide que haya fecha; `+c.mod`) |
+| Pasos para reproducir | Caja › Importar Excel con `/tmp/audit2/qa/imp/caja.csv` (lo arma `t18_import.js`). Como Juan, Cuenta de cada médico › Cargar historial con `hist.json`. |
+| Resultado esperado | Fila marcada "Revisar: fecha" y no se carga. En el historial, registro salteado y contado como error. |
+| Resultado observado | Se cargan. Uno queda invisible; el otro rompe el Inicio. |
+| Impacto operativo | Un gasto que no figura en ningún mes; Inicio caído hasta borrar el registro. |
+| Impacto económico | El movimiento invisible descuadra la caja por su monto. Un módulo de $ 598.000 cargado como $ 598 es deuda que no se cobra. |
+| Solución propuesta | Validar la fecha armada con `Date` y rango de años razonable en `impFecha`. En `histimp`, exigir fecha `AAAA-MM-DD` y montos numéricos; informar cuántos se saltearon y por qué. |
+| Complejidad (horas) | 2-3 |
+| Verificación de la corrección | `t18_import.js`: la fila 4 debe figurar en "con errores" y `h-qa-2`/`h-qa-3` no deben guardarse. |
+| Estado vs auditoría anterior | Nuevo (las importaciones no se habían auditado) |
 
-### FUN-06 — Los permisos existen solo en la pantalla: el usuario "solo ver" puede grabar en la base
+### QA2-06 — Crear un usuario con el mismo nombre en otra mayúscula bloquea el ingreso del original
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-06 |
 | Agente | qa |
-| Módulo | Permisos (todos los módulos) |
-| Tipo | Vulnerabilidad confirmada |
-| Gravedad | P1 Alto |
-| Probabilidad | Baja-Media (hace falta tener la clave común y usar la consola del navegador o un script) |
-| Descripción | `can()` y `PERM` se aplican solo en el navegador. `/api/write` acepta cualquier operación de cualquiera que tenga la cookie `fq`, sin saber qué usuario es. |
-| Evidencia | t40: con el usuario "Directores (solo ver)", `fetch('/api/write', {ops:[{op:'set',col:'mov',id:'qa-dirv-test',data:{t:'egr',monto:1,…}}]})` → **200**, y en la base `count=1`. La salida apareció en Caja como "Cargó Directores (solo ver)". Después la anulé con Juan ("QA: registro de prueba de permisos"). |
-| Archivo y ubicación | public/app.html:456-462 (`PERM`, `can`); server.js:268-292 (`/api/write` sin control de usuario ni de tipo) |
-| Pasos para reproducir | Entrar con la clave común, elegir "Directores (solo ver)" y ejecutar el `fetch` anterior en la consola. |
-| Resultado esperado | El servidor rechaza escrituras de un perfil de solo lectura (y anulaciones de registros ajenos, etc.). |
-| Resultado observado | Se graba. |
-| Impacto operativo | Cualquiera con la clave puede cambiar caja, cuentas de médicos o stock, y firmar con otro nombre (`por` lo arma el cliente). |
-| Impacto económico | Potencialmente alto (manipular pagos o cuentas), sin forma de atribuir la autoría. |
-| Solución propuesta | Que lo evalúe el agente de seguridad. Mínimo: identificar al usuario en el servidor (PIN por usuario o cookie firmada con el usuario) y validar en `/api/write` el tipo `t` contra un PERM del servidor; `por` y `ts` los pone el servidor. |
-| Complejidad | Media-Alta (8-16 h) |
-| Verificación de la corrección | Repetir t40: la respuesta debe ser 403 y no debe aparecer ninguna fila. |
-| Estado vs auditoría previa / PR abierto | Ya conocido como diseño ("sin PIN" figuraba como opinión en 7-revision-cruzada §5). Lo dejo como vulnerabilidad comprobada. |
-
-### FUN-07 — Las cantidades con punto de miles se leen como decimales ("1.000" → 1) y se aceptan textos ("10abc" → 10)
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Ingreso de mercadería, Compras (faltante y recepción), Stock mínimo, Cirugía, Ajustes |
+| Módulo | Más › Usuarios y permisos; ingreso |
 | Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja-Media (los ingresos de 1.000 unidades son raros, pero posibles con jeringas, agujas o gasas) |
-| Descripción | Los montos ya usan `pm()`, pero las cantidades siguen con `pf()` = `parseFloat(v.replace(",","."))`: el punto queda como decimal y la basura del final se ignora. |
-| Evidencia | t10: ingreso "1.000" → base `cant=1`, aviso "Ingreso guardado."; "10abc" → `cant=10`. t12: faltante "1.000" → `cant=1`. t37: mínimo "1.000" → `{"51": 1}`. t04: en la cirugía, "1.000" → `q=1`. |
-| Archivo y ubicación | public/app.html:1545 (`pf`), :1678 (`ingsave`), :1695 (`pedadd`), :1698 (`minok`), :1849 (`ocrec`), :2324 (cantidad de la cirugía) |
-| Pasos para reproducir | Más › Ingreso de mercadería › un producto, cantidad "1.000", guardar. Mirar el stock. |
-| Resultado esperado | Interpretar "1.000" como mil (o rechazarlo pidiendo "escribí 1000") y rechazar "10abc". Mostrar debajo "Se guarda: 1.000 unidades". |
-| Resultado observado | Entra 1 unidad, sin aviso. |
-| Impacto operativo | Stock 999 unidades más bajo que el real, faltantes automáticos falsos y pedidos de más. |
-| Impacto económico | Medio: compras innecesarias y valorización de stock errónea. |
-| Solución propuesta | `pq()` para cantidades: el mismo criterio que `pm()` (punto + 3 cifras = miles), regex estricta (rechazar letras) y lectura en vivo como en los montos. Avisar si la cantidad tiene decimales en productos que se cuentan por unidad. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Repetir t10/t12/t37: "1.000" → 1000 y "10abc" → "No se entiende la cantidad". |
-| Estado vs auditoría previa / PR abierto | Ya reportado en parte (la auditoría marcó solo los montos; las cantidades quedaron afuera a propósito, l.1547). Sigue vigente para cantidades. |
-
-### FUN-08 — Pagos mayores que la deuda, sin aviso (proveedores y médicos)
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Facturas y pagos / Cuenta del médico |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | `pagosave` no compara el monto con el saldo de la factura, y `ctapago` no lo compara con el saldo del médico. |
-| Evidencia | t19: factura de $ 19.364, pago "50.000" → "Pago registrado.", la factura queda "$ -30.636 pagada" (captura `15-pago-mayor-al-saldo.png`). t23: médico con saldo de $ 99.257, pago "5.000.000" → "Pago registrado.", saldo −4.900.743, sin aviso. |
-| Archivo y ubicación | public/app.html:1881-1884 (`pagosave`), :1815-1817 (`ctapago`) |
-| Pasos para reproducir | Abrir una factura y registrar un pago mayor que el total. |
-| Resultado esperado | "El pago ($ 50.000) supera lo que se debe ($ 19.364). ¿Es a cuenta de otra factura?", y tocar de nuevo para confirmar. |
-| Resultado observado | Se guarda en silencio. Para el médico, un cero de más queda como saldo a favor. |
-| Impacto operativo | Saldos a favor falsos que después hay que rastrear. |
-| Impacto económico | Medio: un pago a proveedor mal tipeado queda registrado como hecho. |
-| Solución propuesta | Confirmar con doble toque (como `okChico`) cuando el monto supera el saldo en más de un 5 %. |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Repetir t19/t23: debe aparecer el aviso. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FUN-09 — Un precio de ingreso mal confirmado se vuelve la referencia y se propaga
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Ingreso de mercadería → Compras (OC) → costo de la cirugía |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja-Media |
-| Descripción | El aviso "precio 5× distinto" se saltea tocando dos veces. Desde ese momento, el precio malo es "el último": los ingresos con el precio vacío lo heredan y la OC siguiente se valoriza con él. El precio correcto, en cambio, pasa a ser el "muy distinto". "Montos para revisar" marca solo el primer ingreso. |
-| Evidencia | t10: Vicryl con último precio de $ 8.240; ingreso "4,09" confirmado dos veces → `precio=4.09`. Siguiente ingreso con "8.240" → "El precio ($ 8.240) es muy distinto del último ($ 4)". Ingreso con precio vacío → se guarda `4.09`. La ficha queda en "$ 3 último precio, sin IVA". t12/t13: la OC a Atramat valoriza el Vicryl a "$ 4 c/u", con la línea `[168,1,3.38]` en la base. t43: "Montos para revisar" lista solo el ingreso de $ 4. |
-| Archivo y ubicación | public/app.html:1678-1684 (`ingsave`; precio vacío = `cIva(d.prod)`), :380 (`compute`: el último ingreso con precio pisa `pr`) |
-| Pasos para reproducir | Ver t10: ingreso con precio "4,09", Guardar dos veces; después, otro ingreso del mismo producto sin precio. |
-| Resultado esperado | Que el precio confirmado como atípico no se use de referencia hasta que alguien lo revise. Que un precio vacío no copie un precio marcado para revisar. |
-| Resultado observado | El precio malo se propaga a ingresos, OC y costo de cirugías. |
-| Impacto operativo | Los avisos se dan vuelta y molestan justo cuando se carga el precio bueno. |
-| Impacto económico | Abarata lo que se cobra al médico ("insumos al costo +26 %") hasta el siguiente ingreso correcto. |
-| Solución propuesta | Marcar `revisar:true` en los ingresos confirmados con precio atípico y excluirlos del "último precio" hasta revisarlos. Para el precio vacío, usar el último precio no marcado. |
-| Complejidad | Media (3-4 h) |
-| Verificación de la corrección | Repetir t10: después del ingreso de 4,09, la ficha debe seguir en ~$ 6.810 sin IVA y "8.240" no debe disparar el aviso. |
-| Estado vs auditoría previa / PR abierto | B1c (7-revision-cruzada): corregido el parseo de "4.090", pero la propagación sigue vigente cuando se confirma un precio malo. |
-
-### FUN-10 — Cantidad de un insumo en la cirugía: 0, negativos o texto se ignoran en silencio
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Cirugía (entrega, uso, sin entrega previa) |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | El evento `input` de la cantidad solo acepta n>0 (o 0 si viene de un kit). Cualquier otro valor se ignora: el campo muestra lo escrito ("0", "-3", "abc") y se guarda la cantidad anterior, sin aviso. |
-| Evidencia | t04: guantes con cantidad 1; escribir "0" → `item.q=1`, el campo muestra "0"; "-3" → q=1, muestra "-3"; "abc" → q=1, muestra "abc". La entrega se guardó con las cantidades anteriores. |
-| Archivo y ubicación | public/app.html:2324 |
-| Pasos para reproducir | Entregar un canasto, agregar un producto (no de kit) y escribir 0 en la cantidad para sacarlo. Guardar y mirar `ent` en la base. |
-| Resultado esperado | Con 0: quitar el ítem o preguntar. Con un valor inválido: marcar el campo en rojo y no dejar guardar. |
-| Resultado observado | Se entrega 1 unidad que la persona creyó haber sacado. |
-| Impacto operativo | Diferencias al cierre y en el control de stock. |
-| Impacto económico | Bajo-medio: insumos que figuran entregados o cobrados sin serlo. |
-| Solución propuesta | En el evento: si n===0, quitar el ítem (o pedir "¿Quitar?"); si no es válido, `bad()` en el campo y bloquear `cxsave` mientras haya campos inválidos. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir t04: "abc" debe marcar el error y "0" debe quitar el ítem. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FUN-11 — Bajas y roturas mayores que el stock se aceptan y dejan stock negativo
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Stock › ficha › ajustes |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja-Media (un cero de más) |
-| Descripción | `ajsave` no compara la baja con el stock disponible. |
-| Evidencia | t16: Xilocaína con stock 30,5; "Rotura" de 1000 → "Registrado.", stock −969,5 (base `delta=-1000`). También acepta decimales en ampollas ("1,5"). Captura `13-stock-tras-ajustes.png`. |
-| Archivo y ubicación | public/app.html:1685-1690 (`ajsave`) |
-| Pasos para reproducir | Stock › Xilocaína › Rotura, cantidad 1000, motivo, Guardar. |
-| Resultado esperado | "La baja (1000) supera el stock (30,5). Revisá la cantidad", con confirmación explícita si de verdad corresponde. |
-| Resultado observado | Stock negativo; dispara el faltante automático con una cantidad sugerida enorme. |
-| Impacto operativo | Pedidos de compra desproporcionados y conteos confusos. |
-| Impacto económico | Medio (compras de más si nadie lo ve). |
-| Solución propuesta | Validar `c <= C.st[id]` en roturas y bajas (doble toque para forzar) y aceptar decimales solo donde tenga sentido (sevorane). |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Repetir t16: debe aparecer el aviso y el stock no debe quedar negativo. |
-| Estado vs auditoría previa / PR abierto | Ya reportado ("stock negativo sin explicación", Tester) y sigue. Esta es una vía nueva comprobada. |
-
-### FUN-12 — Recepción de OC: se recibe de más sin aviso, los renglones con texto se ignoran y se puede recibir antes de pedirla
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Compras › Órdenes › Registrar lo que llegó |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | `ocrec` filtra `q>0` (lo no numérico desaparece sin aviso), no compara con lo pendiente y no mira el estado de la orden. Marcar como pedida sin elegir "Cómo se pidió" también se acepta. |
-| Evidencia | t15: pedido de 20 guantes, "Llegó 25" → entra 25 y queda "Completo". Vicryl "abc" → se ignora, el aviso dice "1 producto(s) ingresados" y no hay ningún error. t14: la hoja de la OC "armada" (antes de pedirla) ya muestra "Registrar lo que llegó". "Marcar como pedida" sin medio → `pedida.medio=""`. Captura `12-oc-recepcion-de-mas.png`. |
-| Archivo y ubicación | public/app.html:1847-1852 (`ocrec`) |
-| Pasos para reproducir | Abrir una OC, poner 25 en un renglón pedido de 20 y "abc" en otro, y Registrar recepción. |
-| Resultado esperado | Avisar "Llegó más de lo pedido (25 de 20)" y "No se entiende la cantidad de Vicryl", y no guardar nada hasta corregir. |
-| Resultado observado | Se registra en silencio. |
-| Impacto operativo | Mercadería recibida que no coincide con la OC ni con la factura. |
-| Impacto económico | Medio: se aceptan (y luego se pagan) unidades no pedidas. |
-| Solución propuesta | Validar cada renglón no vacío y confirmar el exceso. Opcional: exigir "pedida" para recibir, o avisar. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir t15. |
-| Estado vs auditoría previa / PR abierto | B4 (convención del vacío): corregido, ahora el texto aclara "vacío = no llegó". El control de exceso y de texto es nuevo. |
-
-### FUN-13 — Ingreso con vencimiento ya pasado o sin lote: se acepta sin aviso
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Ingreso de mercadería |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media (error de tipeo del año) |
-| Descripción | No hay control del vencimiento contra la fecha de hoy. Lote y vencimiento son opcionales y no se advierte nada. Se aceptan cantidades decimales en unidades (2,5 suturas). |
-| Evidencia | t10: ingreso con `venc=2020-01-01` → "Ingreso guardado."; en Vencimientos figura "Lote s/d · 01/01/20 · Vencido" (captura `07-vencimientos.png`). Ingreso "2,5" → `cant=2.5`, stock 26,5. |
-| Archivo y ubicación | public/app.html:1677-1684 |
-| Pasos para reproducir | Ingreso con vencimiento 01/01/2020 y sin lote. |
-| Resultado esperado | "Ese vencimiento ya pasó. ¿Seguro?" y advertencia si vence en menos de 60 días. Pedir el lote en medicación y suturas. |
-| Resultado observado | Se guarda sin aviso. |
-| Impacto operativo | Alertas de vencido falsas, o lotes vencidos aceptados de verdad. Trazabilidad incompleta. |
-| Impacto económico | Bajo-medio. |
-| Solución propuesta | Validación de la fecha con confirmación; lote obligatorio para rubros M y S; enteros para productos por unidad. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir t10. |
-| Estado vs auditoría previa / PR abierto | Ya reportado en parte (Tester T4: "no hay advertencia por un vencimiento cercano") y sigue. |
-
-### FUN-14 — Anular una OC recibida en parte devuelve todo a "pendiente", incluido lo que ya llegó
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Compras › Órdenes |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Baja-Media |
-| Descripción | Al anular una OC, todos sus faltantes vuelven a `pendiente` sin mirar lo recibido. Los ingresos de esa OC siguen vigentes (bien), pero los productos ya recibidos reaparecen en la lista para pedir. |
-| Evidencia | t29: OC-0001 "Recibida parcial", con 25 guantes ingresados. Al anularla: `peds 68\|pendiente`, `168\|pendiente`; el ingreso de 25 sigue. La lista vuelve a mostrar "Atramat · listo para armar la orden · 2". |
-| Archivo y ubicación | public/app.html:1893 (`anular`: for … `estado:"pendiente"`) |
-| Pasos para reproducir | Recibir una parte de una OC y anularla con motivo. Mirar Compras › Lista. |
-| Resultado esperado | Devolver a pendiente solo lo que falta recibir (o preguntar), o no dejar anular una OC con recepciones ("cerrala como recibida parcial"). |
-| Resultado observado | Lo recibido vuelve a la lista de compras. |
-| Impacto operativo | Se vuelve a pedir mercadería que ya llegó. |
-| Impacto económico | Medio (compra duplicada). |
-| Solución propuesta | Al anular, por cada faltante comparar lo recibido con lo pedido; ofrecer "Cerrar la orden con lo recibido". |
-| Complejidad | Baja-Media (2-3 h) |
-| Verificación de la corrección | Repetir t29: los guantes no deben volver a la lista. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
-
-### FUN-15 — Cierre de cirugía: se acepta "volvió" mayor que lo entregado
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Cirugía › Devolución del canasto |
-| Tipo | Error comprobado |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | En `cierreok` solo se valida `c>=0`. |
-| Evidencia | t07: entregado 4, usado 4, "Volvió 10" → "Cerrada con 1 diferencia(s)". El detalle muestra "Guantes … sobran 10". |
-| Archivo y ubicación | public/app.html:1630-1634 |
-| Pasos para reproducir | Cerrar una cirugía poniendo en "Volvió" más de lo entregado. |
-| Resultado esperado | "Volvió más de lo que se entregó (10 de 4). Revisá." |
-| Resultado observado | Se guarda y queda una diferencia que después hay que corregir. |
-| Impacto operativo | Control de stock con ruido. |
+| Gravedad | P2 medio |
+| Probabilidad | Baja a media. Alcanza con escribir "paula" al agregar un usuario. |
+| Descripción | El alta rechaza "Paula" si ya existe, pero acepta "paula". El ingreso busca el usuario sin distinguir mayúsculas y toma el primero que encuentra. Si toca el nuevo, que no tiene clave, la persona original no puede entrar con su clave correcta. No hay botón para borrar un usuario: solo desactivarlo. |
+| Evidencia concreta | t11: `crear "Paula" circ → Ya existe un usuario con ese nombre.`; `crear "paula" circ → Listo.` Después, Paula con su clave recién generada → 401. En base: `paula\|circ\|activo\|sin clave` y `Paula\|jefa\|activo\|con clave`. Al desactivar "paula", el mismo ingreso → 303 (entra). |
+| Archivo y ubicación | server.js:694 (alta con `ON CONFLICT` sobre el nombre exacto); server.js:381 (`WHERE lower(nombre) = lower($1)` y toma `rows[0]`) |
+| Pasos para reproducir | Usuarios y permisos › agregar "paula" › intentar entrar como Paula. |
+| Resultado esperado | "Ya existe un usuario con ese nombre." |
+| Resultado observado | Se crea y Paula queda afuera. |
+| Impacto operativo | Una persona sin acceso hasta que Juan descubra el duplicado. |
 | Impacto económico | Bajo. |
-| Solución propuesta | Validar `c <= entregado − usado` (con confirmación si de verdad sobran). |
-| Complejidad | Baja (30 min) |
-| Verificación de la corrección | Repetir t07. |
-| Estado vs auditoría previa / PR abierto | Nuevo. La corrección posterior funciona bien (t08). |
+| Solución propuesta | Índice único sobre `lower(nombre)` y comparar sin mayúsculas ni tildes en el alta. |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | Repetir el alta de "paula": debe dar 409. |
+| Estado vs auditoría anterior | Nuevo (PR 43) |
 
-### FUN-16 — Número de OC: se renumera después, en silencio, y el aviso mostró el número viejo
+### QA2-07 — El cierre de semana no congela lo que ve el médico, y muestra la fecha de cierre un día después
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-07 |
 | Agente | qa |
-| Módulo | Compras › Órdenes |
-| Tipo | Riesgo potencial (comprobado parcialmente) |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | Con dos celulares armando a la vez, los dos reciben "OC-0002 armada". Segundos después, `fixRepetidos` renumera la más nueva (OC-0003), pero solo en el celular de quien la armó y solo mientras tenga la app abierta. |
-| Evidencia | t33: Johana y Brenda arman a la vez → las dos ven "OC-0002 armada". En la base hay dos OC-0002; a los 12 s, la de Johana queda OC-0003 con `renum: {antes: "OC-0002"}`. |
-| Archivo y ubicación | public/app.html:418-426 |
-| Pasos para reproducir | Ver t33. |
-| Resultado esperado | Un número único desde el principio (secuencia del servidor). |
-| Resultado observado | Número repetido unos segundos o, si el creador cierra la app, hasta que la vuelva a abrir. |
-| Impacto operativo | Bajo: si alguien anotó "OC-0002", queda desfasado. |
-| Impacto económico | Nulo o bajo. |
-| Solución propuesta | Número asignado por el servidor (secuencia) al grabar `t:"oc"`. |
-| Complejidad | Media (3-4 h) |
-| Verificación de la corrección | Repetir t33: los números deben ser distintos desde el primer aviso. |
-| Estado vs auditoría previa / PR abierto | B2/P04: mitigado (ya no queda repetido para siempre); la etapa 2 (servidor) sigue pendiente. |
-
-### FUN-17 — Fechas futuras o raras aceptadas sin aviso; el año se muestra con 2 cifras
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Cirugía, Facturas, Pagos |
+| Módulo | Liquidación a médicos › Cierre; Cuenta del médico; portal |
 | Tipo | Error comprobado |
-| Gravedad | P3 Bajo |
-| Probabilidad | Media |
-| Descripción | Cirugía con fecha 05/05/2031 y factura con 01/01/2099 se guardan sin aviso. La factura se lista como "01/01/99" (parece 1999). Un pago a proveedor con la fecha vacía se guarda (usa la fecha de carga). |
-| Evidencia | t44 (cirugía 2031 → guardada; Dr. Prueba D tiene una semana 05/05/31 en su cuenta), t18 (factura 2099 → "01/01/99 · … Debe $ 19.364"), t48 (pago sin fecha → `fecha=""`, aviso "Pago registrado."). |
-| Archivo y ubicación | public/app.html:1644, :1870, :1881, :285 (`fdate` con 2 cifras) |
-| Pasos para reproducir | Ver los scripts citados. |
-| Resultado esperado | Avisar si la fecha está a más de 30 días del día de hoy, y exigir la fecha. |
-| Resultado observado | Se acepta. |
-| Impacto operativo | Cirugías fuera de la liquidación de la semana y facturas mal ordenadas. |
-| Impacto económico | Bajo (cobros que se demoran). |
-| Solución propuesta | Validación común `fechaOk(f)` con confirmación; `fdate` con 4 cifras cuando el año no es el actual. |
-| Complejidad | Baja (1-2 h) |
-| Verificación de la corrección | Repetir los scripts. |
-| Estado vs auditoría previa / PR abierto | Nuevo |
+| Gravedad | P2 medio |
+| Probabilidad | Alta: cada vez que se cambia algo de una semana ya cerrada. |
+| Descripción | En Liquidación, lo cerrado queda fijo y los cambios van como ajuste a la semana siguiente. Pero la cuenta del médico, su PDF semanal y el portal se siguen calculando con los datos de hoy. Entonces la misma semana tiene dos totales: el cerrado en Liquidación y otro en el resumen que recibe el médico. Además: (a) la fecha "Semana cerrada el…" sale en hora de Londres, un día después si se cierra de noche; (b) reabrir y volver a cerrar una semana cuyo ajuste ya fue absorbido crea un ajuste contrario en la semana siguiente, que compensa pero confunde. |
+| Evidencia concreta | t12c: semana del 30/11 cerrada con Dr. Prueba D en $ 598.000. Se carga otra cirugía en esa semana. Liquidación: "cambió después del cierre: va como ajuste +$ 598.000" y sigue mostrando $ 598.000. Resumen semanal del médico para esa misma semana: `cargos 598000` → `cargos 1196000`. (a) Cierre hecho el 13/12 a las 23:01 h; pantalla: "Semana cerrada el 14/12/26". (b) Tras reabrir y re-cerrar: ajuste "−$ 598.000" en las semanas siguientes; suma de cierres vivos $ 1.196.000 + $ 598.000 absorbidos contra cuenta de $ 1.196.000. |
+| Archivo y ubicación | public/app.html:1310 (`semDatos` usa los datos vivos); :1126 (`fdate((CI.ts\|\|"").slice(0,10))`); :1103 (`ajustesCalc`) |
+| Pasos para reproducir | `node t12b_cierres.js` |
+| Resultado esperado | El resumen de una semana cerrada debería mostrar lo cerrado y, aparte, los ajustes con su semana de origen. |
+| Resultado observado | El PDF de una semana ya enviada cambia solo. |
+| Impacto operativo | El médico puede recibir dos liquidaciones distintas de la misma semana. Discusiones con administración. |
+| Impacto económico | No cambia el saldo total (la cuenta siempre suma todo). Sí cambia qué se reclama en cada liquidación. |
+| Solución propuesta | Que `semDatos` use el cierre cuando existe y liste los ajustes como renglones propios. Usar la fecha local al mostrar el cierre. Al re-cerrar, descontar los ajustes ya absorbidos. |
+| Complejidad (horas) | 6-8 |
+| Verificación de la corrección | En `t12b_cierres.js`, el resumen semanal antes y después del cambio debe ser igual. |
+| Estado vs auditoría anterior | Nuevo (PR 52). Ver también DAT2-09. |
 
-### FUN-18 — Mensajes y confirmaciones que confunden
+### QA2-08 — Reportes muestra un "total a facturar por médico" distinto del de Liquidación
+
 | Campo | Valor |
 |---|---|
+| Identificador | QA2-08 |
+| Agente | qa |
+| Módulo | Más › Reportes |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Alta apenas se use "cobrar a otra cuenta" o se unan dos cuentas. |
+| Descripción | Liquidación y Cuenta de cada médico agrupan por quién paga: respetan el cobro a otra cuenta y las cuentas unidas. Reportes › "Total a facturar por médico" agrupa por quién operó y no aplica ninguna de las dos cosas. |
+| Evidencia concreta | t19b, mismos datos. Reportes: "Dr. Prueba A 11 cirugías… $ 6.579.257 · Dr Prueva A 2 cirugías $ 1.196.000 · Dr. Prueba D 2 cirugías $ 1.196.000 · Dra. Ejemplo B 1 cirugía $ 598.000". Liquidación del mes: "Dr. Prueba A 12 cirugías $ 7.177.257 · Dra. Ejemplo B 2 cirugías $ 1.196.000 · Dr. Prueba D 1 cirugía $ 598.000". La cuenta "Dr Prueva A" estaba unida a "Dr. Prueba A". |
+| Archivo y ubicación | public/app.html:1391-1399 (`vRep` agrupa por `cirujano`, no por `pagaDe`) |
+| Pasos para reproducir | Cambiar a quién se le cobra una cirugía y comparar Reportes con Liquidación. |
+| Resultado esperado | El mismo total por médico en las dos pantallas, o un título distinto ("por cirujano que operó"). |
+| Resultado observado | Dos totales distintos con el mismo nombre. |
+| Impacto operativo | Quien mire Reportes para reclamar un saldo usa un número que no es el de la cuenta. |
+| Impacto económico | En la prueba, $ 598.000 de diferencia por médico. |
+| Solución propuesta | Usar `pagaDe(m)` en `vRep`, o renombrar el cuadro. |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | `t19b.js`: los dos cuadros deben coincidir. |
+| Estado vs auditoría anterior | Nuevo |
+
+### QA2-09 — En un celular compartido, lo que una persona dejó sin enviar sale con el nombre de la siguiente
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-09 |
+| Agente | qa |
+| Módulo | Modo sin conexión; usuarios personales |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Baja a media: celular compartido, sin wifi y cambio de persona. |
+| Descripción | La cola de pendientes vive en el celular y no guarda de quién es. Si a una persona se le cierra la sesión con registros sin enviar y en ese celular entra otra, la cola se envía con la sesión nueva y el servidor anota a la segunda persona como autora. |
+| Evidencia concreta | t15c: Johana, sin conexión, carga la cirugía "Paciente Offline 5" y un ingreso del lote LOFF5. Se le cierra la sesión. Entra Otra circulante. En base: `cx\|Paciente Offline 5\|Otra circulante` e `ing\|…\|Otra circulante\|LOFF5`; historial `set\|Otra circulante`. El ingreso es de un tipo que ese perfil no puede cargar desde la pantalla. |
+| Archivo y ubicación | public/shim.js:112-130 (`flush` envía la cola con la sesión actual); server.js (pone `por` según la sesión) |
+| Pasos para reproducir | `node t15c_otro_usuario.js` |
+| Resultado esperado | Al entrar otra persona con pendientes ajenos: avisar y no enviarlos con su nombre. |
+| Resultado observado | Quedan a nombre de la persona equivocada, sin aviso. |
+| Impacto operativo | Se pierde quién hizo qué. Pesa más en medicación controlada (libro de psicotrópicos). |
+| Impacto económico | Ninguno directo. |
+| Solución propuesta | Guardar el usuario junto a cada pendiente. Si no coincide con la sesión, pedir que entre la persona original o enviar con una marca "cargado por X, enviado por Y". |
+| Complejidad (horas) | 3-4 |
+| Verificación de la corrección | `t15c_otro_usuario.js`: el autor debe ser Johana, o los registros deben quedar retenidos con aviso. |
+| Estado vs auditoría anterior | Nuevo |
+
+### QA2-10 — Caja: los pases entre cuentas no avisan del arqueo del mismo día ni del saldo negativo
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-10 |
+| Agente | qa |
+| Módulo | Caja › Saldos y arqueo › Pase |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media: el depósito de la recaudación suele hacerse el mismo día del arqueo. |
+| Descripción | Las salidas y entradas ya avisan cuando la fecha es igual o anterior al último arqueo. Los pases no. Un pase con la fecha del arqueo de la caja suma en el banco y no resta en la caja. Tampoco se controla que la cuenta de origen tenga saldo. |
+| Evidencia concreta | corrida1_t09: arqueo de Caja en pesos el 13/12 por $ 1.000.000. Pase de $ 1.000.000 a Banco Galicia con fecha 13/12 → "Pase guardado."; Caja sigue en $ 1.000.000 y el banco sube a $ 5.749.500. Pase de $ 9.000.000 el 14/12 → "Pase guardado."; Caja en $ −8.000.000. |
+| Archivo y ubicación | public/app.html:2432 (`transf`) |
+| Pasos para reproducir | Arqueo de una cuenta y, con la misma fecha, un pase desde esa cuenta. |
+| Resultado esperado | El mismo aviso que en las salidas, y otro si el pase deja la cuenta en negativo. |
+| Resultado observado | Guarda en silencio; aparece plata que no existe. |
+| Impacto operativo | El arqueo siguiente da una diferencia que nadie sabe explicar. |
+| Impacto económico | En la prueba, $ 1.000.000 contado dos veces. |
+| Solución propuesta | Aplicar al pase el aviso de arqueo para las dos cuentas y un aviso de saldo insuficiente. |
+| Complejidad (horas) | 1-2 |
+| Verificación de la corrección | Repetir los pases de `t09_caja.js`: deben pedir confirmación. |
+| Estado vs auditoría anterior | Sigue en parte (FUN-04) |
+
+### QA2-11 — El aviso de "médico parecido" falta en tres lugares que crean cuentas nuevas
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-11 |
+| Agente | qa |
+| Módulo | Cuenta del médico › Cambiar a quién se le cobra; Caja › Importar; Cargar historial |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media. |
+| Descripción | El aviso existe en Cirugía, Canasto compartido y Caja › Entrada. No existe en "Cambiar a quién se le cobra" (campo de texto libre), en la importación de Caja ni en el historial. Un error de tipeo ahí abre una cuenta nueva con deuda o con un pago suelto. |
+| Evidencia concreta | t12c: cobrar a "Dr Prueva D" → "Listo: ahora se le cobra a Dr Prueva D."; cuentas: "Dr Prueva D / Dr. Prueba D / Dra Ejenplo B / Dra. Ejemplo B". t18: la fila "Dr Prueba A · $ 90.000" se importó sin marca y creó la cuenta "Dr Prueba A" con un pago que no descuenta de "Dr. Prueba A". |
+| Archivo y ubicación | public/app.html:1915 (`cobrasave` no llama a `cirSim`); :2355 (`impParse`); :1879 (`histimp`) |
+| Pasos para reproducir | Abrir una cirugía › Cambiar a quién se le cobra › escribir el nombre con una letra cambiada. |
+| Resultado esperado | "… no tiene cuenta y se parece a … Si es otro médico, tocá Guardar de nuevo." |
+| Resultado observado | Crea la cuenta nueva sin aviso. |
+| Impacto operativo | Deuda repartida en dos cuentas; el pago importado no baja la deuda del médico. |
+| Impacto económico | En la prueba, un módulo de $ 598.000 y un pago de $ 90.000 en cuentas equivocadas. |
+| Solución propuesta | Reusar `cirSim` en `cobrasave`; en la importación, marcar "Revisar: médico parecido a …" en la vista previa. |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | Repetir t12b y t18: debe pedir confirmación o marcar la fila. |
+| Estado vs auditoría anterior | Sigue en parte (FUN-21) |
+
+### QA2-12 — Cantidades: siguen aceptándose de más, en negativo o ignoradas en silencio
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-12 |
+| Agente | qa |
+| Módulo | Cirugía, cierre, ajustes de stock, recepción de órdenes |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media. |
+| Descripción | Cinco validaciones de la auditoría anterior siguen sin hacerse. En la cirugía, una cantidad 0, negativa o con letras no avisa y deja la anterior. El cierre acepta "volvió" mayor que lo entregado. Una baja mayor que el stock lo deja negativo. La recepción acepta más de lo pedido y se puede cargar antes de marcar la orden como pedida. Anular una orden recibida en parte devuelve todo a "pendiente". |
+| Evidencia concreta | corrida1_t02: cantidad "0", "-3", "abc", "10abc" → queda la anterior, aviso "Canasto entregado"; "volvió 10 (entregado 4) → Cerrada con 1 diferencia(s)". corrida1_t04: baja de 99.999 → "Registrado", stock −98.980,5. corrida1_t06b: "recepción 25 de 20 + 1.000 de 5 → 2 producto(s) ingresados al stock"; tras anular la orden: 3 faltantes "pendiente" e "ing siguen vivos: 2". |
+| Archivo y ubicación | public/app.html:1771 (`cxsave`), :1766 (`cierreok`), :1823 (`ajsave`), :2005 (`ocrec`), :2058 (`anular`) |
+| Pasos para reproducir | `t02_cx.js`, `t04_stock.js`, `t06_compras.js` |
+| Resultado esperado | Aviso y confirmación en cada caso. |
+| Resultado observado | Se guarda sin aviso. |
+| Impacto operativo | Stock que no coincide con el estante; se vuelve a pedir mercadería que ya llegó. |
+| Impacto económico | Compras duplicadas y faltantes sin explicar. Un "1.000" por "10" en una recepción sumó 990 unidades que no existen. |
+| Solución propuesta | Un validador común de cantidad (mayor que 0, con tope contra lo entregado, lo pedido o el stock) que pida confirmar cuando se pasa. |
+| Complejidad (horas) | 6-8 |
+| Verificación de la corrección | Repetir los tres scripts: cada caso debe mostrar aviso. |
+| Estado vs auditoría anterior | Sigue (FUN-10, FUN-11, FUN-12, FUN-14, FUN-15). Ver STK2-07 y STK2-09. |
+
+### QA2-13 — Fechas: se aceptan futuras, de años imposibles, vencimientos pasados y facturas sin fecha
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-13 |
+| Agente | qa |
+| Módulo | Cirugía, ingreso, facturas, cargos del médico |
+| Tipo | Error comprobado |
+| Gravedad | P2 medio |
+| Probabilidad | Media: el selector de fecha del celular permite cualquier año. |
+| Descripción | Solo se valida que la fecha no esté vacía, y no en todos los formularios. No hay aviso para fechas futuras o muy viejas, ni para un vencimiento ya pasado. |
+| Evidencia concreta | corrida1_t02: cirugía del 2031 → "Canasto entregado". corrida1_t04: ingreso con vencimiento 01/01/2020 → "Ingreso guardado" y aparece "Vencido" en Vencimientos. corrida1_t07: factura con fecha 01/01/2099 y otra sin fecha → "Factura guardada". t12c: cargo del médico con fecha 01/01/2031 → "Cargo guardado"; la cuenta y el portal muestran "Liquidación de la semana del 30/12/30 al 05/01/31". |
+| Archivo y ubicación | public/app.html:1771 (`cxsave`), :1815 (`ingsave`), :2035 (`facsave`), :1961 (`ctacargo`) |
+| Pasos para reproducir | Cargar cualquiera de esos formularios con el año 2031. |
+| Resultado esperado | "La fecha es de dentro de 5 años. Si está bien, tocá Guardar de nuevo." Vencimiento pasado: "Este lote ya está vencido." |
+| Resultado observado | Guarda sin aviso. |
+| Impacto operativo | Cirugías que no entran en la liquidación de su semana; facturas fuera de los listados por mes; lotes vencidos que ingresan al stock. |
+| Impacto económico | Un módulo de $ 598.000 mal fechado no se liquida en su semana. |
+| Solución propuesta | Validador común: avisar si la fecha está a más de 7 días hacia adelante o más de 60 hacia atrás; exigir fecha en la factura; avisar el lote vencido. |
+| Complejidad (horas) | 3-4 |
+| Verificación de la corrección | Repetir los casos: deben pedir confirmación. |
+| Estado vs auditoría anterior | Sigue (FUN-13, FUN-17) |
+
+### QA2-14 — Stock mínimo: el doble toque en "Aprobar" aprueba también el producto de abajo
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-14 |
+| Agente | qa |
+| Módulo | Más › Stock mínimo |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Alta con doble toque. |
+| Descripción | Al aprobar un mínimo, la fila sale de "Sin aprobar" y la siguiente sube a su lugar. El segundo toque cae sobre el botón de la fila nueva y aprueba el valor sugerido de otro producto. |
+| Evidencia concreta | t19: `mínimo de 56 "0" (doble toque) → nuevos 2`. En base: `{"56": 0} Cargado a mano 02:24:01.986` y `{"341": 54} Sugerido aprobado 02:24:02.002` (16 milisegundos después). Se repitió con los productos 312→254 y 54→272. |
+| Archivo y ubicación | public/app.html:1836 (`minok`) |
+| Pasos para reproducir | Stock mínimo › escribir un valor › doble toque en "Aprobar". |
+| Resultado esperado | Un solo registro. |
+| Resultado observado | Dos: el pedido y el del producto siguiente. |
+| Impacto operativo | Mínimos aprobados sin que nadie los mire. Como es el valor sugerido, el daño es bajo. |
+| Impacto económico | Bajo. |
+| Solución propuesta | Ignorar toques durante 600 ms después de guardar. |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | `t19_stock.js`: "nuevos 1" en cada doble toque. |
+| Estado vs auditoría anterior | Nuevo |
+
+### QA2-15 — Padrón de proveedores: CUIT inválidos aceptados y nombres casi iguales duplicados
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-15 |
+| Agente | qa |
+| Módulo | Más › Proveedores; Facturas |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Media. |
+| Descripción | (a) El control del CUIT acepta un caso que ARCA no emite: cuando el cálculo del dígito verificador da 10, la app lo cambia por 9. (b) El formulario de factura no valida el CUIT escrito a mano. (c) "Proveedor Prueba SA", "Proveedor  Prueba  SA" (con dos espacios) y "Proveedor Prueba S.A." se guardan como tres proveedores; dos se ven idénticos en la lista. |
+| Evidencia concreta | t16: `CUIT 30710000099 → Proveedor guardado` (resto 10). `FACTURA con CUIT inválido 30-11111111-1 → Factura guardada`. Selector de la factura: "Proveedor  Prueba  SA \| Proveedor Prueba S.A. \| Proveedor Prueba SA". |
+| Archivo y ubicación | public/app.html:875 (`cuitOk`: `if(r===10)r=9`), :2035 (`facsave`), :1866 (comparación de nombres) |
+| Pasos para reproducir | `node t16_prov.js` |
+| Resultado esperado | CUIT con resto 10: inválido. Factura: mismo control que el padrón. Nombres: comparar sin espacios dobles ni puntos, o pedir confirmar. |
+| Resultado observado | Se aceptan. |
+| Impacto operativo | Facturas a nombre de variantes del mismo proveedor; saldo repartido; rechazo al enviar a Xubio. |
+| Impacto económico | Bajo. |
+| Solución propuesta | Corregir `cuitOk`, reusarla en `facsave` y normalizar el nombre antes de comparar. |
+| Complejidad (horas) | 1-2 |
+| Verificación de la corrección | `t16_prov.js`: los tres casos deben rechazarse. |
+| Estado vs auditoría anterior | Nuevo (PR 53) |
+
+### QA2-16 — Un registro rechazado se sigue viendo como guardado y el encabezado dice "todo guardado"
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-16 |
+| Agente | qa |
+| Módulo | Registros apartados (franja de estado) |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Baja (solo cuando el servidor rechaza algo). |
+| Descripción | La franja roja aparece bien. Pero al mismo tiempo: el aviso de la acción dice "Consumo guardado", el encabezado dice "● En línea · todo guardado", y un registro nuevo rechazado queda en las listas hasta recargar. Para una cirugía el aviso dice "un registro del 13/12/2026", sin decir de qué. |
+| Evidencia concreta | t14b: "403 · franja: 1 registro(s) no se pudieron guardar · tocá para ver \|\| encabezado: ● En línea · todo guardado \| en base: 0 \| ¿sigue en la memoria de la pantalla como si estuviera guardado? true"; tras recargar: false. Caso 409: aviso "Consumo guardado. Falta que farmacia cierre…", detalle "No se guardó: un registro del 13/12/2026 (otra persona lo cambió antes: revisalo)". |
+| Archivo y ubicación | public/shim.js:104-108 (`apartar` no saca el registro de la memoria), :187 y :195 (textos) |
+| Pasos para reproducir | `node t14b_apartados.js` |
+| Resultado esperado | Un solo mensaje coherente y el registro fuera de la lista (o marcado "no guardado"). |
+| Resultado observado | Tres mensajes que se contradicen. |
+| Impacto operativo | La persona puede creer que su carga quedó. |
+| Impacto económico | Bajo. |
+| Solución propuesta | Al apartar: quitarlo de la memoria y redibujar, poner en el encabezado "hay registros sin guardar" y completar los nombres de tipo. |
+| Complejidad (horas) | 2 |
+| Verificación de la corrección | `t14b_apartados.js`: "¿sigue en memoria?" debe dar false sin recargar. |
+| Estado vs auditoría anterior | Nuevo. Coincide con STK2-21. |
+
+### QA2-17 — Acciones de Dirección de un solo toque y sin vuelta atrás
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-17 |
+| Agente | qa |
+| Módulo | Cuenta del médico (solo Juan) |
+| Tipo | Error comprobado |
+| Gravedad | P3 bajo |
+| Probabilidad | Media. |
+| Descripción | "Generar código de acceso" anula el código anterior del médico con un solo toque; con doble toque genera dos y solo sirve el último. "Quitar el acceso" y "Separar" cuentas unidas también actúan con un toque. En cambio "Clave nueva" de un usuario sí pide confirmar. |
+| Evidencia concreta | t17: "generar de nuevo (1 toque, ya tenía código): aviso (sin aviso) · ¿cambió el código? true"; "PORTAL con el código viejo → Código incorrecto."; "Quitar el acceso (1 toque) → Acceso quitado."; "separar (1 toque, sin confirmar) → Dr Prueva A vuelve a tener su propia cuenta." |
+| Archivo y ubicación | public/app.html:1909 (`medcod`), :1934 (`aliasoff`) |
+| Pasos para reproducir | Cuenta de un médico con código › tocar "Generar código de acceso". |
+| Resultado esperado | "Este médico ya tiene un código. Si generás otro, el anterior deja de servir. ¿Seguro?" |
+| Resultado observado | Cambia el código sin preguntar. |
+| Impacto operativo | Un médico se queda sin acceso por un toque de más. |
+| Impacto económico | Ninguno. |
+| Solución propuesta | La misma confirmación que ya tiene "Clave nueva". |
+| Complejidad (horas) | 1 |
+| Verificación de la corrección | `t17_portal_dir.js`: el segundo "generar" debe pedir confirmación. |
+| Estado vs auditoría anterior | Sigue (FUN-22) |
+
+### QA2-18 — Mensajes y detalles que confunden
+
+| Campo | Valor |
+|---|---|
+| Identificador | QA2-18 |
 | Agente | qa |
 | Módulo | Varios |
 | Tipo | Recomendación de mejora |
-| Gravedad | P3 Bajo |
-| Probabilidad | Media |
-| Descripción | a) En Factura, "-5000" muestra debajo "Se guarda: $ -5.000" y al guardar dice "No se entiende el total" (t18). b) En el mínimo, "-3" da "Escribí un número" (t37). c) "Vaciar" el canasto borra todo sin confirmar (t37). d) Sin conexión, el aviso dice "Anotado en la lista." aunque todavía no se envió; la franja sí lo aclara (t32). e) Ingreso: "diez" o "abc" dan "Falta la cantidad" (t10). |
-| Evidencia | Scripts citados. |
-| Archivo y ubicación | public/app.html:1552 (`mhTxt` no marca los negativos), :1698, :1678; acción `cxclear` |
-| Pasos para reproducir | Ver los scripts. |
-| Resultado esperado | Mensajes que digan qué está mal ("El total tiene que ser mayor que 0", "La cantidad tiene que ser un número") y "¿Vaciar los 3 insumos?". |
-| Resultado observado | Mensajes genéricos o contradictorios. |
-| Impacto operativo | Dudas y reintentos. |
-| Impacto económico | Nulo. |
-| Solución propuesta | Ajustar los textos; `mhTxt` debería marcar ≤0 como inválido donde no se admite; confirmar "Vaciar". |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Revisar los textos. |
-| Estado vs auditoría previa / PR abierto | "Falta la cantidad" con "diez" (Tester T4) sigue; el resto es nuevo. |
+| Gravedad | P3 bajo |
+| Probabilidad | Alta (se ven a diario). |
+| Descripción | Lista de detalles: (1) un "Saldo anterior" negativo cargado a favor se muestra como "último pago"; (2) un kit guardado con el mismo nombre en otra mayúscula no reemplaza, duplica, aunque la pantalla dice "lo reemplaza"; (3) un pago con cheque sin banco, número ni fecha de cobro se acepta y cuenta como debitado ese día; (4) dos facturas sin número, iguales, entran sin aviso; (5) el precio de ingreso confirmado por error pasa a ser el costo de referencia (FUN-09); (6) "Dr. Prueba C" y "Dr. Prueba D" disparan el aviso de parecido con "Dr. Prueba A" (con apellidos cortos puede cansar); (7) el botón "Enviar a Xubio" aparece aunque el servidor no tenga claves, si la hoja se abre antes de consultar el estado. |
+| Evidencia concreta | (1) t12d: "Después del último pago (13/12/26, $ 100.000) el saldo quedó en $ -501.743" (era un saldo anterior de −$ 100.000). (2) t19: `KIT "kit qa retoma" → Kit guardado · kits nuevos en base: 1`, "botones del kit al cargar cirugía: 2". (3) t20: "pagar 2 facturas con CHEQUE SIN DATOS → Pago registrado en 2 factura(s) … sin datos de cheque". (4) corrida1_t07: dos facturas de Atramat de $ 10.000 sin número, guardadas. (5) corrida1_t04: costo $ 4,09. (6) t12c. (7) t16: "botón Enviar: 1 · estado: {"listo":false}". |
+| Archivo y ubicación | public/app.html:1806 (`kitok`), :2445 (`cajapf`), :2035 (`facsave`), :1815 (`ingsave`), :563 (`parecidos`), :865 (`vXubio`) |
+| Pasos para reproducir | Los indicados en cada evidencia. |
+| Resultado esperado | Textos exactos y avisos donde falta un dato importante. |
+| Resultado observado | Lo descripto. |
+| Impacto operativo | Dudas y consultas a Juan. |
+| Impacto económico | Bajo, salvo (5): un costo mal cargado baja lo que se cobra fuera del módulo hasta el próximo ingreso. |
+| Solución propuesta | Corregir cada punto. Para (3), pedir al menos la fecha de cobro. Para (5), no actualizar el costo de referencia si la diferencia supera un porcentaje sin una segunda confirmación de administración. |
+| Complejidad (horas) | 4-6 en total |
+| Verificación de la corrección | Repetir cada caso. |
+| Estado vs auditoría anterior | Sigue en parte (FUN-09, FUN-18) |
 
-### FUN-19 — Búsqueda y listados: casos que todavía no encuentran o se cortan
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Stock |
-| Tipo | Error comprobado |
-| Gravedad | P3 Bajo |
-| Probabilidad | Media |
-| Descripción | "xilo 1%" no encuentra "Xilocaina Al 1 %" (el espacio antes de %). "sutura" trae 1 producto, aunque hay 86 en el rubro Suturas. Los filtros Descartables, Suturas y Medicación muestran 80 y, sin buscador, no hay "ver más" (Suturas tiene 86). |
-| Evidencia | t30/t31: "bisturi 15" → 1 OK, "lidocaina" → 6 OK, "Vicryl 5-0 Atramat" → 1 OK; "xilo 1%" → 0; "sutura" → 1; el filtro Suturas → 80; "Se muestran 80 de 362. Usá el buscador para acotar." |
-| Archivo y ubicación | public/app.html:278 (`kmatch`), :733 (`stockList` slice 80) |
-| Pasos para reproducir | Stock › buscar los textos citados; tocar el filtro Suturas. |
-| Resultado esperado | Ignorar espacios antes de "%", buscar también por el nombre del rubro y agregar "Ver más". |
-| Resultado observado | Lo de arriba. |
-| Impacto operativo | Bajo. |
-| Impacto económico | Nulo. |
-| Solución propuesta | `norm()` que saque los espacios antes de "%" y "mg"; incluir `RUBRO[p.r]` en la clave; botón "Ver 80 más". |
-| Complejidad | Baja (1 h) |
-| Verificación de la corrección | Repetir t30. |
-| Estado vs auditoría previa / PR abierto | B12/P10: **mayormente corregido** (palabras sueltas, sinónimos, tildes). Quedan estos casos. |
+## Resumen de hallazgos
 
-### FUN-20 — No existe el alta de producto desde la app
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Productos / Stock |
-| Tipo | Funcionalidad pendiente |
-| Gravedad | P2 Medio |
-| Probabilidad | Alta (aparecen productos nuevos: LIO, viscoelástico, marcas nuevas) |
-| Descripción | El catálogo (362 productos) está fijo en el código (`PROD_RAW`). No hay ninguna acción para crear un producto, cambiarle el nombre o el rubro, ni darlo de baja. El faltante especial y el ingreso exigen elegir un producto existente. |
-| Evidencia | Lista completa de acciones `data-a` de app.html (comando `grep -o 'data-a="…"'`): no hay ninguna de alta de producto. Buscar "insulina" en el catálogo devuelve `[]` (t31). |
-| Archivo y ubicación | public/app.html:185 (`PROD_RAW`), :272-273 |
-| Pasos para reproducir | Intentar cargar un ingreso de un producto que no está. |
-| Resultado esperado | Alta de producto por Paula/Juan (nombre, rubro, unidad, código de barras, controlado, IVA), con historial. |
-| Resultado observado | Solo se puede agregar editando app.html y publicando. |
-| Impacto operativo | Los insumos nuevos se cargan como "otro" o no se cargan: el stock y el costo de las cirugías quedan incompletos. |
-| Impacto económico | Medio: lo que no está en el catálogo no se cobra al médico. |
-| Solución propuesta | Registro `t:"prod"` (alta o modificación) que `compute()` sume a `P/PL`, con permiso `ctrl`/`min` (Paula/Juan). |
-| Complejidad | Media (6-8 h) |
-| Verificación de la corrección | Crear un producto, ingresarlo, usarlo en una cirugía y verlo en la liquidación. |
-| Estado vs auditoría previa / PR abierto | Ya mencionado indirectamente (Tester T1: "el catálogo no tiene LIO/viscoelástico"); sigue. |
-
-### FUN-21 — Médicos con nombre parecido: cuentas separadas sin aviso al cargar
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Caja › Cargar una entrada (médico) / Cuenta del médico / Portal |
-| Tipo | Error comprobado |
-| Gravedad | P2 Medio |
-| Probabilidad | Media |
-| Descripción | En la entrada de Caja el nombre del médico es texto libre: "Dr Prueba A" (sin punto) creó otra cuenta. Existe la herramienta para unir nombres (alias), pero no hay ningún aviso al momento de cargar. |
-| Evidencia | t23: entrada de $ 10.000 de "Dr Prueba A" → "Entrada guardada."; `ctaMeds()` = ["Dr Prueba A","Dr. Prueba A","Dr. Prueba B"]; la cuenta "Dr Prueba A" queda "A favor −$ 10.000". t28: el portal de "Dr. Prueba A" no ve ese pago. |
-| Archivo y ubicación | public/app.html:2269-2273 (`cajaing`); `parecidos()` solo se usa en el alias (:1184) |
-| Pasos para reproducir | Caja › Cargar una entrada › médico "Dr Prueba A" (sin punto) › monto › Guardar. |
-| Resultado esperado | "¿Quisiste decir Dr. Prueba A?" antes de crear un nombre nuevo (en Caja, en el cirujano de Cirugía y en "a quién se le cobra"). |
-| Resultado observado | Cuenta nueva y pago invisible en la cuenta real. |
-| Impacto operativo | Reclamos del médico ("ya pagué") y saldos vencidos falsos. |
-| Impacto económico | Medio. |
-| Solución propuesta | Usar `parecidos(nombre, nombresMed())` al guardar y pedir confirmación cuando el nombre es nuevo. |
-| Complejidad | Baja (2 h) |
-| Verificación de la corrección | Repetir t23: debe aparecer la sugerencia. |
-| Estado vs auditoría previa / PR abierto | Ya reportado (P06) y sigue al momento de cargar. Mitigado por la herramienta de alias. |
-
-### FUN-22 — "Generar código de acceso" anula el código anterior del médico sin pedir confirmación
-| Campo | Valor |
-|---|---|
-| Agente | qa |
-| Módulo | Cuenta del médico (Juan con la clave de Dirección) |
-| Tipo | Error comprobado |
-| Gravedad | P3 Bajo |
-| Probabilidad | Baja |
-| Descripción | `medcod` genera y reemplaza el código de un toque. Bien: sin la clave de Dirección no lo permite ("Primero entrá a Dirección…") y el código se muestra una sola vez. |
-| Evidencia | t27: un toque → hoja "Código de Dr. Prueba A · TUP4Q-N9H7P". No hubo ningún diálogo previo. t28: el portal entra con "tup4qn9h7p" (minúsculas y sin guion) y ve solo lo suyo (6 documentos, ningún otro médico). |
-| Archivo y ubicación | public/app.html:1760-1764 |
-| Pasos para reproducir | Juan › Dirección (clave) › Cuenta de un médico › Generar código. |
-| Resultado esperado | "Esto anula el código que tiene hoy el Dr. X. ¿Generar uno nuevo?" y botones "Copiar" / "Enviar por WhatsApp". |
-| Resultado observado | Lo reemplaza directamente. |
-| Impacto operativo | El médico pierde el acceso sin saberlo. |
-| Impacto económico | Nulo. |
-| Solución propuesta | Confirmación con doble toque y botón para copiar. |
-| Complejidad | Baja (30 min) |
-| Verificación de la corrección | Repetir t27. |
-| Estado vs auditoría previa / PR abierto | Ya reportado (Tester T10) y sigue. |
-
-## Estado de los bugs de la auditoría previa (6-tester y 7-revision-cruzada)
-
-| ID previo | Bug | Estado en main (comprobado) |
+| Gravedad | Cantidad | IDs |
 |---|---|---|
-| B1a / P01 | Montos con punto de miles 1000× menores | **Corregido**: "85.430" → 85430 (Caja), "500.000" → 500000 (médico), "250.000,50" → 250000,5 (factura), "20.000" arqueo, "4.090/8.240" en el precio del ingreso. Hay lectura en vivo "Se guarda: $ …" y confirmación de montos chicos ("85,43" pide tocar dos veces). Sigue vigente para **cantidades** (FUN-07). |
-| B1b | "$ 250.000,50" da "Falta el total" | **Corregido** (t18) |
-| B1c | Precio de ingreso propagado | Parcial: el parseo está bien; la propagación sigue si se confirma un precio malo (FUN-09) |
-| B2 / P04 | Número de OC repetido | **Mitigado**: renumera solo (FUN-16) |
-| B3 / P03 | Otra circulante ve precios | **Corregido** (t06, captura 04) |
-| B4 / P02 | El vacío en los conteos significa cosas distintas | **Corregido**: cierre y corrección precargados; la recepción aclara "vacío = no llegó" |
-| B5 / P07 | Faltantes automáticos duplicados | **Corregido** (18 de 18 distintos, t11; no forcé la carrera entre 2 celulares a medianoche) |
-| B6 / P08 | "false" en el Inicio | **Corregido** (barrido t38 de 31 pantallas × 6 usuarios) |
-| B9 / P05 | Rechazos 400 en silencio | Corregido en el código (`shim.js`: `fqs_rech` + franja roja); **no forzado** |
-| B12 / P10 | Búsqueda por frase exacta | Mayormente corregido (FUN-19) |
-| B13 | Hora en UTC | **Corregido** ("07:51 h") |
-| B17 / P14 | No abre sin conexión al recargar | **Corregido** (service worker, t32) |
-| B19 | `S.cta.med` sobrevive al cambio de usuario | **Corregido** (t24) |
-| Tester T5 / O08 | OC de un toque sin vista previa | **Corregido** ("Revisar la orden a …", t13) |
-| Tester T7 | Pago a proveedor no se anula por separado | Parcial: se puede desde Movimientos, no desde la factura; y al anular la factura el pago queda huérfano (FUN-03) |
-| Tester T8 / P06 | Médicos duplicados por texto libre | Sigue al cargar (FUN-21); hay herramienta de alias |
-| Tester T8 / O10 | Sin buscador en la cuenta del médico; pago al fondo | **Corregido** (buscador y botones "Registrar un pago"/"Agregar un cargo" arriba, t22) |
-| Tester T9 / O12 | Dirección abre en el mes siguiente | **Corregido** (abre en dic-26, t27) |
-| Tester T10 | Código del médico sin confirmación | Sigue (FUN-22) |
-| Tester T4 | "diez" → "Falta la cantidad"; sin aviso de vencimiento | Sigue (FUN-18, FUN-13) |
-| Tester | Stock negativo sin explicación | Sigue (FUN-11) |
-| Tester T2 / O15 | La otra circulante pasa 17 campos antes de los insumos | **Corregido** (equipo médico plegado; una sola pestaña sin barra inferior, t01/t05) |
+| P0 crítico | 0 | — |
+| P1 alto | 2 | QA2-01, QA2-02 |
+| P2 medio | 11 | QA2-03 a QA2-13 |
+| P3 bajo | 5 | QA2-14 a QA2-18 |
+
+## Nota propuesta para la dimensión funcional / QA
+
+**13 sobre 20.**
+
+A favor:
+- Todos los circuitos probados cierran de punta a punta y dejan el dato correcto en la base: cirugía, compras, facturas, pagos, caja, cuentas de médicos, liquidación con cierre y ajustes, portal y trabajo sin conexión.
+- 5 de los 22 hallazgos anteriores están corregidos, entre ellos 2 de los 5 P1 de aquella vez (anular factura con pagos y factura repetida). Otros 2 P1 quedaron a medias (cirugía sin fecha y caja del día del arqueo).
+- Las funciones nuevas llegaron con cuidado: servidor que rechaza lo que no corresponde, franja de "no se guardó", pantalla de error con texto para avisar, cola que sobrevive al cierre de la app.
+- El barrido de 22 pantallas por 6 perfiles con datos normales no dio ningún error.
+
+En contra:
+- Un P1 anterior sigue igual (cirugía cerrada que se reabre) y hay un P1 nuevo que deja a toda la clínica sin sistema con dos toques.
+- Las confirmaciones nuevas se saltean con un doble toque, así que dos correcciones valen menos de lo que parece.
+- 7 hallazgos anteriores de validación de cantidades y fechas no se tocaron (FUN-10 a FUN-15 y FUN-17).
+- Las importaciones, que no se habían auditado, dejaron entrar una fecha imposible y rompieron el Inicio.
+- Dos pantallas dan totales distintos para "lo que se le factura al médico".
+
+La auditoría anterior puso 63 sobre 100 (12,6 sobre 20). La mejora es real pero corta en esta dimensión: lo corregido se compensa en parte con los errores que trajo el código nuevo.
 
 ## Recomendaciones
 
-1. **Antes de usar la app con plata real (1-2 días):** FUN-01 (validar la fecha y blindar el Inicio), FUN-02 (no pisar consumos ni reabrir cerradas), FUN-03 (anular factura con pagos), FUN-04 (saldo de caja después del arqueo) y FUN-05 (factura duplicada).
-2. **Con el especialista de seguridad:** FUN-06 (permisos en el servidor, `por`/`ts` del servidor).
-3. **Siguiente tanda (2-3 días):** FUN-07 (cantidades), FUN-08 (pagos de más), FUN-09 (precio atípico), FUN-10…FUN-14 (validaciones de cantidades y OC), FUN-20 (alta de producto) y FUN-21 (nombres de médicos).
-4. **Una regla para todo el proyecto:** un validador común de fecha, cantidad y monto, usado en todas las acciones que graban, y una prueba automática con Playwright como la de `/home/user/audit/work/qa/` en cada PR. Los scripts de esta auditoría se pueden reutilizar como base.
-5. **Un `try/catch` en `render()` por bloque**, para que un dato malo nunca deje una pantalla en blanco.
+1. **Antes de apagar la clave del equipo en producción (1 día):** corregir QA2-02 (no dejar apagarla sin una clave de Dirección probada) y QA2-06 (nombres repetidos). Mientras tanto: generar y probar primero la clave de Juan.
+2. **Esta semana (2 días):** QA2-01 (no reabrir cirugías cerradas), QA2-03 (espera mínima en las confirmaciones) y QA2-05 (fechas en las importaciones).
+3. **Siguiente tanda (3-4 días):** QA2-04 (que un registro malo no tire la pantalla, y pasar la validación del servidor a "rechazar" cuando DAT2-03 y STK2-05 estén resueltos), QA2-07 y QA2-08 (un solo número por médico en todas las pantallas), QA2-10 y QA2-11.
+4. **Regla general:** un validador común de fecha, cantidad y monto, usado por todos los formularios y por las importaciones. Resolvería QA2-12, QA2-13 y parte de QA2-05.
+5. **Pruebas automáticas:** sumar a `pruebas/` los guiones `t14_roles.js`, `t21_bloqueo.js`, `t22_doble_confirma.js` y `t13_barrido.js` de esta carpeta. Son rápidos y cubren los errores más caros.
 
-## Puntaje propuesto para la dimensión funcional / QA
+## Visto al pasar (para la revisión cruzada)
 
-**63 / 100**
-
-- A favor (+): todos los circuitos pedidos funcionan de punta a punta y dejan el registro correcto en la base: cirugía (entrega, uso, cierre, corrección), canasto compartido, ingreso con lote, faltante → OC → pedida → recibida, factura → pago, caja, cuenta del médico, liquidación, Dirección y portal. El doble clic no duplicó en ninguna de las 6 acciones donde lo probé (cerrar cirugía, ingreso, armar OC, recepción, pago del médico, salida de caja). Anular pide motivo y deja historial. Funciona sin conexión. De 22 puntos previos revisados, 13 están corregidos y verificados, 1 corregido en el código sin forzarlo, 4 parciales y 4 siguen.
-- En contra (−): 5 errores P1 comprobados que afectan plata o consistencia (FUN-01…05), más los permisos solo en el cliente (FUN-06). Hay validaciones flojas en cantidades, fechas y montos mayores que la deuda (FUN-07…14), y falta el alta de producto (FUN-20).
-- No probé: sueldos, importaciones, balance, reportes, mail/IA/QR ni las pestañas internas de Dirección. El puntaje podría bajar si ahí aparecen errores.
-
-## Pedidos de revisión cruzada
-
-- **Seguridad:** FUN-06 (`/api/write` sin control de usuario ni de tipo; `por` lo pone el cliente). Además, *inferido del código* (server.js:209): el portal `/medico` sirve `APP_RAW` completo, es decir, el mismo app.html con el catálogo de costos (PROD_RAW) y la lógica y constantes de Dirección y de cobro. Conviene confirmar qué datos internos quedan visibles para un médico.
-- **Datos / backend:** FUN-02 (no hay control de concurrencia: `update` hace merge sin versión), FUN-16 (secuencia de OC en el servidor) y FUN-03/FUN-04 (consistencia contable).
-- **Producto / negocio:** FUN-20 (alta de producto); que el pago a cuenta del médico mayor que la deuda sea válido o no (FUN-08); y el caso Plástica con anestesia general y Módulo I, que guarda con solo un aviso: que lo valide el especialista de reglas de cobro (t26: lo liquidó como Módulo IV por tiempo).
-- **UX/A11y:** FUN-18 (mensajes) y FUN-19 (búsqueda).
-- **Backup (PR #38):** no aplica a estos hallazgos. Corregir datos ya cargados se puede hacer con anulación porque `doc_history` guarda cada escritura (lo verifiqué en t06).
+- **Seguridad / stock:** con usuario propio, el servidor aceptó un ingreso de mercadería a nombre de "Otra circulante", perfil que no puede cargarlo desde la pantalla (t15c). Confirma STK2-02: el control por perfil del servidor cubre la plata, no el stock.
+- **Seguridad:** el portal del médico descarga el catálogo completo de 362 productos (t17). En memoria no encontré el costo con los nombres de campo que probé; conviene que seguridad lo confirme mirando `PROD_RAW`.
+- **Integridad de datos:** en modo "registrar" el servidor guardó 26 de 27 registros incompletos (t13); confirma DAT2-03. Los cierres de semana se pueden repetir para el mismo período si se fuerza (ver DAT2-09).
+- **Finanzas / rentabilidad:** Dirección › Break-even usa "Ingreso neto $ 718.000" para oftalmología y la liquidación cobra el módulo a $ 598.000 (t17, t12). Es la decisión pendiente BI-02, pero hoy las dos pantallas muestran valores distintos.
+- **Stock:** "Stock para el balance" dio $ 42.729.328 y la suma propia de stock × costo dio $ 42.727.728 (t19). La diferencia es chica; STK2-06 explica la causa.
+- **UX:** el encabezado "● En línea · todo guardado" convive con la franja roja de registros no guardados (QA2-16).
 
 ---
-*Datos de prueba que quedaron en `audit_qa`: cirugías de "Dr. Prueba A/B/C/D" y "Dra. Prueba C", pacientes "Paciente Prueba 001-008", facturas A-0001/A-0002 de Atramat y GF Sur, pagos y caja sintéticos. Los registros mal cargados a propósito quedaron anulados con motivo "QA: …" o se mencionan en el informe.*
+*Datos de prueba: quedaron en las bases locales `a2_qa` y `a2_qa_lock`, que son descartables. Médicos "Dr. Prueba A/C/D", "Dra. Ejemplo B", "Dr. Historial Prueba"; pacientes "Paciente Prueba NN" y "Paciente Offline N"; proveedores "Proveedor Prueba SA". No se usó ningún dato real ni se hizo ningún pedido fuera de 127.0.0.1. El servidor de pruebas quedó apagado.*

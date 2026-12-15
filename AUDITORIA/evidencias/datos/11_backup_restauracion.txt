@@ -1,0 +1,92 @@
+== 1. ORIGEN (a2_dat_bk)
+docs:        3911 filas · md5 a28b4f02f2889296e2cd273a62b3108e
+doc_history: 4041 filas · md5 7e79b84b684fa1f012c6eaafd94a13dd
+blobs:       6 archivos · 1950029 bytes · md5 29b4ffd6f4ee4d758e1666e41549a85b
+usuarios:    10 · con clave 3 · md5 39b329419185984a68729397743c9823
+sesiones:    3 · md5 8ad60c1acb3f35392fa2271e4badb885
+medicos:     1 · md5 2089038f083b65e630e7d787940fd7e0
+dir_log:     3 · md5 9e84fadd1c3454d7d3c444ae2f87fda7
+ajustes:     0
+secuencias:  doc_seq 4151 · oc_seq 8 · hid 4041
+plata:       egr 560 reg $ 9322840.00 · fac 600 reg $ 72779700 · ingr 600 reg $ 150180000.0 · mcobro 600 reg $ 58979850.00 · pago 300 reg $ 18090000
+anulados:    40 · órdenes: 8 (OC-0001…OC-0008)
+
+== 2. COPIA con scripts/backup-mac/backup.sh (el del proyecto), con la app encendida
+Backup listo: farmacia_2026-12-14_0037.dump
+tiempo de la copia: 302 ms · salida 0
+archivo: farmacia_2026-12-14_0037.dump · 2.4M · tablas con datos dentro: 10 · secuencias: 5
+¿cifrado?: PGDMP (cabecera PGDMP legible = sin cifrar) · registro: 2026-12-14 00:37:34 OK farmacia_2026-12-14_0037.dump (2.4M) -> /tmp/a2dat/bk/copias
+
+== 3. Se sigue trabajando DESPUÉS de la copia (100 registros que la copia no tiene)
+escritura posterior a la copia: 200
+un celular al día quedó en seq 4251
+
+== 4. RESTAURACIÓN en una base nueva (a2_dat_rest), como dice LEEME.md
+NOTICE:  database "a2_dat_rest" does not exist, skipping
+tiempo de restauración: 150 ms · salida 0
+docs:        3911 filas · md5 a28b4f02f2889296e2cd273a62b3108e
+doc_history: 4041 filas · md5 7e79b84b684fa1f012c6eaafd94a13dd
+blobs:       6 archivos · 1950029 bytes · md5 29b4ffd6f4ee4d758e1666e41549a85b
+usuarios:    10 · con clave 3 · md5 39b329419185984a68729397743c9823
+sesiones:    3 · md5 8ad60c1acb3f35392fa2271e4badb885
+medicos:     1 · md5 2089038f083b65e630e7d787940fd7e0
+dir_log:     3 · md5 9e84fadd1c3454d7d3c444ae2f87fda7
+ajustes:     0
+secuencias:  doc_seq 4151 · oc_seq 8 · hid 4041
+plata:       egr 560 reg $ 9322840.00 · fac 600 reg $ 72779700 · ingr 600 reg $ 150180000.0 · mcobro 600 reg $ 58979850.00 · pago 300 reg $ 18090000
+anulados:    40 · órdenes: 8 (OC-0001…OC-0008)
+COMPARACIÓN origen (al momento de la copia) vs restaurada: IDÉNTICAS en las 8 tablas, secuencias y sumas
+
+== 5. La APP levantada contra la base restaurada
+Farmacia escuchando en el puerto 4109
+Base lista
+sesión personal anterior (Admin Prueba) sigue valiendo: 200
+registros que lee la app: 3911 · seq 4151
+archivo 0: sha256 esperado 2c6d16a36d429578… obtenido 2c6d16a36d429578… tipo application/pdf
+archivo 3: sha256 esperado 2c9ff17c3933d0fc… obtenido 2c9ff17c3933d0fc… tipo image/jpeg
+código del médico sigue valiendo (303 = entra): 303
+tablero de Dirección: 3 renglones
+
+== 6. Los celulares después de restaurar una copia MÁS VIEJA que lo que ya habían leído
+celular al día (since=4251, la base restaurada va por 4151): {"reset":true,"seq":"0","docs":[]}  ← le pide releer todo: BIEN
+se cargan 150 registros nuevos en la base restaurada: 200
+la base restaurada ahora va por seq 4301; un celular que estuvo apagado o sin wifi mientras tanto vuelve con since=4251:
+   reset: false · recibe 50 de los 150 nuevos → NO VE 100 y conserva en pantalla los 100 registros posteriores a la copia, que ya no existen en el servidor
+
+== 7. RESTAURAR DESDE EL JSON de /api/backup
+sin clave de Dirección: 403 · con usuario personal de Dirección pero sin la clave de Dirección puesta: ver informe
+descarga: 70 ms · 1.1M
+claves del JSON: exportado, docs, dir · docs 4011 · dir 3 · campos de cada doc: col,id,data,created_at,updated_at
+herramienta de restauración del JSON en el proyecto: 0 archivos (0 = no existe; se usa restaurar_json.js de la auditoría)
+restaurados desde el JSON: docs 4011 · dir_log 3
+tiempo: 570 ms
+--- origen (ahora, con los 100 posteriores) vs restaurada desde JSON:
+docs:        4011 filas · md5 b3dedea3de183df89fc7a9a4dafa0785
+docs:        4011 filas · md5 c7981037024321184f1c997ce3c92c42
+doc_history: 4141 filas · md5 bd543bed676e3995dbe45b16f6642744
+doc_history: 
+blobs:       6 archivos · 1950029 bytes · md5 29b4ffd6f4ee4d758e1666e41549a85b
+blobs:       
+usuarios:    10 · con clave 3 · md5 39b329419185984a68729397743c9823
+usuarios:    7 · con clave 0 · md5 e703834c98c4d2ebaf79c7ef15c06517
+sesiones:    3 · md5 8ad60c1acb3f35392fa2271e4badb885
+sesiones:    
+medicos:     1 · md5 2089038f083b65e630e7d787940fd7e0
+medicos:     0 · md5 -
+dir_log:     3 · md5 9e84fadd1c3454d7d3c444ae2f87fda7
+dir_log:     3 · md5 167131fc1fdca0f3cf3df31fc0064b7f
+ajustes:     0
+ajustes:     0
+secuencias:  doc_seq 4251 · oc_seq 8 · hid 4141
+secuencias:  doc_seq 4011 · oc_seq 8 · hid 1
+plata:       egr 560 reg $ 9322840.00 · fac 600 reg $ 72779700 · ingr 700 reg $ 150280000.0 · mcobro 600 reg $ 58979850.00 · pago 300 reg $ 180900
+plata:       egr 560 reg $ 9322840.00 · fac 600 reg $ 72779700 · ingr 700 reg $ 150280000.0 · mcobro 600 reg $ 58979850.00 · pago 300 reg $ 180900
+anulados:    40 · órdenes: 8 (OC-0001…OC-0008)
+anulados:    40 · órdenes: 8 (OC-0001…OC-0008)
+contenido de docs igual (sin contar seq): SI
+facturas que apuntan a un archivo que ya no existe: 600 de 600
+
+== 8. Fallas del backup: ¿se entera alguien?
+base inaccesible → salida 1 · 2026-12-14 00:37:40 ERROR: pg_dump falló (¿sin internet?)
+aviso fuera de la Mac (mail, mensaje) si falla o si pasan días sin copia: 0 (0 = solo una notificación en la pantalla de esa Mac)
+prueba automática de restauración en el script: 0 (0 = solo mira el índice del archivo)

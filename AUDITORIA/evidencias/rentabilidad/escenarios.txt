@@ -1,0 +1,57 @@
+A) BI-02 precio de oftalmología: Dirección = 718000 (cargado en dir_log: false ) | Liquidación = 598000
+   Juan sube el módulo I de plástica a $ 700.000 en Liquidación → liquidación usa 700000 | Dirección sigue con 598000
+
+B) SEMÁFORO GRIS / 'MODELO'
+ B1 sin ningún dato → faltan 6 
+   SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 6 dato(s): el detalle está abajo. | dic-26 | ene-27 | feb-27 | Sin color: faltan datos para calcularlo | dic-26 · 73 cirugías proyectadas | — | Oftalmología | promedio de 12 meses × estacionalidad (0,86) · margen $ 583.509 por cirugía | 38,4 | $ 22.414.526 
+   EQ : Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 6 dato(s): el detalle está abajo. | 0 | cirugías/mes para no perder | 98 | promedio últimos 12 meses | $ 61.805.031 | resultado por mes con ese promedio | $ 0 | gastos fijos por mes (sin deudas) | Incluir deudas y planes de pago en los gastos fijos | Oftalmología 
+   APO: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 6 dato(s): el detalle está abajo. | nov-26 | dic-26 | ene-27 | feb-27 | Falta cargar los socios con su porcentaje, los médicos no socios, el aporte por cirugía de los no socios (abajo, o con el archivo de importación en Datos). | $ 66.068.834 | ganancia de nov-26 · cirugías contadas del mes (104) con los gastos y márgenes cargados | $ 0 | aportan los no socios | $ 0 
+   MOD: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 6 dato(s): e
+ B2 escenario cargado (faltan 5) → SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 5 dato(s): el detalle está abajo. | dic-26 | ene-27 | feb-27 | Sin color: faltan datos para calcularlo | dic-26 · 62 cirugías proyectadas | ≈ Gana $ 31.607.844 | Número aproximado: se calculó con datos que faltan cargar. | El margen de las cirugías cubre el 539,6 % de los gastos fijos ($ 7.190.000). | Oftalmología | promedio de 12 meses × estacionalidad (0,86) · margen $ 583.509 por cirugía
+ B3 completando solo lo que la app pide → faltan [] 
+   SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | dic-26 | ene-27 | feb-27 | Verde: cubre los gastos | dic-26 · 62 cirugías proyectadas | Gana $ 27.564.991 | El margen de las cirugías cubre el 483,4 % de los gastos fijos ($ 7.190.000). | Oftalmología | promedio de 12 meses × estacionalidad (0,86) · margen $ 583.509 por cirugía | 32,5 | $ 18.985.438 
+   EQ : Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | 14 | cirugías/mes para no perder | 83 | promedio últimos 12 meses | $ 38.263.758 | resultado por mes con ese promedio | $ 7.190.000 | gastos fijos por mes (sin deudas) | 14 | cx/mes con deudas y planes de pago ($ 400.000/mes) | Incluir deudas y planes de pago en los gastos fijos
+   valores que siguen saliendo del código sin aviso: {"precioOf":[718000,false],"matOf":[134491,false],"cxOct":[[52,43,25],false],"quirofanos":[5,false],"agendaEne27pl":[6,false],"precioModII":[978000,false],"matModII":[195805,false]}
+ B4 un gasto fijo cargado en $ 0 a propósito → faltan ["Montos de gastos fijos: Esterilización externa"]
+
+C) BI-05 meses pasados con los gastos de HOY: resultado nov-26 = -1417729 | sep-26 = -2601616
+   después de subir HOY el sueldo de circulantes a 2.500.000: nov-26 = -2517729 | sep-26 = -3701616
+
+D) BI-06 costo histórico: Insumos sep-26 = 278250 | todo = 1004650 | Reportes = 1036850
+   compra nueva de propofol el 10/12 a $ 9.999: Insumos sep-26 = 278250 | todo = 1004650 | costo de hoy C.pr[321] = 9999
+   producto SIN compras anteriores (Equipo Devoto): costo de la cirugía del 15/09 = 21950 (precio del Excel del 26/11, posterior a la cirugía) | después de la primera compra el 10/12 a 40.000 sigue 21950
+   cirugía cargada tarde (s-cx-05, operada el 28/09, cargada el 05/11): precio guardado en la hoja = 26400 | costo de su fecha (Dirección) = 20600 | insumos cobrados al médico = 6174 vs 4788 de la cirugía cargada en fecha
+
+E) CIERRE: ¿Dirección y Reportes usan lo cerrado?
+   septiembre cerrado. Total cerrado = 5928776
+   después de anular la cirugía s-cx-06 (plástica, sep): cerrado sigue = 5928776 | recalculado liqData = 4885508 | ajustes pendientes: [{"per":"2026-09","med":"Dr. Prueba C","v":-1043268}]
+   Dirección › Insumos sep-26: módulos = 4853000 (antes 5.831.000) | Aportes cuenta para Dr. Prueba C en sep: 0 | ¿Dirección lee algún cierre? false
+   Reportes 'a facturar' Dr. Prueba C = 3 cirugías · módulos $ 2.934.000 · excedente $ 227.052 $ 3.161.052
+
+F) BI-09 impuesto parejo 3 %: margen por cx sin imp [583509,669270,662720]
+   con imp 3 %: [583509,669270,662720] | precio mínimo plástica I con imp: undefined
+   sin imp: undefined
+
+G) BI-04 nombres. App: 'Dr. Gómez' vs 'Alejandro Gómez Pérez' = false | 'Prueba C' vs 'Dr. Prueba C' = true | 'Dr. Prueba' vs 'Dr. Prueba C' = false
+   Camino Treelan (mes sin cirugías en la app): 'Dr. Gómez Juan' con agenda {GOMEZ PEREZ ALEJANDRO:3, GOMEZ JUAN:2} → cuenta 0 | 'Dr. Gómez' → 3 | aporte que calcula la pantalla: [["Dr. Gómez Juan",0,0]]
+
+H) BI-12 valores inválidos en Dirección (en memoria):
+   cobr = "abc" → SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 4 dato(s): el detalle está abajo. | dic-26
+   cobr = 0 → SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 4 dato(s): el detalle está abajo. | dic-26
+   cobr = 900 → SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 4 dato(s): el detalle está abajo. | dic-26
+   g:of:precio = -5 → SEM: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | Cálculo incompleto faltan 5 dato(s): el detalle está abajo. | dic-26
+
+I) BI-16 reparto: socios 50 % y 30 % (suman 80) con pérdida fijada en $ 1.000.000 y sin no socios:
+   [["Socio Prueba A",50,625000],["Socio Prueba B",30,375000]]
+   pérdida $ 100.000 y no socios aportan $ 300.000: {"perd":100000,"noSocios":300000,"socios":0} (el sobrante de $ 200.000 no se asigna)
+
+J) MODELO AJUSTADO A MANO con los datos reales del escenario (lo mejor que se le puede pedir al tablero):
+   faltan: 0 | márgenes: [["of",603594,23114,580480],["dev",496488,24133,472355],["pl",849544,86950,762594]]
+   2026-09 resultado según Dirección = -2290056 | costo por hora: {"h":8.9,"fijoHora":807865,"totalHora":843101,"cobraHora":585792,"uso":0.006357142857142857} | horas reales en la app: 8.7
+   2026-10 resultado según Dirección = -2290056 | costo por hora: {"h":8.9,"fijoHora":807865,"totalHora":843101,"cobraHora":585792,"uso":0.006357142857142857} | horas reales en la app: 7.3
+   2026-11 resultado según Dirección = -946982 | costo por hora: {"h":11.700000000000001,"fijoHora":614530,"totalHora":650741,"cobraHora":569802,"uso":0.008357142857142858} | horas reales en la app: 12.8
+   SEM dic: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | dic-26 | ene-27 | feb-27 | Verde: cubre los gastos | dic-26 · 55 cirugías proyectadas | Gana $ 25.624.989 | El margen de las cirugías cubre el 456,4 % de los gastos fijos ($ 7.190.000). | Oftalmología | promedio de 12 meses × estacionalidad (0,86) · margen $ 580.480 por cirugía | 29,2 | $ 16.931.634
+   EQ: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | 13 | cirugías/mes para no perder | 74 | promedio últimos 12 meses | $ 35.449.338 | resultado por mes con ese promedio | $ 7.190.000 | gastos fijos por mes (sin deudas) | $ 91.408 | costo fijo por hora de quirófano usada (79 h/mes) | 14
+   HORA: Modelo Son estimaciones con supuestos, no el resultado contable. Antes de decidir montos (por ejemplo, aportes), compará con la caja real y con los contadores. | $ 650.741 | cuesta cada hora usada en nov-26 (fijos + insumos y variables) | $ 614.530 | solo gastos fijos por hora usada | $ 569.802 | se cobra por hora usada (neto de IVA) | 0,8 % | uso del quirófano (12 h de 1.400 disponibles) | nov-26
+
+(sin escrituras: S.mov volvió a 100 de 100 )
