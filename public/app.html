@@ -224,8 +224,12 @@ const MODS={
   {id:"pm",an:1,n:"Cirugía menor",precio:328000,min:60,iva:"con IVA",rec:0.26,incPend:1,lines:[]},
   {id:"pc1",an:1,n:"Implante capilar (local)",precio:865000,min:360,iva:"con IVA",rec:0.26,incPend:1,lines:[]},
   {id:"pc2",an:2,n:"Implante capilar (local + NLA)",precio:1438000,min:360,iva:"con IVA",rec:0.26,incPend:1,lines:[]}]};
-/* Devoto (oculoplástica) entra como un cirujano plástico más: mismos módulos con IVA, tiempo excedido e insumos (Juan, 2026-12-09). */
-MODS["Oculoplástica"]=MODS["Plástica"];
+/* Devoto (oculoplástica) se trata como un oftalmólogo más (Juan, 2026-12-15; reemplaza la regla del 09/12 que lo cobraba como plástica):
+   módulo oftalmología $ 598.000 sin IVA, sin tiempo excedido, insumos fuera del módulo al costo + 26 %. El IVA 21 % va después, en el renglón mensual,
+   como al resto de los oftalmólogos que lo pagan. Las cirugías de Devoto ya guardadas con módulos de plástica conservan su módulo y su valor. */
+MODS["Oculoplástica"]=MODS["Oftalmología"];
+/* módulo que se propone al elegir la especialidad: oftalmología y oculoplástica tienen uno solo */
+function modDef(esp){ const a=MODS[esp]||[]; return a.length===1?a[0].id:"" }
 const ESPS=["Oftalmología","Oculoplástica","Plástica"];
 /* Tarifario de plástica (mayo 2026): la anestesia define el módulo mínimo. I: local sin apoyo. II: local + NLA o sedación asistida. III y IV: peridural o general. */
 const ANEST=["Local sin apoyo","Local + NLA","Sedación asistida","Peridural","General"], ANEST_N=["","local sin apoyo","local con NLA o sedación asistida","peridural o general"];
@@ -247,7 +251,7 @@ const PV_PL=[["jeringa 60",5000],["aguja espinal punta",276],["aguja espinal",12
  ["adrenalina",1200],["atracurium",3000],["atropina",800],["benadryl",1000],["bicarbonato",1000],["cafeina",2000],["cefalotina",10000],["ciprofloxacina",3000],["clindamicina",8000],["dexametasona",2000],["diazepam",1200],["diclofenac",1500],["etilefrina",2000],["fentanilo",4000],["flumazenil",3000],["gentamicina",1500],["hidrocortisona",1500],["ketorolac",1500],["klosidol",500],["meperidina",500],["midazolam",2000],["neostigmina",3000],["ondansetron",1500],["propofol",7000],["ranitidina",2000],["reliveran",2000],["remifentanilo",25000],["rifocina",10000],["sevorane",350000],["succinilcolina",3500],["sulfato de magnesio",500],["xilocaina",7000],["rocuronio",9500],["arotran",12000],["betametasona",4000],["duracaina",4500],["dipirona",2500],["tramadol",3000],["vecuronio",22000],["naropin",34020]];
 function pvPl(id){const p=P[id]; if(p.r==="S")return 10000; for(const r of PV_PL)if(hasKw(p.k,r[0]))return r[1]; return null}
 // Precio al que se cobra lo que queda fuera del módulo: costo de la hoja de stock + 26 % en todas las especialidades.
-// En plástica y oculoplástica es PROVISORIO (Juan, 2026-12-10): reemplaza la lista de la hoja de consumo, a revisar y definir con los directores.
+// En plástica es PROVISORIO (Juan, 2026-12-10): reemplaza la lista de la hoja de consumo, a revisar y definir con los directores.
 function pFact(m,i){ return m.rec? i.pr*(1+m.rec) : i.pr }
 // Costo viejo: la última compra con precio (o el Excel del 26/11) tiene más de 2 meses respecto de la fecha de la cirugía.
 const PRECIO_BASE="2026-11-26";
@@ -703,7 +707,7 @@ function vCx(){
   const d=S.cx; if(!d.paso) return vCxLista();
   const CCE=d.paso==="cce", CC=d.paso==="cc", ENT=d.paso==="ent"||CCE, CONS=d.paso==="cons";
   const can0=CC?S.mov.find(x=>x.id===d.cc):null;
-  if(d.mod===undefined)d.mod=d.esp==="Oftalmología"?"of":"";
+  if(d.mod===undefined)d.mod=modDef(d.esp);
   const cm=calcMod(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]})),d.mod), tot=cm.tot, mo=modById(d.mod);
   const cir=nombresMed(), frec=cirFrec(d.esp), rec=prodRec(d);
   const kits=kitsAll().filter(k=>!k.esp||k.esp===d.esp);
@@ -741,7 +745,7 @@ function vCx(){
       <div class="hbar" style="grid-template-columns:1fr auto"><span>Excedente al costo</span><span>${money(cm.exc)}</span></div>
       <div class="total" style="color:var(--warn)"><span>A facturar al médico${cm.rec?" (costo + "+Math.round(cm.rec*100)+"%)":""}</span><span>${money(cm.fac)}</span></div>
       ${cm.det.filter(x=>x.f$>0).map(x=>`<div class="note">${esc(x.l)}: ${x.fuera?esc(x.fuera.join(", ")):`${num(x.u)} usadas, ${x.q>=INF?"todas":num(x.q)} incluidas`} · ${money(x.f$)}</div>`).join("")}
-      <p class="note">${cm.pend?"Todavía no está definido qué insumos incluye este módulo: por ahora no se calcula nada para facturar aparte.":mo.id==="of"?"En oftalmología lo que queda fuera del módulo se cobra al costo sin IVA más 26 %.":"En plástica y oculoplástica lo que queda fuera del módulo se cobra al costo de la hoja de stock más 26 %. Es provisorio: queda a revisar y definir con los directores."}${(r=>r.length?` <b>Revisar valor:</b> el costo de ${r.map(id=>esc(P[id].n)).join(", ")} tiene más de 2 meses.`:"")(cm.cob.filter(id=>prViejo(id,d.fecha)))}</p>`:`<p class="note">Elegí el módulo para separar lo incluido de lo que se factura aparte.</p>`}
+      <p class="note">${cm.pend?"Todavía no está definido qué insumos incluye este módulo: por ahora no se calcula nada para facturar aparte.":mo.id==="of"?"En oftalmología (y oculoplástica de Devoto) lo que queda fuera del módulo se cobra al costo sin IVA más 26 %.":"En plástica lo que queda fuera del módulo se cobra al costo de la hoja de stock más 26 %. Es provisorio: queda a revisar y definir con los directores."}${(r=>r.length?` <b>Revisar valor:</b> el costo de ${r.map(id=>esc(P[id].n)).join(", ")} tiene más de 2 meses.`:"")(cm.cob.filter(id=>prViejo(id,d.fecha)))}</p>`:`<p class="note">Elegí el módulo para separar lo incluido de lo que se factura aparte.</p>`}
     </div>
     <div class="actbar"><button class="btn pri" data-a="cxsave" ${d.items.length?"":"disabled"}>${CCE?"Registrar entrega del canasto":ENT?"Registrar entrega":CONS?"Guardar lo usado":"Guardar cirugía"}${d.items.length?" · "+d.items.length+" insumo"+(d.items.length>1?"s":""):""}</button></div>
     <div class="btns">
@@ -1054,7 +1058,7 @@ function vVenc(){
 }
 /* ---------- liquidación a médicos (reglas vigentes) ---------- */
 const T_EXC=350000; // plástica: por cada 60 min o fracción sobre el tope del módulo, con IVA
-const ESP_BASE={"Oftalmología":"módulo sin IVA, insumos al costo + 26 %","Oculoplástica":"como plástica: módulos y tiempo con IVA, insumos al costo + 26 %","Plástica":"módulos y tiempo con IVA, insumos al costo + 26 %"};
+const ESP_BASE={"Oftalmología":"módulo sin IVA, insumos al costo + 26 %","Oculoplástica":"como oftalmología: módulo sin IVA (el IVA va en el renglón mensual), insumos al costo + 26 %","Plástica":"módulos y tiempo con IVA, insumos al costo + 26 %"};
 /* Salto de módulo en plástica (Juan, 2026-12-10): si el módulo cargado más el tiempo excedido llega al valor del módulo siguiente
    (o le falta menos que el margen), se cobra el módulo siguiente con sus insumos incluidos. Solo plástica, módulos I a IV.
    Cada cirugía guarda la tabla de valores y el margen con los que se cargó (salto) y los insumos con cada módulo superior (facS):
@@ -1136,7 +1140,7 @@ function vLiq(){
    ${rows.length?`<div class="sec"><h3>Por médico</h3><div class="list">${gl.map(r=>`<button class="row" data-a="liqmed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · módulos ${money(r[1].mod)}${r[1].ext?" · tiempo excedido "+money(r[1].ext):""} · insumos ${money(r[1].ins)}${ajM[r[0]]?" · ajuste "+(ajM[r[0]]>0?"+":"−")+money(Math.abs(ajM[r[0]])):""}</span>${r[1].al?`<br><span class="s"><span class="pill warn">${r[1].al} para revisar</span></span>`:""}</span><span class="q">${money(CI?((CI.tot||{})[r[0]]||0):r[1].tot+(ajM[r[0]]||0))}</span></button>`).join("")}</div>
    <div class="btns"><button class="btn" data-a="liqcsv">Descargar para Excel</button></div></div>`:""}${vModPr()}${rows.length?`
    ${als.length?`<div class="sec"><h3>Para revisar antes de cobrar (${nal})</h3><div class="list">${als.map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(x.m.cirujano||"Sin dato")} · ${fdate(x.m.fecha)}${x.m.pac?" · "+esc(x.m.pac):""}</span><br><span class="s">${x.al.map(a=>`<span class="pill warn">${a}</span>`).join(" ")}</span></span><span class="q">›</span></button>`).join("")}</div></div>`:""}
-   <div class="sec"><p class="note">Oftalmología: módulo ${money(modById("of").precio)} sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, ${money(T_EXC)} con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local con NLA o sedación, II; peridural o general, III) e insumos fuera del módulo al costo de la hoja de stock más 26 %. Oculoplástica (Devoto): igual que plástica, con IVA. El costo más 26 % en plástica y oculoplástica es provisorio: queda a revisar y definir con los directores. "Revisar valor" marca las cirugías donde se cobró un producto cuyo costo tiene más de 2 meses sin actualizarse. Los totales de cada especialidad no se suman entre sí porque unos llevan IVA y otros no.</p></div>`:""}`;
+   <div class="sec"><p class="note">Oftalmología: módulo ${money(modById("of").precio)} sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, ${money(T_EXC)} con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local con NLA o sedación, II; peridural o general, III) e insumos fuera del módulo al costo de la hoja de stock más 26 %. Oculoplástica (Devoto): igual que oftalmología, sin IVA; el IVA 21 % se le cobra después en el renglón mensual, como a los demás oftalmólogos que lo pagan (las cirugías de Devoto guardadas antes del 15/12/2026 con módulos de plástica conservan su valor). El costo más 26 % en plástica es provisorio: queda a revisar y definir con los directores. "Revisar valor" marca las cirugías donde se cobró un producto cuyo costo tiene más de 2 meses sin actualizarse. Los totales de cada especialidad no se suman entre sí porque unos llevan IVA y otros no.</p></div>`:""}`;
 }
 /* ---------- cuenta de cada médico: como el resumen que administración manda por mail ---------- */
 const ECG=50000, CARGOS={ecg:"Electrocardiograma",caf:"Cafetería",otro:"Otro cargo",saldo:"Saldo anterior",med:"Medicación"}, MEDIOS=["Transferencia","Depósito","Efectivo","Cheque","E-cheq","Otro"];
@@ -1205,7 +1209,7 @@ function shLiqCx(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m||m.t!
   ${Math.abs(cm.fac-x.ins)>1&&det.length?`<p class="note">El detalle está calculado con los precios de hoy (${money(cm.fac)}). El total es el que quedó guardado al cargar la cirugía.</p>`:""}
   <div class="btns"><button class="btn" data-a="mov" data-id="${m.id}">Ver todo lo usado en la cirugía</button>${can("admin")?`<button class="btn" data-a="ctamed" data-n="${esc(pagaDe(m))}" data-go="1">Ir a la cuenta para registrar el pago</button>`:""}</div>${cobraBloque(m)}` }}
 /* valores de los módulos de plástica: los cambia Juan; cada cambio queda registrado y vale para las cirugías nuevas */
-const ESP_MODPR=[["Plástica","Plástica"]]; // Devoto no se toca por ahora (Juan, 2026-12-10): sigue con los valores del tarifario
+const ESP_MODPR=[["Plástica","Plástica"]]; // Devoto paga el módulo de oftalmología (Juan, 2026-12-15): no tiene tabla propia
 function vModPr(){ if(S.user!=="Juan")return "";
   return `<div class="sec"><h3>Valor de los módulos (solo Juan)</h3>${ESP_MODPR.map(e=>`<div class="card" style="display:flex;flex-direction:column;gap:4px"><div class="total"><span>${e[1]}</span><span></span></div>${MODS[e[0]].map(mo=>{const v=modPrecio(e[0],mo.id), vb=modBase(e[0],mo.id), ult=S.mov.filter(m=>m.t==="modpr"&&!m.anul&&m.esp===e[0]&&m.mod===mo.id).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1)[0];
     return `<div class="row"><span class="g"><span class="n">${esc(mo.n)}</span><br><span class="s">${ult?`cambió ${esc(ult.por||"")} el ${fdate(ult.ts)} · tarifario ${money(mo.precio)}`:"valor del tarifario"} · con IVA completo ${money(vb)}</span></span><span class="q">${money(v)}<small>se cobra</small><small><button class="btn sm" data-a="modpred" data-e="${e[0]}" data-m="${mo.id}">Cambiar</button></small></span></div>`}).join("")}</div>`).join("")}
@@ -1238,7 +1242,7 @@ function vCta(){
     ${S.user==="Juan"&&S.mode==="db"?`<div class="sec"><h3>Solo Juan</h3><div class="card"><p class="note">Cargar el historial trae las cirugías, los cargos y los pagos anteriores a la app desde un archivo preparado con la planilla diaria y la cuenta corriente de administración. Se puede repetir: lo ya cargado no se duplica. Los códigos de acceso necesitan la clave de Dirección puesta.</p><label class="f full">Archivo de historial<input type="file" id="hist-file" accept=".json,application/json"></label><div class="btns"><button class="btn" data-a="histimp">Cargar historial</button><button class="btn" data-a="medcodall">Generar códigos para los médicos sin acceso</button></div></div></div>`:""}
     ${S.user==="Juan"?vAliasPares():""}
     ${vPlazoVenc()}
-    <p class="note">La liquidación es semanal, de lunes a domingo. Cada cuenta suma los módulos, el tiempo excedido, la medicación fuera del módulo, los electrocardiogramas y la cafetería, y resta los pagos. Los montos de plástica llevan IVA y los de oftalmología no.</p></div>`; }
+    <p class="note">La liquidación es semanal, de lunes a domingo. Cada cuenta suma los módulos, el tiempo excedido, la medicación fuera del módulo, los electrocardiogramas y la cafetería, y resta los pagos. Los montos de plástica llevan IVA y los de oftalmología y Devoto no: a quienes pagan IVA se les carga aparte una vez por mes, como "Otro cargo".</p></div>`; }
   const pacs=[...new Set(S.mov.filter(m=>m.t==="cx"&&!m.anul&&pagaDe(m)===K.med&&m.pac).map(m=>m.pac))];
   return `<div class="sec"><button class="btn ter" data-a="ctamed" data-n="">‹ Volver a las cuentas</button><h2>${esc(K.med)}</h2>${can("admin")?`<div class="btns"><a class="btn pri" href="#cta-pago">Registrar un pago</a><a class="btn" href="#cta-cargo">Agregar un cargo</a></div>`:""}</div>${ctaCuerpo(K.med)}
    ${can("admin")?`<div class="sec" id="cta-cargo"><h3>Cargar electro, cafetería o saldo anterior</h3><div class="card form">
@@ -1386,7 +1390,7 @@ function vFarm(){
    ${rows.length?`<div class="kpis"><div class="kpi"><b>${money(T.tot)}</b><span>salió de farmacia en ${T.n} cirugías (al costo, sin IVA)</span></div><div class="kpi"><b>${money(T.inc)}</b><span>lo cubre el módulo</span></div><div class="kpi"><b>${money(T.exc)}</b><span>quedó fuera del módulo (al costo)</span></div><div class="kpi"><b>${money(T.fac)}</b><span>se cobra aparte al médico</span></div></div>
    <p class="note">Promedio por cirugía: ${money(T.tot/T.n)} de insumos. Abierto sin usar: ${money(T.nu)}. Bajas, roturas y diferencias de conteo del mes: ${money(bajas)}.</p>`:`<div class="empty">No hay cirugías cargadas en ${mesTxt(L.mes)}.</div>`}</div>
    ${rows.length?`<div class="sec"><h3>Por médico</h3>${gl.map(r=>`<div class="card" style="display:flex;flex-direction:column;gap:4px"><div class="total"><span>${esc(r[0])} · ${r[1].n} cirugías</span><span>${money(r[1].tot)}</span></div>${hb("Lo cubre el módulo",money(r[1].inc))}${hb("Fuera del módulo, al costo",money(r[1].exc))}${hb("Se cobra aparte",money(r[1].fac))}${hb("Promedio de insumos por cirugía",money(r[1].tot/r[1].n))}${r[1].nu?hb("Abierto sin usar",money(r[1].nu)):""}${r[1].fac<r[1].exc-0.5?`<p class="note"><span class="pill warn">Se cobra menos de lo que costó</span> Faltan ${money(r[1].exc-r[1].fac)}.</p>`:""}${r[1].pend?`<p class="note">${r[1].pend} cirugía(s) con módulo sin lista de insumos incluidos: no se calcula nada para cobrar aparte.</p>`:""}</div>`).join("")}
-   <p class="note">Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica y oculoplástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.</p></div>`:""}`;
+   <p class="note">Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.</p></div>`:""}`;
 }
 function vRep(){
   const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"), tot=cx.reduce((a,m)=>a+cxTotal(m),0);
@@ -1737,7 +1741,7 @@ const A={
   ccent(){S.cx={...nuevoCx(),paso:"cce",nota:""};saveCx();render();window.scrollTo(0,0)},
   ccver(b){openSheet(shCC(b.dataset.id))},
   ccnew(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada"){toast("Este canasto ya está cerrado.");return}
-    S.cx={...nuevoCx(),paso:"cc",cc:m.id,fecha:m.fecha,esp:m.esp||"Oftalmología",mod:(m.esp||"Oftalmología")==="Oftalmología"?"of":""};saveCx();closeSheet();render();window.scrollTo(0,0)},
+    S.cx={...nuevoCx(),paso:"cc",cc:m.id,fecha:m.fecha,esp:m.esp||"Oftalmología",mod:modDef(m.esp||"Oftalmología")};saveCx();closeSheet();render();window.scrollTo(0,0)},
   ccadd(b){cxAdd(+b.dataset.id,1);render()},
   cccomp(b){openSheet(shComp(b.dataset.id))},
   async compok(b){
@@ -2516,7 +2520,7 @@ document.addEventListener("input",e=>{
   else if(d.fac){ S.fac[d.fac]=t.value; if(/^i_|^total$/.test(d.fac)){ const o=$("#fac-imps"); if(o)o.innerHTML=facImpTxt(S.fac) } }
   else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pq(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
-document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=S.cx.esp==="Oftalmología"?"of":"";saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
+document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=modDef(S.cx.esp);saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const lq=e.target.dataset.liq; if(lq){ S.liq[lq]=e.target.value; S.liq.med=null; render() }
   const mf=e.target.dataset.movf; if(mf){ S.movF[mf]=e.target.value; render() }
@@ -2546,7 +2550,7 @@ const D_FIJ0=[["circ","Circulantes (sueldo + cargas, cada una)",5],["card","Card
 function dDef(k){
   let m;
   if(k==="g:of:precio")return 718000; if(k==="g:of:iva")return false; if(k==="g:of:mat")return 134491;
-  if(k==="g:pl:iva")return true; if(k==="devEq")return 21950; if(k==="plEq")return 28500; if(k==="g:dev:iva")return true; // Devoto paga como plástica, con IVA (Juan, 2026-12-10)
+  if(k==="g:pl:iva")return true; if(k==="devEq")return 21950; if(k==="plEq")return 28500; if(k==="g:dev:iva")return false; if(k==="g:dev:precio")return modPrecio("Oculoplástica","of"); // Devoto paga como oftalmólogo: módulo sin IVA, el IVA va aparte en el renglón mensual (Juan, 2026-12-15)
   if(k==="cap:q")return 5; if(k==="cap:hi")return 7; if(k==="cap:hf")return 21; if(k==="ext:min")return 60; if(k==="ext:tramo")return 30;
   if(k==="g:of:metodo"||k==="g:dev:metodo")return "est"; if(k==="g:pl:metodo")return "agen";
   if(k==="agen:2027-01:pl")return 6; // agenda de Treelan leída el 09/12/2026 (6 de plástica, Q2); oftalmo y Devoto aún sin cargar
@@ -2602,7 +2606,7 @@ function dFijos(){ const ids=[...D_FIJ0.map(x=>x[0])]; for(const k in DIR.cfg){c
   return ids.map(id=>({id,...(dv("fijo:"+id)||{})})).filter(x=>x.n) }
 // Deudas y planes de pago (marca deu) cuentan solo si está tildado "incluir deudas".
 function dTotFijos(conDeu){ if(conDeu==null)conDeu=!!dv("conDeu"); return dFijos().filter(f=>conDeu||!f.deu).reduce((a,f)=>a+(+f.cant||0)*(+f.monto||0),0)}
-// Devoto paga los mismos módulos que plástica (Juan, 2026-12-09). Cada grupo tiene su propio reparto entre módulos.
+// Devoto paga el módulo de oftalmología (Juan, 2026-12-15). El reparto entre módulos de plástica sirve solo para estimar su material y sus horas.
 function dMix(g){ // si Devoto no tiene reparto cargado, usa el de plástica; si plástica tampoco, 25 % en I a IV (supuesto)
   if(g==="dev"){ const v=D_PM.map(r=>dn("pm:"+r[0]+":mixdev")); const t=v.reduce((a,x)=>a+(x||0),0);
     if(t>0) return {sup:false,w:Object.fromEntries(D_PM.map((r,i)=>[r[0],(v[i]||0)/t]))}; return {...dMix("pl"),comoPl:true} }
@@ -2613,16 +2617,18 @@ function dMix(g){ // si Devoto no tiene reparto cargado, usa el de plástica; si
 // Material por módulo. Devoto: el de plástica cambiando el equipo descartable (Excel de stock $ 21.950 vs $ 28.500 en la planilla de plástica). Supuesto hasta tener su consumo real.
 function dMatMod(id,g){ const m=dn("pm:"+id+":mat"); if(m==null)return 0; return g==="dev"?m-(dn("plEq")||0)+(dn("devEq")||0):m }
 // Parte del cobro que queda después del IVA: el 21 % va adentro del precio y se aplica solo sobre la parte que lleva IVA (g:<g>:fact, en %; vacío = todo).
-function dIvaF(g){ if(!dv("g:"+g+":iva"))return 1; const f=Math.min(100,Math.max(0,dn("g:"+g+":fact")??100))/100; return 1-f*0.21/1.21 }
+function dIvaF(g){ if(g==="dev"||!dv("g:"+g+":iva"))return 1; // Devoto nunca trae IVA adentro: se le cobra aparte (Juan, 2026-12-15)
+  const f=Math.min(100,Math.max(0,dn("g:"+g+":fact")??100))/100; return 1-f*0.21/1.21 }
 function dGrupo(g,ajPrecio){ // ingreso neto y costo variable por cirugía
   const cob=(dn("cobr")??100)/100, f=1+(ajPrecio||0)/100;
   const otros=["ester","resid","hab","otros"].reduce((a,c)=>a+(dn("g:"+g+":"+c)||0),0);
   let ing=0,mat=0,h=0;
   if(g==="pl"||g==="dev"){ const mx=dMix(g);
-    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; ing+=w*(dn("pm:"+r[0]+":precio")||0)*dIvaF(g); mat+=w*dMatMod(r[0],g); h+=w*(dn("pm:"+r[0]+":horas")||0)} }
-  else { ing=(dn("g:"+g+":precio")||0)*dIvaF(g); mat=0; h=null }
+    for(const r of D_PM){const w=mx.w[r[0]]; if(!w)continue; if(g==="pl")ing+=w*(dn("pm:"+r[0]+":precio")||0)*dIvaF(g); mat+=w*dMatMod(r[0],g); h+=w*(dn("pm:"+r[0]+":horas")||0)} }
+  if(g!=="pl") ing=(dn("g:"+g+":precio")||0)*dIvaF(g);
+  if(g==="of"){ mat=0; h=null }
   // Si hay ingreso real promedio por cirugía (lo que efectivamente se cobra), reemplaza al precio de lista; se le descuentan los impuestos sobre ingresos.
-  // Impuestos: si hay un % general cargado se usa ese; si no, se saca el IVA 21 % solo a los grupos cuyo precio lo trae adentro (plástica y Devoto).
+  // Impuestos: si hay un % general cargado se usa ese; si no, se saca el IVA 21 % solo a los grupos cuyo precio lo trae adentro (plástica).
   const imp=(dn("imp")||0)/100, net=x=>imp?x*(1-imp):x*dIvaF(g);
   const real=dn("g:"+g+":ingreso"); if(real!=null) ing=net(real);
   // Recupero: insumos fuera del módulo que se le cobran al médico (columna INSUMOS de la planilla diaria).
@@ -2635,7 +2641,7 @@ function dFaltan(){ const o=[];
   const sinMonto=dFijos().filter(f=>!(+f.monto>0)); if(sinMonto.length)o.push("Montos de gastos fijos: "+sinMonto.map(f=>f.n.split(" (")[0]).join(", "));
   if(dn("g:pl:mat")==null&&D_PM.some(r=>(dMix("pl").w[r[0]]>0||dMix("dev").w[r[0]]>0)&&dn("pm:"+r[0]+":mat")==null))o.push("Material de algún módulo usado en el reparto");
   if(dn("g:dev:mat")==null)o.push("Consumo real de Devoto (se usa el material de plástica con su equipo)");
-  if(dn("g:dev:ingreso")==null&&dMix("dev").comoPl)o.push("Reparto de Devoto entre módulos (se usa el de plástica)");
+  if(dn("g:dev:ingreso")==null&&dMix("dev").comoPl)o.push("Reparto de Devoto entre módulos, para estimar su material y horas (se usa el de plástica)");
   if(!("cobr" in DIR.cfg))o.push("Cobranza real (se toma 100 %)");
   if(dn("g:pl:ingreso")==null&&dMix("pl").sup)o.push("Reparto de plástica entre módulos (se toma 25 % para cada módulo I a IV)");
   for(const [c,l] of [["ester","Esterilización"]]) if(DG.every(([g])=>dn("g:"+g+":"+c)==null)) o.push(l+" por cirugía (se toma $ 0)");
@@ -2746,19 +2752,20 @@ function vDirMod(){
   const cob=(dn("cobr")??100)/100;
   const fila=(l,precio,iva,v,fijo)=>{ const imp=(dn("imp")||0)/100, eqSin=(v+fijo)/cob, eqLista=imp?eqSin/(1-imp):eqSin/iva, d=precio?eqLista/precio-1:null;
     return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">Variable ${money(v)} + fijos ${money(fijo)} · hoy ${precio?money(precio):"sin precio"}${iva<1?" con IVA":" sin IVA"}</span></span><span class="q">${money(eqLista)}<small>${d==null?"":d>0.005?`<span class="pill crit">subir ${pct(d)}</span>`:d<-0.005?`<span class="pill ok">margen para bajar ${pct(-d)}</span>`:`<span class="pill warn">justo</span>`}</small></span></div>` };
-  const mx=dMix("pl"), mxd=dMix("dev"), hpl=e0.G.pl.h||1, hdv=e0.G.dev.h||1;
+  const mx=dMix("pl"), hpl=e0.G.pl.h||1;
   return `<div class="sec"><p class="note">El precio que cubre los costos depende de cuántas cirugías se hagan: los gastos fijos se reparten entre todas. Con más cirugías, cada una carga menos fijos y el módulo puede bajar; con menos, tiene que subir.</p>
   <div class="card form"><label class="f full">Cirugías por mes para el cálculo<input inputmode="decimal" data-dvol="1" value="${vol}"></label>
   <p class="note full">Por defecto, el promedio de los últimos 12 meses (${Math.round(e0.N)}). Mezcla de especialidades: la de ese promedio.</p></div>
   <div class="list">${[60,80,100,120,140].map(n=>`<div class="row"><span class="g"><span class="n">${n} cirugías/mes</span></span><span class="q">${money(F/n)}<small>fijos por cirugía (promedio)</small></span></div>`).join("")}</div>
   <h3>Precio mínimo del módulo con ${vol} cirugías/mes</h3>
   <div class="list">${(()=>{const pr=dn("g:of:proc")||1;return fila("Oftalmología",dn("g:of:precio"),dIvaF("of"),(e0.G.of.v-e0.G.of.rec)/pr,fijoCx("of")/pr)})()}
-  ${D_PM.filter(r=>mx.w[r[0]]>0||mxd.w[r[0]]>0||dn("pm:"+r[0]+":mat")!=null).map(r=>{const h=dn("pm:"+r[0]+":horas")||1;
+  ${(()=>{const pr=dn("g:dev:proc")||1;return fila("Devoto (como oftalmología)",dn("g:dev:precio"),dIvaF("dev"),(e0.G.dev.v-e0.G.dev.rec)/pr,fijoCx("dev")/pr)})()}
+  ${D_PM.filter(r=>mx.w[r[0]]>0||dn("pm:"+r[0]+":mat")!=null).map(r=>{const h=dn("pm:"+r[0]+":horas")||1;
     const vp=(g,modMat)=>{const pr=dn("g:"+g+":proc")||1, m=dn("g:"+g+":mat"); return (m!=null?(m-e0.G[g].rec)/pr:modMat)+e0.G[g].otros/pr};
     return fila("Plástica · "+r[1],dn("pm:"+r[0]+":precio"),dIvaF("pl"),vp("pl",dn("pm:"+r[0]+":mat")||0),fijoCx("pl")*h/hpl)
-      +(mxd.w[r[0]]>0?fila("Devoto · "+r[1],dn("pm:"+r[0]+":precio"),dIvaF("dev"),vp("dev",dMatMod(r[0],"dev")),fijoCx("dev")*h/hdv):"")}).join("")}</div>
+}).join("")}</div>
   <p class="note">Por procedimiento facturado: los gastos fijos se reparten por hora de quirófano (${dHorasMes()?money(F/dHorasMes())+" por hora":"cargá las horas por cirugía"}) y cada módulo carga las horas de su tope. ${dn("imp")?"Al precio se le suman los impuestos sobre lo cobrado ("+num(dn("imp"))+" %).":""}</p>
-  <p class="note">Precio mínimo = (costo variable + parte de los gastos fijos) ÷ cobranza${dn("imp")?", más impuestos sobre lo cobrado":dv("g:pl:iva")?", más IVA en plástica":""}. ${usaH?"Los fijos se reparten por horas de quirófano de cada especialidad.":"Los fijos se reparten igual por cirugía entre especialidades (cargá las horas promedio por cirugía en Datos para repartir por tiempo)."} Devoto paga los mismos módulos con su propio material. Dentro de plástica, cada módulo carga fijos según su tope de horas (1 a 4 h; capilar 6 h), hasta tener la duración real de las hojas de consumo.</p></div>`;
+  <p class="note">Precio mínimo = (costo variable + parte de los gastos fijos) ÷ cobranza${dn("imp")?", más impuestos sobre lo cobrado":dv("g:pl:iva")?", más IVA en plástica":""}. ${usaH?"Los fijos se reparten por horas de quirófano de cada especialidad.":"Los fijos se reparten igual por cirugía entre especialidades (cargá las horas promedio por cirugía en Datos para repartir por tiempo)."} Devoto paga el módulo de oftalmología sin IVA (el IVA se le cobra aparte); su material se estima con los módulos de plástica y su equipo. Dentro de plástica, cada módulo carga fijos según su tope de horas (1 a 4 h; capilar 6 h), hasta tener la duración real de las hojas de consumo.</p></div>`;
 }
 function vDirDat(){
   const fj=dFijos(), ms=dMeses(), f=dFaltan(), hist=DIR.log.slice(-25).reverse();
@@ -2774,14 +2781,15 @@ function vDirDat(){
     <p class="note">Sueldos con cargas sociales. No van instrumentadora ni anestesista (no los paga la clínica).</p></div>
   <div class="sec"><h3>Precio por cirugía e ingreso</h3><div class="list">
     <div class="row"><span class="g"><span class="n">Oftalmología: módulo sin IVA</span></span>${dIn("g:of:precio","$")}</div>
+    <div class="row"><span class="g"><span class="n">Devoto: módulo sin IVA, como oftalmología</span><br><span class="s">El IVA 21 % se le cobra aparte, en el renglón mensual. Por defecto, el valor de la liquidación.</span></span>${dIn("g:dev:precio","$")}</div>
     <div class="row"><span class="g"><span class="n">Cobranza real (% de lo facturado que se cobra)</span></span>${dIn("cobr","100")}</div>
     <div class="row"><span class="g"><span class="n">Impuestos sobre lo cobrado, % parejo sobre todo el ingreso</span><br><span class="s">Dejalo vacío para usar la regla de abajo: IVA 21 % solo en los grupos tildados.</span></span>${dIn("imp","%")}</div>
-    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">El precio trae IVA 21 % adentro</span></span>${DG.map(([g,l])=>`<label class="chk"><input type="checkbox" data-dchk="g:${g}:iva" ${dv("g:"+g+":iva")?"checked":""}> ${l}</label>`).join("")}</div>
-    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">Parte del cobro que lleva IVA (%)</span><br><span class="s">Vacío = todo el cobro. Solo cuenta en los grupos tildados arriba. Supuesto ajustable.</span></span>${DG.filter(([g])=>dv("g:"+g+":iva")).map(([g,l])=>`<label class="f" style="width:120px">${l}${dIn("g:"+g+":fact","100")}</label>`).join("")}</div></div>
+    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">El precio trae IVA 21 % adentro</span><br><span class="s">Devoto no: paga como oftalmólogo y el IVA va aparte.</span></span>${DG.filter(([g])=>g!=="dev").map(([g,l])=>`<label class="chk"><input type="checkbox" data-dchk="g:${g}:iva" ${dv("g:"+g+":iva")?"checked":""}> ${l}</label>`).join("")}</div>
+    <div class="row" style="flex-wrap:wrap;gap:12px"><span class="g"><span class="n">Parte del cobro que lleva IVA (%)</span><br><span class="s">Vacío = todo el cobro. Solo cuenta en los grupos tildados arriba. Supuesto ajustable.</span></span>${DG.filter(([g])=>g!=="dev"&&dv("g:"+g+":iva")).map(([g,l])=>`<label class="f" style="width:120px">${l}${dIn("g:"+g+":fact","100")}</label>`).join("")}</div></div>
     <div class="list">${g3("proc","Procedimientos facturados por cada cirugía de Treelan (la planilla diaria cuenta más que la agenda)","")}${g3("recup","Insumos fuera del módulo que se cobran al médico, por cirugía (recupero)","$")}${g3("ingreso","Ingreso real promedio por cirugía (lo que se cobra, con horas extra). Si está cargado, reemplaza al precio de lista","$")}</div></div>
-  <div class="sec"><h3>Módulos de plástica y Devoto (lista mayo 2026, con IVA)</h3><div class="list">${D_PM.map(r=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${r[1]}</span></span><span class="form" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr));flex:1 1 100%">
-    <label class="f">Precio${dIn("pm:"+r[0]+":precio","$")}</label><label class="f">Material${dIn("pm:"+r[0]+":mat","$")}</label><label class="f">% plástica${dIn("pm:"+r[0]+":mix","%")}</label><label class="f">% Devoto${dIn("pm:"+r[0]+":mixdev","%")}</label><label class="f">Horas${dIn("pm:"+r[0]+":horas","h")}</label></span></div>`).join("")}</div>
-    <p class="note">Material de I a IV: planilla de costos de plástica 09-2026 (tiene errores de carga ya detectados en cepillos, hojas de bisturí y agujas). Devoto paga los mismos módulos que plástica; si no cargás su reparto, se usa el de plástica. El % de cirugías por módulo no sale de Treelan: cargalo cuando se sepa; las hojas de consumo de la app ya guardan hora de inicio y fin.</p></div>
+  <div class="sec"><h3>Módulos de plástica (lista mayo 2026, con IVA)</h3><div class="list">${D_PM.map(r=>`<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${r[1]}</span></span><span class="form" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr));flex:1 1 100%">
+    <label class="f">Precio${dIn("pm:"+r[0]+":precio","$")}</label><label class="f">Material${dIn("pm:"+r[0]+":mat","$")}</label><label class="f">% plástica${dIn("pm:"+r[0]+":mix","%")}</label><label class="f">% Devoto (material y horas)${dIn("pm:"+r[0]+":mixdev","%")}</label><label class="f">Horas${dIn("pm:"+r[0]+":horas","h")}</label></span></div>`).join("")}</div>
+    <p class="note">Material de I a IV: planilla de costos de plástica 09-2026 (tiene errores de carga ya detectados en cepillos, hojas de bisturí y agujas). Devoto ya no paga estos módulos (paga como oftalmólogo); su % sirve solo para estimar su material y sus horas, y si no lo cargás se usa el de plástica. El % de cirugías por módulo no sale de Treelan: cargalo cuando se sepa; las hojas de consumo de la app ya guardan hora de inicio y fin.</p></div>
   <div class="sec"><h3>Costo variable por cirugía</h3><div class="list">
     ${g3("mat","Material (Oftalmología: planilla 10-2026, ya incluye oxígeno, esterilización, Vicand y desayuno)","$")}
     <div class="row"><span class="s">${DG.filter(([g])=>g!=="pl").map(([g,l])=>{const a=dMatApp(g);return a?`${l}: según ${a.n} cirugías cargadas en la app, con precios actuales, ${money(a.v)} <button class="btn sm" data-a="dirusarmat" data-g="${g}" data-v="${Math.round(a.v)}">Usar</button>`:`${l}: todavía no hay cirugías cerradas en la app.`}).join("<br>")}</span></div>
@@ -2822,11 +2830,11 @@ function dAportes(mes){ const R=dResMes(mes), ap=dn("apCx")||0, cx=dCx(mes);
   const ns=dLista("ns").map(x=>{const man=dn("nsq:"+mes+":"+x.id), app=cx.filter(m=>dEsDe({cirujano:pagaDe(m)},x.n)).length, tl=dTlCj(mes,x.n), q=man!=null?man:cx.length||tl==null?app:tl; return {...x,q,app,tl,ap:q*ap}});
   const tns=ns.reduce((a,x)=>a+x.ap,0), perd=Math.max(0,R.perd), resto=Math.max(0,perd-tns), soc=dLista("soc"), tp=soc.reduce((a,x)=>a+(+x.pct||0),0);
   return {R,perd,ap,ns,tns,resto,tp,soc:soc.map(x=>({...x,pr:tp?(+x.pct||0)/tp:0,ap:tp?resto*(+x.pct||0)/tp:0}))} }
-// Extra por tiempo de oftalmología (apagado por ahora): tramos enteros o fracción sobre el tope. Plástica y Devoto ya tienen tiempo excedido por módulo.
+// Extra por tiempo de oftalmología y Devoto (apagado por ahora): tramos enteros o fracción sobre el tope. Plástica ya tiene tiempo excedido por módulo.
 function dExtra(dur){ const min=dn("ext:min")??60, tr=dn("ext:tramo")??30; if(dur==null||dur<=min||!(tr>0))return {t:0,v:0}; const t=Math.ceil((dur-min)/tr); return {t,v:t*(dn("ext:valor")||0)} }
 function dTiempos(mes){ const by={};
   for(const m of dCx(mes)){ const k=m.cirujano||"Sin dato", o=by[k]=by[k]||{n:k,g:dGr(m),q:0,d:[],pas:0,tr:0,ex:0}; o.q++; const d=cxDur(m); if(!d)continue; o.d.push(d);
-    if(m.esp==="Oftalmología"){ const e=dExtra(d); if(e.t){o.pas++;o.tr+=e.t;o.ex+=e.v} } else { const x=liqCx(m).ext; if(x){o.pas++;o.ex+=x} } }
+    const mo=modById(m.mod); if(m.esp==="Oftalmología"||(m.esp==="Oculoplástica"&&!(mo&&mo.min))){ const e=dExtra(d); if(e.t){o.pas++;o.tr+=e.t;o.ex+=e.v} } else { const x=liqCx(m).ext; if(x){o.pas++;o.ex+=x} } }
   return Object.values(by).map(o=>{const s=[...o.d].sort((a,b)=>a-b), k=s.length; return {...o,k,prom:k?s.reduce((a,b)=>a+b,0)/k:null,med:k?(s[(k-1)>>1]+s[k>>1])/2:null,max:k?s[k-1]:null}}).sort((a,b)=>b.q-a.q) }
 // Insumos: lo que salió de farmacia (al costo actual) contra lo que se le cobra al médico aparte del módulo. Solo cirugías cerradas.
 function dInsumos(mes){ const by={};
@@ -2898,11 +2906,11 @@ function vDirSimu(){
   <button class="btn sm" data-a="dirscreset">Volver a los valores de hoy</button></div>`;
 }
 function vDirTie(){
-  const t=dTiempos(DIR.per), on=!!dv("ext:on"), of=t.filter(x=>x.g==="of"), k=of.reduce((a,x)=>a+x.k,0), tr=of.reduce((a,x)=>a+x.tr,0), ex=t.reduce((a,x)=>a+x.ex,0);
+  const t=dTiempos(DIR.per), on=!!dv("ext:on"), of=t.filter(x=>x.g==="of"||x.g==="dev"), k=of.reduce((a,x)=>a+x.k,0), tr=of.reduce((a,x)=>a+x.tr,0), ex=t.reduce((a,x)=>a+x.ex,0);
   return `<div class="sec">${dPer()}
   <div class="list">${t.length?t.map(x=>`<div class="row"><span class="g"><span class="n">${esc(x.n)}</span> <span class="pill mute">${DG_N[x.g].split(" ")[0]}</span><br><span class="s">${x.q} cirugías${x.k<x.q?" ("+(x.q-x.k)+" sin horario)":""} · mediana ${dMin(x.med)} · máxima ${dMin(x.max)}${x.pas?" · "+x.pas+" pasaron el tope":""}</span></span><span class="q">${dMin(x.prom)}<small>${x.ex?"extra "+money(x.ex):"promedio"}</small></span></div>`).join(""):`<div class="empty">Todavía no hay cirugías con hora de inicio y fin en ese período. Sale de las hojas de consumo de la app.</div>`}</div>
   ${t.length?`<div class="total"><span>Extra por tiempo del período</span><span>${money(ex)}</span></div>`:""}
-  <p class="note">Plástica y Devoto: tiempo excedido sobre el tope del módulo, como en la liquidación. Oftalmología: el extra de abajo, que hoy ${on?"está marcado como activo":"está apagado"}; el monto se muestra para saber cuánto sería.</p>
+  <p class="note">Plástica: tiempo excedido sobre el tope del módulo, como en la liquidación. Oftalmología y Devoto: el extra de abajo, que hoy ${on?"está marcado como activo":"está apagado"}; el monto se muestra para saber cuánto sería.</p>
   <div class="card form"><h3 class="full">Extra por tiempo en oftalmología</h3>
     <label class="chk full"><input type="checkbox" data-dchk="ext:on" ${on?"checked":""}> Activo (decisión de dirección)</label>
     <label class="f">Sin extra hasta (min)${dIn("ext:min","60")}</label><label class="f">Tramo (min o fracción)${dIn("ext:tramo","30")}</label><label class="f">Valor por tramo${dIn("ext:valor","$")}</label>

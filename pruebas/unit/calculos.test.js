@@ -110,6 +110,17 @@ test("liqCx(): plástica cobra tiempo excedido por hora o fracción; oftalmolog�
   assert.equal(of.ext, 0); assert.equal(of.tot, 599000);
 });
 
+test("Devoto (oculoplástica) paga como oftalmólogo: $ 598.000 sin IVA, sin tiempo excedido; lo guardado antes conserva su valor", async () => {
+  const r = await ev(() => ({ def: modDef("Oculoplástica"), precio: modPrecio("Oculoplástica", "of"), mods: MODS["Oculoplástica"].map(m => m.id),
+    nueva: liqCx({ esp: "Oculoplástica", mod: "of", hIni: "10:00", hFin: "13:30", modP: 598000, fac: 1000 }),
+    vieja: liqCx({ esp: "Oculoplástica", mod: "p1", hIni: "10:00", hFin: "11:30", modP: 598000, fac: 0 }),
+    anest: anestFalta("Oculoplástica", "of", "General"), ivaDev: dIvaF("dev") }));
+  assert.equal(r.def, "of"); assert.equal(r.precio, 598000); assert.deepEqual(r.mods, ["of"]);
+  assert.equal(r.nueva.ext, 0); assert.equal(r.nueva.tot, 599000); assert.deepEqual(r.nueva.al, []);
+  assert.equal(r.vieja.ext, 350000, "una cirugía vieja con módulo de plástica no cambia");
+  assert.equal(r.anest, null); assert.equal(r.ivaDev, 1, "Dirección no le descuenta IVA a Devoto");
+});
+
 test("liqCx(): salto de módulo en plástica (módulo + tiempo llega al siguiente)", async () => {
   await conMov([]);
   const r = await ev(() => liqCx({ esp: "Plástica", mod: "p1", hIni: "10:00", hFin: "12:30", modP: 598000, fac: 0, salto: { mg: 50000, t: { p2: 978000, p3: 1265000, p4: 1438000 } } }));
