@@ -2661,6 +2661,11 @@ function dProy(mes){ const F=dTotFijos(), out={}; let contrib=0, notas=[];
   const color=cob==null?"mute":cob>=uV?"ok":cob>=uA?"warn":"crit";
   return {F,out,contrib,res:contrib-F,cob,color,notas,N:DG.reduce((a,[g])=>a+out[g].q,0)};
 }
+/* Plata que falta en caja en el mes (pedido de Juan, 2026-12-14): el semáforo es un mes "normal"; acá se suman las deudas
+   y planes que no entran en el cálculo y los pagos extra que se cargan a mano para ese mes (aguinaldo, atrasos, otros). */
+const D_XTRA=[["sac","Aguinaldo (lo que no está repartido en los sueldos)"],["atr","Proveedores y pagos atrasados"],["arca","Deudas con ARCA no cargadas en gastos fijos (IVA diferido, intereses)"],["otr","Otros pagos únicos del mes"]];
+function dCaja(mes,res){ const deu=dv("conDeu")?0:dTotFijos(true)-dTotFijos(false), it=D_XTRA.map(([c,l])=>({c,l,v:dn("xtra:"+mes+":"+c)||0}));
+  const extra=deu+it.reduce((a,x)=>a+x.v,0); return {deu,it,extra,falta:Math.max(0,extra-res)} }
 function dMesTxt(m){const [y,mm]=m.split("-");return ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+mm-1]+"-"+y.slice(2)}
 function dMesMas(m,k){let [y,mm]=m.split("-").map(Number); mm+=k; while(mm>12){mm-=12;y++} return y+"-"+String(mm).padStart(2,"0")}
 function dHoyMes(){return today().slice(0,7)}
@@ -2697,6 +2702,13 @@ function vDirSem(){
     <div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${p.F>0?(falta?"≈ ":"")+(p.res>=0?"Gana ":"Pierde ")+money(Math.abs(p.res)):"—"}</div>${falta&&p.F>0?`<div class="note">Número aproximado: se calculó con datos que faltan cargar.</div>`:""}
     ${p.cob!=null?`<div class="note">El margen de las cirugías cubre el ${pct(p.cob)} de los gastos fijos (${money(p.F)}).</div>`:""}</div></div>
   <div class="list">${DG.map(([g,l])=>{const o=p.out[g];return `<div class="row"><span class="g"><span class="n">${l}</span><br><span class="s">${o.de} · margen ${money(o.m)} por cirugía</span></span><span class="q">${num(Math.round(o.q*10)/10)}<small>${money(o.q*o.m)}</small></span></div>`}).join("")}</div>
+  ${p.F>0?(()=>{const C=dCaja(DIR.mes,p.res); return `<div class="card"><h3>Plata que falta en caja en ${dMesTxt(DIR.mes)}</h3>
+    <p class="note">El número de arriba es el resultado de un mes normal: sueldos con el aguinaldo repartido mes a mes, sin deudas ni atrasos. La caja del mes además tiene que pagar lo que sigue.</p>
+    <div class="list"><div class="row"><span class="g">${p.res<0?"Pérdida de un mes normal":"Ganancia de un mes normal"}</span><span class="q">${money(Math.abs(p.res))}</span></div>
+    ${C.deu?`<div class="row"><span class="g">Deudas y planes de pago cargados en gastos fijos<br><span class="s">No entran en el semáforo (se cambia en Break-even)</span></span><span class="q">${money(C.deu)}</span></div>`:""}
+    ${C.it.map(x=>`<div class="row"><span class="g">${esc(x.l)}</span>${dIn("xtra:"+DIR.mes+":"+x.c,"$ (vacío = 0)")}</div>`).join("")}
+    <div class="row"><span class="g"><b>Falta en caja</b></span><span class="q" style="font-size:20px">${money(C.falta)}</span></div></div>
+    <p class="note">Los pagos extra se cargan a mano para cada mes, por ejemplo del cash flow de los contadores. Este total es el que se usa en Aportes, salvo que ahí fijes la pérdida a mano.</p></div>`})():""}
   ${p.notas.map(n=>`<p class="note">${esc(n)}</p>`).join("")}
   ${p.F>0&&p.res<0?`<p class="note">Para no perder ese mes faltan unas ${Math.ceil(-p.res/Math.max(1,dEquilibrio().mProm))} cirugías más con el margen promedio.</p>`:""}
   <div class="card form"><h3 class="full">Agendadas para ${dMesTxt(DIR.mes)} (de la agenda de Treelan)</h3>${DG.map(([g,l])=>`<label class="f">${l}${dIn("agen:"+DIR.mes+":"+g,"Cantidad")}</label>`).join("")}
@@ -2801,9 +2813,10 @@ function dMesMenos(m,k){let [y,mm]=m.split("-").map(Number); mm-=k; while(mm<1){
 function dCap(q,hi,hf,d){ q=q??dn("cap:q"); hi=hi??dn("cap:hi"); hf=hf??dn("cap:hf"); d=d??dn("cap:d"); return q>0&&hf>hi&&d>0?q*(hf-hi)*d:null }
 // Pérdida del mes: la cargada a mano; si no, mes cerrado con cirugías contadas; si no, la proyección del semáforo.
 function dResMes(mes){ const man=dn("perd:"+mes); if(man!=null)return {perd:man,de:"cargada a mano"};
+  const xt=r=>{const C=dCaja(mes,r); return C.extra>0?{perd:-r+C.extra,x:" + deudas y pagos extra del mes ("+money(C.extra)+")"}:{perd:-r,x:""}};
   if(mes<dHoyMes()&&DG.every(([g])=>dMesCnt(mes,g)!=null)){ let c=0,N=0; for(const [g] of DG){const q=dMesCnt(mes,g); c+=q*dGrupo(g).m; N+=q}
-    return {perd:dTotFijos()-c,de:"cirugías contadas del mes ("+N+") con los gastos y márgenes cargados"} }
-  const p=dProy(mes); return {perd:-p.res,de:"proyección del semáforo ("+Math.round(p.N)+" cirugías)"} }
+    const r=xt(c-dTotFijos()); return {perd:r.perd,de:"cirugías contadas del mes ("+N+") con los gastos y márgenes cargados"+r.x} }
+  const p=dProy(mes), r=xt(p.res); return {perd:r.perd,de:"proyección del semáforo ("+Math.round(p.N)+" cirugías)"+r.x} }
 // No socios: monto fijo por cirugía del mes. Socios: cubren el resto según su porcentaje, llevado al 100 % entre los que aportan.
 function dAportes(mes){ const R=dResMes(mes), ap=dn("apCx")||0, cx=dCx(mes);
   const ns=dLista("ns").map(x=>{const man=dn("nsq:"+mes+":"+x.id), app=cx.filter(m=>dEsDe({cirujano:pagaDe(m)},x.n)).length, tl=dTlCj(mes,x.n), q=man!=null?man:cx.length||tl==null?app:tl; return {...x,q,app,tl,ap:q*ap}});
@@ -2846,7 +2859,7 @@ function vDirApo(){
     <span style="display:flex;gap:8px;align-items:center">${dIn("nsq:"+mes+":"+x.id,String(x.q),'style="width:70px" aria-label="Cirugías del mes"')}<span class="q">${money(x.ap)}</span></span></div>`).join(""):`<div class="empty">Sin médicos no socios cargados.</div>`}</div>
   <p class="note">Las cirugías de cada no socio se cuentan solas de las hojas de consumo de la app, a nombre de quien paga (si la cirugía se cobra a otra cuenta, cuenta para esa cuenta). Treelan se usa solo si la app no tiene ninguna cirugía de ese mes, porque en la agenda el turno puede estar a nombre de otro cirujano (por ejemplo, un paciente de Fusavi o de otro médico). Si escribís la cantidad en el casillero, se usa esa; borrala para volver a la cuenta sola.</p>${dTlEstado()}
   <div class="card form"><label class="f full">Pérdida de ${dMesTxt(mes)} a cubrir, si querés fijarla a mano${dIn("perd:"+mes,"$ (vacío = la calcula la app)")}</label>
-    <p class="note full">${dv("conDeu")?"Incluye":"No incluye"} deudas y planes de pago (se cambia en Break-even). No cuenta la dirección médica si su gasto está en cero.</p></div></div>
+    <p class="note full">Incluye las deudas y planes de pago y los pagos extra que cargues en el Semáforo para ese mes. No cuenta la dirección médica si su gasto está en cero.</p></div></div>
   <div class="sec"><h3>Quiénes aportan</h3><div class="list">${socs.map(x=>`<div class="row" style="flex-wrap:wrap"><span class="g">${dObjIn("soc:"+x.id,"n",x.n,"Socio",170)}</span><span style="display:flex;gap:6px;align-items:center">${dObjIn("soc:"+x.id,"pct",x.pct,"%",70)} %<button class="btn sm danger" data-a="dirlistadel" data-k="soc:${x.id}" aria-label="Quitar">✕</button></span></div>`).join("")}
     <div class="row"><input id="dir-n-soc" placeholder="Agregar socio que aporta"><button class="btn sm" data-a="dirlistaadd" data-p="soc">Agregar</button></div></div>
   <div class="list">${nss.map(x=>`<div class="row"><span class="g">${dObjIn("ns:"+x.id,"n",x.n,"Médico no socio",200)}</span><button class="btn sm danger" data-a="dirlistadel" data-k="ns:${x.id}" aria-label="Quitar">✕</button></div>`).join("")}
