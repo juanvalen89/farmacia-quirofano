@@ -4,10 +4,10 @@
 // Es la misma tabla de permisos de public/app.html (PERM): si cambia allá, hay que cambiarla acá.
 "use strict";
 
-const TODOS = ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "pedir", "compra", "admin", "fact", "rep", "kits", "precios", "libro", "ctrl", "control", "verctrl", "min", "anultodo", "caja", "cajaver"];
+const TODOS = ["cx", "farm", "stock", "ing", "aj", "uso", "ped", "armaoc", "pedir", "compra", "admin", "fact", "rep", "kits", "precios", "libro", "ctrl", "control", "verctrl", "min", "anultodo", "caja", "cajaver"];
 const PERM = {
-  circ: ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "precios", "libro", "kits"],
-  circ2: ["cx", "stock"],   // ven el stock sin precios y sin poder cambiarlo (Juan, 2026-12-16)
+  circ: ["cx", "farm", "stock", "ing", "aj", "uso", "ped", "armaoc", "precios", "libro", "kits"],
+  circ2: ["cx", "stock", "uso"],   // ven el stock sin precios y sin poder cambiarlo; "uso" = salida para uso diario (Juan, 2026-12-16)
   adm: ["stock", "admin", "fact", "rep", "precios", "verctrl", "caja", "cajaver"],
   // Farmacia y administración separadas (Juan, 2026-12-16): la jefa de quirófano ya no ve ni carga lo de administración
   // (facturas y pagos a proveedores, lo que se cobra a los médicos). Esa parte queda en prueba, solo para Agustina y Juan.
