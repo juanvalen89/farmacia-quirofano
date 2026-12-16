@@ -349,8 +349,8 @@ async function init(){
   }
   changed();
 }
-async function addDoc(col,data){
-  const id=newId(); data={...data,por:S.user||"sin nombre",ts:new Date().toISOString()};
+async function addDoc(col,data,fixId){
+  const id=fixId||newId(); data={...data,por:S.user||"sin nombre",ts:new Date().toISOString()};
   if(db){ try{ await db.collection(col).doc(id).set(data) }catch(e){ return fail(e) } }
   else { S[col]=[...S[col],{id,...data}]; ls("fq_"+col,S[col]); changed() }
   return true;
@@ -404,7 +404,7 @@ const EST_CX={entregada:["warn","Canasto entregado"],consumo:["warn","Falta cerr
 let errCalc=null;
 function compute(){ try{ computeRaw(); errCalc=null }catch(e){ console.error("compute",e); errCalc=e } }
 function computeRaw(){
-  ALIAS=aliasMap(); CED=cedBuild();
+  ALIAS=aliasMap(); prodNuevos(); CED=cedBuild();
   const st={},pr={},lots={},movs={},prF={},prH={};
   for(const p of PL){st[p.id]=p.s0;pr[p.id]=p.p0}
   const ms=[...S.mov].sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1);
@@ -421,11 +421,12 @@ function computeRaw(){
   }
   const ctrl={...CTRL0}, libro={}, cod={}, codOf={}, iva={}, mins={}, minBy={};
   for(const m of ms){ if(m.anul)continue; if(m.t==="cod"){ if(codOf[m.prod])delete cod[codOf[m.prod]]; codOf[m.prod]=m.cod; if(m.cod)cod[m.cod]=m.prod } else if(m.t==="iva"){ iva[m.prod]=m.v } }
+  const crit={}; for(const m of ms){ if(!m.anul&&m.t==="crit") crit[m.prod]=!!m.v }
   for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ /* Juan 2026-12-16: la lista es fija (CTRL0); las marcas viejas quedan en Movimientos pero no cambian nada */ } else if(m.t==="libro"){ libro[m.prod]=m.hasta } else if(m.t==="min"){ for(const k in m.mins||{}){ if(m.mins[k]===""||m.mins[k]==null){delete mins[k];delete minBy[k]} else {mins[k]=+m.mins[k];minBy[k]=m} } } }
   const modpr={}; for(const m of [...S.mov].filter(m=>m.t==="modpr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) modpr[m.esp+":"+m.mod]=m.precio;
   const ivp=[...S.mov].filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), vd=[...S.mov].filter(m=>m.t==="vencd"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), smg=[...S.mov].filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), fus=[...S.mov].filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop();
   for(const k in prH) prH[k].sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);
-  C={st,pr,prF,prH,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
+  C={st,pr,prF,prH,lots,movs,crit,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
 }
 /* Mínimo vigente: el aprobado por Paula o Juan; si no hay, el automático de siempre (10 días hábiles de consumo). */
 function minAprob(id){return C.mins&&C.mins[id]!==undefined}
@@ -489,7 +490,7 @@ function vencen(dias){
 /* ---------- usuarios y permisos ---------- */
 const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Silvana García",rol:"circ2"},{n:"Mariela Klug",rol:"circ2"},{n:"María Turienzo",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"},{n:"Directores (solo ver)",rol:"dirv"}];
 const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circulante: solo carga el consumo de la cirugía",adm:"Administración",dir:"Acceso total",dirv:"Directores: ven la caja, no cargan"};
-const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Seguimiento de psicotrópicos (fentanilo, remifentanilo, morfina, ketamina)"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["verctrl","Ver control de stock y diferencias al cerrar cirugías"],["min","Aprobar y cambiar el stock mínimo"],["anultodo","Anular registros de otra persona"],["caja","Cargar la plata que entra y sale de la clínica, con su comprobante"],["cajaver","Ver la plata que entra y sale de la clínica"],["carro","Controlar los carros de paro (aparte del stock)"]];
+const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["uso","Sacar insumos para uso diario, fuera de los canastos (esterilización, anestesia, quirófano)"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Seguimiento de psicotrópicos (fentanilo, remifentanilo, morfina, ketamina)"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["verctrl","Ver control de stock y diferencias al cerrar cirugías"],["min","Aprobar y cambiar el stock mínimo"],["anultodo","Anular registros de otra persona"],["caja","Cargar la plata que entra y sale de la clínica, con su comprobante"],["cajaver","Ver la plata que entra y sale de la clínica"],["carro","Controlar los carros de paro (aparte del stock)"]];
 // Drogas con seguimiento de uso (Juan 2026-12-16: solo fentanilo, remifentanilo, morfina y ketamina; lista fija, no se pasa al libro oficial desde la app).
 const CTRL0={291:"E",325:"E",310:"E",306:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
@@ -498,7 +499,7 @@ const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
    los contadores. Paula deja de ver esa parte; Juan la sigue viendo y los directores siguen viendo la caja sin cargar. */
 const ADM_PRUEBA=["admin","fact"];
 const AVISO_ADM=`<p class="note"><span class="pill warn">En prueba</span> Parte de administración: la usa Agustina y se revisa con los contadores. La farmacia no depende de esto.</p>`;
-const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits","carro"],circ2:["cx","stock","carro"],adm:["stock","admin","fact","rep","precios","verctrl","caja","cajaver"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>!["armaoc","caja","cajaver"].concat(ADM_PRUEBA).includes(p)),dirv:["cajaver"],dir:PERM_TXT.map(x=>x[0])};
+const PERM={circ:["cx","farm","stock","ing","aj","uso","ped","armaoc","precios","libro","kits","carro"],circ2:["cx","stock","uso","carro"],adm:["stock","admin","fact","rep","precios","verctrl","caja","cajaver"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>!["armaoc","caja","cajaver"].concat(ADM_PRUEBA).includes(p)),dirv:["cajaver"],dir:PERM_TXT.map(x=>x[0])};
 /* La "Otra circulante" no ve precios (su perfil no tiene "precios"); el médico en el portal sí ve lo suyo. */
 function verPr(){ return !!MED||can("precios") }
 /* Con usuario y clave propios (2026-12-12) el servidor dice quién entró y con qué perfil: window.FQ_YO. */
@@ -507,7 +508,7 @@ function rolDe(n){ if(YO&&n===YO.nombre) return YO.rol; return USERS.find(u=>u.n
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={difrev:"farm",cntq:"control",ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",repcx:"cx",repok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"cx",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",provsave:"admin",liqcerrar:"admin",liqreabrir:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",carroadd:"carro",carroren:"carro",carrox:"carro",minok:"min",minall:"min",minauto:"min"};
+const NEED={ifoir:"ing",ifoleer:"ing",ifosave:"ing",ifoborrar:"ing",ifoskip:"ing",ifox:"ing",ifonuevo:"farm",ifonew:"farm",ifopok:"farm",ifopdel:"farm",difrev:"farm",cntq:"control",ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",repcx:"cx",repok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"cx",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",usonew:"uso",usoq:"uso",usosave:"uso",usoclear:"uso",usook:"farm",usono:"farm",usonook:"farm",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",provsave:"admin",liqcerrar:"admin",liqreabrir:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",carroadd:"carro",carroren:"carro",carrox:"carro",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -655,14 +656,16 @@ function vInicio(){
   const ab=cxAbiertas().length+ccAbiertos().length, nAuto=vivos("ped").filter(m=>m.auto&&(m.estado||"pendiente")==="pendiente").length;
   const nOc=can("pedir")?vivos("oc").filter(o=>ocParaPedir(o)).length:0, nDif=CONTEO_CIEGO&&can("control")?difPend().length:0, nCont=CONTEO_CIEGO&&(cntA()===S.user||can("control"))?conteoHoy().filter(x=>!x.hecho).length:0;
   const pri=can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button>`:nOc?`<button class="btn pri" data-a="pedtab" data-t="oc" data-go="1">Órdenes para pedir · ${nOc}</button>`:"";
-  const sec2=[can("cx")?`<button class="btn" data-a="go" data-v="cx">Cirugías${ab?" · "+ab+" abiertas":""}</button>`:"", can("ing")?`<button class="btn" data-a="recibir">Recibir mercadería</button>`:""].filter(Boolean).join("");
+  const sec2=[can("cx")?`<button class="btn" data-a="go" data-v="cx">Cirugías${ab?" · "+ab+" abiertas":""}</button>`:"", can("ing")?`<button class="btn" data-a="recibir">Recibir mercadería</button>`:"", can("uso")?`<button class="btn" data-a="usonew">${can("farm")?"Salida para uso diario":"Pedir para uso diario"}</button>`:""].filter(Boolean).join("");
   const fila=(attrs,n,s2,q,cls)=>`<button class="row" ${attrs}><span class="g"><span class="n">${n}</span>${s2?`<br><span class="s">${s2}</span>`:""}</span><span class="q ${cls||""}">${q}</span><span class="q" aria-hidden="true">›</span></button>`;
   const pend=[
+    can("farm")&&(n=>n?fila('data-a="usonew"',"Pedidos de uso diario para aprobar","agua destilada, gasas y otros fuera de los canastos",n):"")(usoPend().length),
     can("farm")&&nOc?fila('data-a="pedtab" data-t="oc" data-go="1"',"Órdenes de compra para pedir",rolDe(S.user)==="jefa"?"para llamar al proveedor":"las llama Paula",nOc):"",
     (can("armaoc")||can("ped"))&&nAuto?fila('data-a="pedtab" data-t="lista" data-go="1"',"Quedaron por debajo del mínimo","ya están en la lista de compras: falta armar la orden",nAuto):"",
+    can("farm")&&(n=>n?fila('data-a="go" data-v="mas" data-s="ifo"',"Productos de facturas sin identificar","llegaron en una factura y la app no los conoce",n):"")(ingPend().length),
     can("farm")&&(n=>n?fila('data-a="go" data-v="mas" data-s="devol"',"Devoluciones con diferencia","corregir lo que volvió o darlas por revisadas",n):"")(difsPend().length),
     nDif?fila('data-a="go" data-v="mas" data-s="control"',"Diferencias de conteo para revisar","",nDif):"",
-    nCont?fila('data-a="go" data-v="mas" data-s="conteo"',"Conteo al azar",cntA()===S.user?"hoy te toca a vos · productos sin contar":"hoy le toca a "+esc(cntA())+" · productos sin contar",nCont):"",
+    nCont?fila('data-a="go" data-v="mas" data-s="conteo"',"Recuento al azar "+(()=>{const d=cntDia();return d===today()?"hoy":"del "+fdate(d)})(),cntA()===S.user?"te toca a vos · sin contar":"le toca a "+esc(cntA())+" · sin contar",nCont):"",
     ven.length?fila('data-a="go" data-v="mas" data-s="venc"',"Lotes que vencen en 60 días","",ven.length):"",
     can("carro")&&(l=>l.length?fila('data-a="go" data-v="mas" data-s="carros"',"Carros de paro: medicamentos para renovar",CARROS.map(c=>"Carro "+c+": "+l.filter(m=>m.carro===c).length).join(" · ")+(l.some(m=>carroDias(m)<0)?" · hay vencidos":" · vencen en "+CARRO_AVISO+" días o menos"),l.length,l.some(m=>carroDias(m)<0)?"crit":"warn"):"")(carroAvisos())].filter(Boolean);
   const admDir=verVencidos();
@@ -686,16 +689,21 @@ function movTxt(m){
   if(m.t==="cxc") return ["Canasto compartido"+(m.nota?" · "+m.nota:""), `${m.esp||""} · ${ccHijas(m.id).length} cirugías · ${(m.ent||[]).length} insumos · ${EST_CX[m.estado]?.[1]||""}`, ""];
   if(m.t==="cx") return ["Cirugía · "+(m.cirujano||"sin cirujano"), `Quirófano ${m.qx} · ${m.esp}${m.proc?" · "+m.proc:""} · ${(m.estado==="entregada"?m.ent:m.items||[]).length} insumos${m.estado?" · "+EST_CX[m.estado][1]:""}`, m.estado==="entregada"||!verPr()?"":money(cxTotal(m))];
   if(m.t==="ing") return ["Ingreso · "+(P[m.prod]?.n||"?"), `${m.prov||"sin proveedor"}${m.remito?" · remito "+m.remito:""}${m.lote?" · lote "+m.lote:""}${m.venc?" · vence "+fdate(m.venc):""}`, "+"+num(m.cant)];
+  if(m.t==="usop") return ["Pedido de uso diario · "+(m.dest||""), usoItTxt(m)+" · "+({pendiente:"esperando aprobación",aprobado:"aprobado",rechazado:"rechazado"}[m.estado||"pendiente"])+(m.res?" por "+m.res.por+(m.res.motivo?": "+m.res.motivo:""):""), ""];
   if(m.t==="aj") return [m.tipo+" · "+(P[m.prod]?.n||"?"), m.motivo||"", (m.delta>0?"+":"")+num(m.delta)];
   if(m.t==="min") return ["Stock mínimo"+(Object.keys(m.mins||{}).length===1?" · "+(P[Object.keys(m.mins)[0]]?.n||"?"):" · "+Object.keys(m.mins||{}).length+" productos"), Object.keys(m.mins||{}).length===1?(v=>v===""?"vuelve al automático":"queda en "+num(v))(Object.values(m.mins)[0]):(m.motivo||""), ""];
   if(m.t==="ped") return [(m.auto?"Alerta de mínimo · ":"Pedido · ")+(P[m.prod]?.n||"?"), (m.prov||"sin proveedor")+" · "+(m.estado||"pendiente")+(m.camb||[]).map(c=>" · cantidad "+(c.antes>0?num(c.antes):"vacía")+" → "+(c.despues>0?num(c.despues):"vacía")+" ("+c.por+" "+fdate(c.ts)+")").join(""), m.cant>0?num(m.cant):"sin cant."];
   if(m.t==="oc") return [m.nro+" · "+(m.prov||""), (m.lines||[]).length+" productos · "+ocEstado(m)[1], money(ocTotal(m))];
   if(m.t==="xubio") return ["Enviada a Xubio · "+(m.prov||""), "factura "+(m.nro||"")+(m.provNuevo?" · se creó el proveedor":""), money(m.total)];
   if(m.t==="fac") return ["Factura "+(m.nro||"s/n")+" · "+(m.prov||""), m.oc?"de "+(ocById(m.oc)?.nro||"orden"):"sin orden asociada", money(m.total)];
-  if(m.t==="cntq") return ["Conteo al azar · cambio de turno", fdate(m.fecha)+": le tocaba a "+(m.de||"?")+", pasó a "+(m.a||"?")+(m.motivo?" · "+m.motivo:""), ""];
+  if(m.t==="crit") return ["Recuento al azar · "+(P[m.prod]?.n||"?"), m.v?"Marcado como crítico":"Marcado como no crítico", ""];
+  if(m.t==="cntq") return ["Recuento al azar · cambio de turno", fdate(m.fecha)+": le tocaba a "+(m.de||"?")+", pasó a "+(m.a||"?")+(m.motivo?" · "+m.motivo:""), ""];
   if(m.t==="cnt") return ["Conteo · "+(P[m.prod]?.n||"?"), "contó "+num(m.cont)+(can("control")?" · el sistema decía "+num(m.sis):"")+(m.res?.a==="aj"?" · stock ajustado":m.res?.a==="rec"?" · se pidió recuento":""), can("control")&&m.cont!==m.sis?(m.cont>m.sis?"+":"")+num(m.cont-m.sis):""];
   if(m.t==="carro") return ["Carro de paro "+m.carro+" · "+(m.nom||"?"), (m.de?"renovado":"agregado")+(m.lote?" · lote "+m.lote:"")+(m.venc?" · vence "+fdate(m.venc):""), num(m.cant)];
   if(m.t==="carrox") return ["Carro de paro "+m.carro+" · sacado · "+(m.nom||"?"), m.motivo||"", ""];
+  if(m.t==="prodn") return ["Producto nuevo · "+(m.n||"?"), RUBRO[m.r]||"", ""];
+  if(m.t==="palias") return ["Nombre de factura vinculado · "+(P[m.prod]?.n||"?"), `${m.prov||""}: “${m.desc||m.de||""}”${m.factor&&m.factor!==1?" · cada una son "+num(m.factor):""}`, ""];
+  if(m.t==="ingpend") return ["Sin identificar · "+(m.desc||"?"), `${m.prov||""}${m.remito?" · "+m.remito:""}${m.hecho?" · resuelto por "+(m.hecho.por||"")+" como "+(P[m.hecho.prod]?.n||"?"):""}`, num(m.cant)];
   if(m.t==="cod") return ["Código de barras · "+(P[m.prod]?.n||"?"), m.cod||"quitado", ""];
   if(m.t==="iva") return ["Alícuota de IVA · "+(P[m.prod]?.n||"?"), m.v===""?"sin definir":m.v+" %", ""];
   if(m.t==="ctrl") return ["Marca de controlado · "+(P[m.prod]?.n||"?"), m.v?CTRL_N[m.v]:"Deja de ser controlado", ""];
@@ -734,17 +742,76 @@ function cxAbiertas(){return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado&&m.es
 function vCxLista(){
   const ab=cxAbiertas();
   const nc=CONTEO_CIEGO&&cntA()===S.user?conteoHoy().filter(x=>!x.hecho).length:0;
-  return `${nc?`<div class="sec"><div class="banner">Hoy te toca el conteo al azar: ${nc} producto(s) para contar. <div class="btns"><button class="btn sm pri" data-a="go" data-v="cx" data-s="conteo">Contar ahora</button></div></div></div>`:""}<div class="sec"><h2>Cirugías</h2>
-  <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button><button class="btn" data-a="ccent">Entregar canasto compartido</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button></div>
-  <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó.</p></div>
+  return `${nc?`<div class="sec"><div class="banner">Te toca el recuento al azar ${(()=>{const d=cntDia();return d===today()?"hoy":"del "+fdate(d)})()}: ${nc} producto(s) para contar. <div class="btns"><button class="btn sm pri" data-a="go" data-v="cx" data-s="conteo">Contar ahora</button></div></div></div>`:""}<div class="sec"><h2>Cirugías</h2>
+  <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button><button class="btn" data-a="ccent">Entregar canasto compartido</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button>${can("uso")?`<button class="btn" data-a="usonew">${can("farm")?"Salida para uso diario":"Pedir para uso diario"}</button>`:""}</div>
+  <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. "Uso diario" es lo que sale de farmacia fuera de un canasto, por ejemplo agua destilada para las esterilizadoras o gasas para el anestesista: lo aprueba alguien de farmacia. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó.</p></div>
   ${(cc=>cc.length?`<div class="sec"><h3>Canastos compartidos abiertos (${cc.length})</h3><div class="list">${cc.map(m=>{const h=ccHijas(m.id), md=[...new Set(h.map(x=>x.cirujano))];
     return `<button class="row" data-a="ccver" data-id="${m.id}"><span class="g"><span class="n">Canasto compartido${m.nota?" · "+esc(m.nota):""}</span><br><span class="s">${fdate(m.fecha)} · ${esc(m.esp||"")} · entregó ${esc(m.por)}</span><br><span class="s"><b>${h.length?h.length+" cirugía(s): "+esc(md.join(", ")):"Todavía sin cirugías"}. Tocá para agregar cirugías${can("farm")?" o cerrarlo":""}.</b></span></span><span class="pill warn">Abierto</span></button>`}).join("")}</div></div>`:"")(ccAbiertos())}
   <div class="sec"><h3>Abiertas (${ab.length})</h3><div class="list">${ab.length?ab.map(m=>{const e=EST_CX[m.estado], sig=m.estado==="entregada"?"cxcons":"cxcerrar", pue=m.estado==="entregada"?can("cx"):can("farm");
     return `<button class="row" data-a="${pue?sig:"mov"}" data-id="${m.id}"><span class="g"><span class="n">${esc(m.cirujano)} · quirófano ${esc(m.qx)}${m.pac?" · "+esc(pacTxt(m)):""}</span><br><span class="s">${fdate(m.fecha)} · ${esc(m.esp)}${m.proc?" · "+esc(m.proc):""} · entregó ${esc(m.por)}</span><br><span class="s"><b>${m.estado==="entregada"?(pue?"Tocá para cargar lo usado":"Falta cargar lo usado"):(pue?"Tocá para contar lo que volvió y cerrar":"Falta que farmacia la cierre")}</b></span></span><span class="pill ${e[0]}">${e[1]}</span></button>`}).join(""):`<div class="empty">No hay cirugías abiertas.</div>`}</div></div>
   ${can("farm")?"":(mis=>`<div class="sec"><h3>Mis cirugías de hoy (${mis.length})</h3><div class="list">${mis.length?mis.map(movRow).join(""):`<div class="empty">Todavía no cargaste ninguna hoy.</div>`}</div><p class="note">Las que cargaste vos hoy, para controlar que no falte ninguna. Tocá una para ver el detalle.</p></div>`)(S.mov.filter(m=>m.t==="cx"&&!m.anul&&(m.fecha===today()||(m.ts||"").slice(0,10)===today())&&(m.por===S.user||m.cons?.por===S.user)).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1))}`;
 }
+/* ================= Salida para uso diario (pedido de Juan, 2026-12-16) =================
+   Insumos que salen de farmacia fuera de los canastos: agua destilada para las esterilizadoras, gasas para que el anestesista
+   limpie un ojo, etc. La carga cualquiera de las 5 circulantes (también Paula y Juan). Cada producto queda como un ajuste
+   (t:"aj", tipo "Uso diario") con destino y para qué: baja el stock, entra en el historial del producto y en Movimientos,
+   y se anula con motivo como todo. En Control de stock y en Reportes va aparte de las bajas y roturas.
+   Supuestos míos a validar: los destinos de la lista; los psicotrópicos (fentanilo, remifentanilo, morfina, ketamina)
+   no salen por acá, solo por cirugía, para que su seguimiento tenga siempre paciente.
+   APROBACIÓN (Juan, 2026-12-16): alguien de farmacia (permiso "farm": Johana, Brenda, Paula, Juan) tiene que aprobar.
+   Las demás circulantes dejan un pedido (t:"usop", estado pendiente) que no toca el stock; al aprobarlo se crean los ajustes
+   (con id fijo, pedido+renglón, para que dos aprobaciones a la vez no lo descuenten dos veces). Se puede rechazar con motivo.
+   Supuesto mío: cuando lo carga alguien de farmacia, queda aprobado en el momento (lo aprueba quien lo saca). */
+const USO_T="Uso diario";
+const USO_DEST=["Esterilización","Anestesia (fuera de una cirugía)","Uso general del quirófano","Otro"];
+function usoS(){ return S.uso=S.uso||{fecha:today(),dest:"",para:"",items:[]} }
+function usoDocs(){ return S.mov.filter(m=>m.t==="aj"&&!m.anul&&m.tipo===USO_T) }
+function usoPend(){ return S.mov.filter(m=>m.t==="usop"&&!m.anul&&(m.estado||"pendiente")==="pendiente").sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1) }
+function usoMios(){ return S.mov.filter(m=>m.t==="usop"&&!m.anul&&m.por===S.user&&((m.estado||"pendiente")==="pendiente"||(m.res?.ts||"").slice(0,10)>=new Date(Date.now()-2*864e5).toISOString().slice(0,10))).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1) }
+function usoItTxt(m){ return (m.items||[]).map(([id,q])=>num(q)+" "+(P[id]?.n||"?")).join(", ") }
+function usoFecha(m){ return String(m.fecha||m.ts||"").slice(0,10) }
+function usoAdd(id){ const d=usoS();
+  if(C.ctrl[id]){ toast("Los psicotrópicos salen solo por cirugía, con el paciente."); return }
+  const it=d.items.find(x=>x.id===id); if(it)it.q=Math.round((it.q+1)*100)/100; else d.items.push({id,q:1});
+  render(); const n=$("#pk-uso"); if(n){n.value="";n.focus()} }
+function vUso(){ const d=usoS(), hoy=today();
+  const rec=usoDocs().filter(m=>usoFecha(m)>=new Date(Date.now()-6*864e5).toISOString().slice(0,10)).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).slice(0,30);
+  const frec=(()=>{ const c={}; for(const m of usoDocs())c[m.prod]=(c[m.prod]||0)+1; return Object.keys(c).filter(id=>P[id]&&!C.ctrl[id]).sort((a,b)=>c[b]-c[a]).slice(0,8).map(Number) })();
+  const fa=can("farm"), pe=fa?usoPend():[], mi=fa?[]:usoMios(), EST={pendiente:["warn","Esperando aprobación"],aprobado:["ok","Aprobado"],rechazado:["crit","Rechazado"]};
+  return `${pe.length?`<div class="sec"><h3>Pedidos para aprobar (${pe.length})</h3><div class="list">${pe.map(m=>`<div class="row"><span class="g"><span class="n">${esc(m.dest||"")}${m.para?" · "+esc(m.para):""}</span><br><span class="s">${fdate(m.fecha)} · pidió ${esc(m.por||"")}</span><br><span class="s"><b>${esc(usoItTxt(m))}</b>${(m.items||[]).some(([id,q])=>q>C.st[id])?' · <span class="pill warn">más de lo que figura en stock</span>':""}</span></span><span class="q" style="display:flex;flex-direction:column;gap:6px"><button class="btn sm pri" data-a="usook" data-id="${m.id}">Aprobar</button><button class="btn sm" data-a="usono" data-id="${m.id}">Rechazar</button></span></div>`).join("")}</div><p class="note">Al aprobar baja el stock. Si hay que cambiar algo, rechazalo con el motivo y que lo vuelvan a pedir.</p></div>`:""}
+  <div class="sec"><button class="btn ter" data-a="go" data-v="cx" style="align-self:flex-start">‹ Volver a la lista</button><h2>${fa?"Salida para uso diario":"Pedir para uso diario"}</h2>
+  <p class="note">Lo que sale de farmacia fuera de un canasto: por ejemplo agua destilada para las esterilizadoras o gasas para el anestesista. ${fa?"Baja el stock y queda registrado quién lo sacó, cuándo y para qué.":"Lo aprueba alguien de farmacia (Johana, Brenda o Paula): recién ahí baja el stock."}</p>
+  <div class="card form">
+    <label class="f">Fecha<input type="date" id="uso-fecha" data-uso="fecha" value="${esc(d.fecha)}"></label>
+    <label class="f">Para dónde<select id="uso-dest" data-uso="dest">${opts(USO_DEST,d.dest,"Elegí")}</select></label>
+    <label class="f full">Para qué o para quién<input id="uso-para" data-uso="para" value="${esc(d.para)}" placeholder="Opcional. Ej.: autoclave 2, anestesista quirófano 3"></label>
+  </div></div>
+  <div class="sec"><h3>Lo que sale</h3>
+    <div class="list">${d.items.length?d.items.map((it,i)=>`<div class="row"><span class="g"><span class="n">${esc(P[it.id].n)}</span><br><span class="s">hay ${num(C.st[it.id])}${it.q>C.st[it.id]?' · <b>sale más de lo que figura en stock</b>':""}</span></span>
+      <span class="step"><button data-a="usoq" data-i="${i}" data-d="-1" aria-label="Restar uno">−</button><input inputmode="decimal" data-usoqty="${i}" value="${it.q}" aria-label="Cantidad"><button data-a="usoq" data-i="${i}" data-d="1" aria-label="Sumar uno">+</button></span></div>`).join(""):`<div class="empty">Buscá un producto para agregarlo.</div>`}</div>
+    ${frec.length?`<div class="sec"><span class="note">Lo que más se saca · tocá para sumar 1</span><div class="seg chips">${frec.map(id=>`<button data-a="pick" data-ctx="uso" data-id="${id}">${esc(P[id].n)}</button>`).join("")}</div></div>`:""}
+    <div class="form">${picker("uso","Agregar producto")}</div>
+    <div class="actbar"><button class="btn pri" data-a="usosave" ${d.items.length?"":"disabled"}>${fa?"Registrar salida":"Pedir"}${d.items.length?" · "+d.items.length+" producto"+(d.items.length>1?"s":""):""}</button></div>
+    <div class="btns"><button class="btn" data-a="usoclear">Vaciar</button></div>
+  </div>
+  ${mi.length?`<div class="sec"><h3>Mis pedidos</h3><div class="list">${mi.map(m=>{const e=EST[m.estado||"pendiente"];return `<div class="row"><span class="g"><span class="n">${esc(m.dest||"")}${m.para?" · "+esc(m.para):""}</span><br><span class="s">${fdate(m.fecha)} · ${esc(usoItTxt(m))}${m.res?" · "+esc(m.res.por)+(m.res.motivo?": "+esc(m.res.motivo):""):""}</span></span><span class="pill ${e[0]}">${e[1]}</span></div>`}).join("")}</div></div>`:""}
+  <div class="sec"><h3>Salidas de los últimos 7 días</h3><div class="list">${rec.length?rec.map(movRow).join(""):`<div class="empty">Todavía no hay salidas para uso diario.</div>`}</div>
+  <p class="note">Si algo se cargó mal, tocalo y anulalo con el motivo: no se borra.</p></div>`;
+}
+function vUsoRep(){ const R=S.usoR=S.usoR||{mes:today().slice(0,7)}, pr=verPr();
+  const all=usoDocs(), meses=[...new Set([today().slice(0,7),...all.map(m=>usoFecha(m).slice(0,7))])].sort().reverse();
+  const l=all.filter(m=>usoFecha(m).slice(0,7)===R.mes), v=m=>-m.delta*(C.pr[m.prod]||0), tot=l.reduce((a,m)=>a+v(m),0);
+  const gd={}, gp={}; for(const m of l){ const k=m.dest||"Sin dato"; (gd[k]=gd[k]||{n:0,v:0}).n++; gd[k].v+=v(m); const o=gp[m.prod]=gp[m.prod]||{q:0,v:0}; o.q-=m.delta; o.v+=v(m) }
+  return `<div class="sec">${back}<h2>Uso diario</h2>
+  <div class="card form"><label class="f full">Mes<select data-usor="mes">${meses.map(k=>`<option value="${k}" ${k===R.mes?"selected":""}>${mesTxt(k)}</option>`).join("")}</select></label></div>
+  <div class="kpis"><div class="kpi"><b>${l.length}</b><span>salidas de productos</span></div>${pr?`<div class="kpi"><b>${money(tot)}</b><span>al costo, sin IVA</span></div>`:""}</div></div>
+  ${l.length?`<div class="sec"><h3>Por destino</h3><div class="list">${Object.entries(gd).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).map(([k,o])=>`<div class="row"><span class="g"><span class="n">${esc(k)}</span><br><span class="s">${o.n} salida${o.n>1?"s":""}</span></span><span class="q">${pr?money(o.v):""}</span></div>`).join("")}</div></div>
+  <div class="sec"><h3>Por producto</h3><div class="list">${Object.entries(gp).sort((a,b)=>b[1].v-a[1].v||b[1].q-a[1].q).map(([id,o])=>`<div class="row"><span class="g"><span class="n">${esc(P[id]?.n||"?")}</span><br><span class="s">${num(o.q)} unidades</span></span><span class="q">${pr?money(o.v):""}</span></div>`).join("")}</div></div>
+  <div class="sec"><h3>Detalle</h3><div class="list">${[...l].sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).map(movRow).join("")}</div></div>`:`<div class="sec"><div class="empty">No hubo salidas para uso diario en ${mesTxt(R.mes)}.</div></div>`}`;
+}
 function vCx(){
   if(S.sub==="conteo"&&cntPuede()) return vConteo();
+  if(S.sub==="uso"&&can("uso")) return vUso();
   const d=S.cx; if(!d.paso) return vCxLista();
   const CCE=d.paso==="cce", CC=d.paso==="cc", ENT=d.paso==="ent"||CCE, CONS=d.paso==="cons";
   const can0=CC?S.mov.find(x=>x.id===d.cc):null;
@@ -832,6 +899,7 @@ function shRecibir(){ const l=ocEsperan();
   return `<div class="hd"><h2>Recibir mercadería</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div>
   <p class="note">¿De qué orden de compra es lo que llegó? Si no tiene orden, elegí "Llegó sin orden".</p>
   <div class="list">${l.map(o=>{const r=ocRec(o);return `<button class="row" data-a="ocopen" data-id="${o.id}"><span class="g"><span class="n">${esc(o.nro)} · ${esc(o.prov)}</span><br><span class="s">${fdate(o.ts)} · ${o.lines.length} productos${o.lines.some(x=>r[x[0]]>0)?" · ya llegó una parte":""}</span></span><span class="q" aria-hidden="true">›</span></button>`}).join("")}
+  <button class="row" data-a="ifoir"><span class="g"><span class="n">Cargar desde la foto de la factura</span><br><span class="s">Lee los productos de la foto: lo conocido se carga solo y lo nuevo te lo pregunta</span></span><span class="q" aria-hidden="true">›</span></button>
   <button class="row" data-a="recsin"><span class="g"><span class="n">Llegó sin orden</span><br><span class="s">Ingreso suelto: muestras, donaciones, compras urgentes</span></span><span class="q" aria-hidden="true">›</span></button></div>` }
 function shOcRev(prov){ return ()=>{ const pen=vivos("ped").filter(m=>(m.estado||"pendiente")==="pendiente"&&(m.prov||"")===prov);
   const by={}; for(const m of pen) by[m.prod]=(by[m.prod]||0)+(m.cant||0); const ids=Object.keys(by).map(Number);
@@ -936,9 +1004,9 @@ function cuitFmt(c){ const d=String(c||"").replace(/\D/g,""); return d.length===
 function numIn(n){ return n?String(Math.round(n*100)/100).replace(".",","):"" }
 async function bmDe(file){ if(window.createImageBitmap)try{ return await createImageBitmap(file) }catch(e){}
   return await new Promise((ok,ko)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=ko; i.src=URL.createObjectURL(file) }) }
-async function facPrep(file){ // imagen: JPEG de hasta 2000 px (sirve también para fotos del iPhone); PDF: tal cual
+async function facPrep(file,max){ max=max||2000; // imagen: JPEG de hasta 2000 px (sirve también para fotos del iPhone); PDF: tal cual
   if(/pdf/.test(file.type)||/\.pdf$/i.test(file.name))return {blob:file,tipo:"application/pdf"};
-  const bm=await bmDe(file), w=bm.width, h=bm.height, k=Math.min(1,2000/Math.max(w,h)), c=document.createElement("canvas"); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+  const bm=await bmDe(file), w=bm.width, h=bm.height, k=Math.min(1,max/Math.max(w,h)), c=document.createElement("canvas"); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
   return {blob:await new Promise(r=>c.toBlob(r,"image/jpeg",0.85)),tipo:"image/jpeg",bm} }
 let jsqrP=null;
 function cargarJsqr(){ return jsqrP=jsqrP||new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src="/jsqr.js"; s.onload=()=>ok(window.jsQR); s.onerror=()=>{jsqrP=null;ko(new Error("jsqr"))}; document.head.appendChild(s) }) }
@@ -1002,11 +1070,11 @@ function vFacturas(){
 }
 function vMas(){
   const s=S.sub;
-  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="carros"&&can("carro")) return vCarros(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal();
-  const it=[["conteo","Conteo al azar del día","8 productos por día, elegidos al azar, sobre todo medicación y lo más caro. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["carros","Carros de paro","Medicamentos de los carros 1 y 2, aparte del stock, con aviso antes de que venzan"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Seguimiento de psicotrópicos","Fentanilo, remifentanilo, morfina y ketamina: uso por paciente y saldo, para chequear"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({carros:can("carro"),conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
+  if(s==="ing") return vIng(); if(s==="ifo"&&can("ing")) return vIngFoto(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="carros"&&can("carro")) return vCarros(); if(s==="uso"&&can("stock")) return vUsoRep(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal();
+  const it=[["conteo","Recuento al azar","Dos veces por semana, en días sorteados: 2 medicamentos críticos y 1 no crítico. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["ifo","Ingreso desde la foto de la factura","Sacale una foto a la factura o al remito: lo conocido se carga solo y lo nuevo te lo pregunta"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["uso","Uso diario","Lo que salió de farmacia fuera de los canastos (agua destilada para esterilizar, gasas para anestesia), por mes, destino y producto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["carros","Carros de paro","Medicamentos de los carros 1 y 2, aparte del stock, con aviso antes de que venzan"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Seguimiento de psicotrópicos","Fentanilo, remifentanilo, morfina y ketamina: uso por paciente y saldo, para chequear"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({carros:can("carro"),conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),ifo:can("ing"),kits:can("cx")||can("kits"),uso:can("stock"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
   // Más en bandas por tema (auditoría 2026-12-11). Lo que ve solo Juan va aparte, abajo (pedido de Juan, 2026-12-10).
   const fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q" aria-hidden="true">›</span></button>`;
-  const GR=[["Farmacia del día",["carros","ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
+  const GR=[["Farmacia del día",["carros","ifo","ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","uso","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
   const ok=it.filter(x=>x[0]!=="dir"), mio=it.filter(x=>x[0]==="dir");
   return `<div class="sec"><h2>Más</h2></div>${GR.map(([t,ks])=>{const l=ks.map(k=>ok.find(x=>x[0]===k)).filter(Boolean); return l.length?`<div class="sec"><h3>${t}</h3>${t.includes("en prueba")?AVISO_ADM:""}<div class="list">${l.map(fila).join("")}</div></div>`:""}).join("")}
   ${mio.length?`<div class="sec"><h3>Solo vos · dirección</h3><p class="note">Aparece solo con tu usuario y pide la clave de dirección.</p><div class="list">${mio.map(fila).join("")}</div></div>`:""}
@@ -1074,12 +1142,97 @@ function vIng(){
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
   </div><p class="note">Proveedor y remito quedan cargados para el siguiente producto del mismo remito. Si el precio cambia, se guarda la historia.</p></div>`;
 }
-const TIPOS={cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja",carro:"Carros de paro: cargados y renovados",carrox:"Carros de paro: sacados"};
+/* ===== Ingreso desde la foto de la factura o del remito (pedido de Juan, 2026-12-16) =====
+   La IA lee los renglones. Si el texto ya se conoce (lo vinculó antes la encargada de farmacia: t:"palias" {prov, de, cod, prod, factor}),
+   o coincide con el código de barras o con el nombre exacto del producto, se carga solo. Si no, la app pregunta: es uno de la lista
+   (queda vinculado para la próxima factura) o es un producto nuevo (t:"prodn" {pid, n, r}). Lo que nadie identificó queda
+   pendiente (t:"ingpend") para la encargada de farmacia; al resolverlo se marca hecho {por, ts, prod}. Nada se borra. */
+function normF(s){ return norm(s).replace(/n[º°]/g,"n ").replace(/[^a-z0-9%]+/g," ").trim() }
+function pAlias(){ return S.mov.filter(m=>m.t==="palias"&&!m.anul&&P[m.prod]).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1) }
+function prodDeRenglon(prov,desc,cod){ const d=normF(desc), c=String(cod||"").trim(), al=pAlias(); let h=null;
+  if(c) for(const a of al) if(a.cod===c&&a.prov===prov) h=a;
+  if(!h) for(const a of al) if(a.de===d&&a.prov===prov) h=a;
+  if(!h) for(const a of al) if(a.de===d) h=a;
+  if(h) return {prod:h.prod,factor:h.factor||1,como:"conocido"};
+  if(c&&C.cod&&C.cod[c]) return {prod:C.cod[c],factor:1,como:"conocido"};
+  const p=PL.find(p=>normF(p.n)===d); if(p) return {prod:p.id,factor:1,como:"conocido"};
+  return null }
+/* Hasta 3 productos de la lista que se parecen al texto de la factura (palabras en común; los números pesan más). */
+const SUG_NO=new Set(["caja","cajas","x","por","de","del","con","sin","unid","unidad","unidades","u","un","uds","env","envase","pack","bolsa","esteril","desc","descartable","descartables","talle","n","amp","ml","cc","g","gr","mg","f","a","fa","ag"]);
+const sugW=t=>normF(t).replace(/(\d)([a-z])/g,"$1 $2").replace(/([a-z])(\d)/g,"$1 $2").split(" ");
+function prodSug(desc){ const w=[...new Set(sugW(desc).filter(x=>!SUG_NO.has(x)&&(x.length>2||/\d/.test(x))))]; if(!w.length)return [];
+  return PL.map(p=>{ const k=sugW(p.n); let s=0, pal=0; for(const x of w){ const num=/^\d+$/.test(x); if(k.includes(x)){ s+=num?1:1.5; if(!num)pal++ } else if(!num&&x.length>3&&k.some(y=>y.length>3&&(y.startsWith(x)||x.startsWith(y)))){ s+=0.75; pal++ } } return [p,pal?s/Math.sqrt(k.length||1):0] })
+    .filter(x=>x[1]>=0.7).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]) }
+function prodNuevos(){ for(const m of S.mov) if(m.t==="prodn"&&!m.anul&&+m.pid>0&&m.n&&!P[+m.pid]) prodAlta(+m.pid,m.n,m.r) }
+function prodAlta(pid,n,r){ const p={id:pid,r:RUBRO[r]?r:"D",n:String(n),p0:0,s0:0,cd:0,nuevo:1}; p.k=norm(p.n); P[pid]=p; PL.push(p); return p }
+function ifoS(){ return S.ifo=S.ifo||{lines:[],prov:"",nro:"",oc:"",foto:"",lect:""} }
+function ifoL(k){ return k&&k[0]==="f"?ifoS().lines[+k.slice(1)]:(S.ifoPL||{})[k] }
+function ifoLinea0(x,conIva){ return {desc:String(x.descripcion||x.desc||"").slice(0,200),cod:String(x.codigo||x.cod||"").slice(0,60),cant:+(x.cantidad??x.cant)||0,precio:+(x.precio_unitario??x.precio)||0,ivaF:+(x.iva??x.ivaF)||0,conIva:!!conIva,
+  lote:String(x.lote||"").slice(0,60),venc:/^\d{4}-\d{2}-\d{2}$/.test(x.vencimiento||x.venc||"")?(x.vencimiento||x.venc):"",prod:null,factor:1,fac:"1",como:"",q:"",pu:"",skip:false,nuevo:false,nn:"",nr:"D"} }
+/* Cantidad y precio por unidad del stock: la factura puede venir por caja ("caja x 100") y el stock contarse por unidad. */
+function ifoQ(l){ const f=l.factor||1, iva=l.ivaF>0?l.ivaF:(l.prod?ivaDe(l.prod):IVA_DEF), pc=l.precio>0?(l.conIva?l.precio:l.precio*(1+iva/100)):0;
+  l.q=l.cant>0?numIn(l.cant*f):""; l.pu=pc>0?numIn(pc/f):"" }
+function ifoSet(l,prod,factor,como){ l.prod=prod; l.factor=factor||1; l.fac=numIn(l.factor); l.como=como; l.nuevo=false; ifoQ(l) }
+function ifoMatch(l,prov){ const h=prodDeRenglon(prov,l.desc,l.cod); if(h) ifoSet(l,h.prod,h.factor,h.como); else if(!l.q) l.q=l.cant>0?numIn(l.cant):"" }
+function ifoLlenar(r){ const d=ifoS(), pv=provPorCuit(r.cuit,r.proveedor);
+  d.prov=pv||""; d.oc="";
+  d.nro=r.numero?(r.punto_venta?String(r.punto_venta).replace(/\D/g,"").padStart(5,"0")+"-":"")+String(r.numero).replace(/\D/g,"").padStart(8,"0"):"";
+  d.lines=(r.items||[]).filter(x=>x&&x.descripcion).map(x=>{ const l=ifoLinea0(x,r.precios_con_iva); ifoMatch(l,d.prov); return l });
+  const oc=d.prov?ocEsperan().filter(o=>o.prov===d.prov):[]; if(oc.length===1) d.oc=oc[0].id;
+  const ok=d.lines.filter(l=>l.prod).length, no=d.lines.length-ok, ojo=[];
+  if(!d.prov&&(r.proveedor||r.cuit)) ojo.push(`El proveedor de la factura es <b>${esc(r.proveedor||"")}</b>${r.cuit?" (CUIT "+esc(cuitFmt(r.cuit))+")":""}: elegilo de la lista.`);
+  if(r.es_comprobante===false) ojo.push("No parece una factura ni un remito.");
+  if(r.dudas) ojo.push("Dudas de la lectura: "+esc(r.dudas));
+  d.lect=(d.lines.length?`Se leyeron ${d.lines.length} renglones: ${ok} ${ok===1?"producto conocido":"productos conocidos"}${no?` y ${no} que la app no conoce`:""}. <b>Revisá las cantidades contra lo que llegó.</b>`:"No se encontraron productos en la factura.")+(ojo.length?"<br>"+ojo.join("<br>"):"") }
+function ifoLinea(l,k,pend){
+  const fx=`${l.cod?"cód. "+esc(l.cod)+" · ":""}${num(l.cant)}${can("precios")&&l.precio?" × "+money(l.precio)+(l.conIva?"":" + IVA"):""}`;
+  if(l.skip) return `<div class="card"><p class="note"><s>${esc(l.desc)}</s> · no se carga al stock.</p><button class="btn sm" data-a="ifoskip" data-k="${k}">Cargarlo igual</button></div>`;
+  if(l.prod&&P[l.prod]){ const pr=pm(l.pu), ant=cIva(l.prod), raro=can("precios")&&pr>0&&ant>0&&(pr<ant/3||pr>ant*3), elegido=l.como!=="conocido";
+    return `<div class="card form"><div class="full"><span class="pill ${elegido?"warn":"ok"}">${l.como==="nuevo"?"Producto nuevo":elegido?"Elegido recién":"Conocido"}</span> <b>${esc(P[l.prod].n)}</b> <button class="btn sm" data-a="ifox" data-k="${k}">No es este</button><br><span class="s">En la factura: ${esc(l.desc)} · ${fx}</span></div>
+    ${elegido?`<label class="f">¿Cuántas unidades del stock trae cada una de la factura?<input inputmode="decimal" data-ifo="fac" data-k="${k}" value="${esc(l.fac)}"><span class="s">Si dice "caja x 100" y en el stock se cuentan por unidad, poné 100. Si no, 1.</span></label>`:l.factor!==1?`<p class="note full">Cada una de la factura son ${num(l.factor)} en el stock.</p>`:""}
+    <label class="f">Cantidad que entra al stock<input inputmode="decimal" data-ifo="q" data-k="${k}" value="${esc(l.q)}"></label>
+    ${can("precios")?`<label class="f">Precio unitario con IVA<input inputmode="decimal" data-ifo="pu" data-k="${k}" data-m value="${esc(l.pu)}">${mh(l.pu)}${raro?`<span class="s"><span class="pill warn">Ojo</span> el último fue ${money(ant)}</span>`:""}</label>`:""}
+    <label class="f">Lote<input data-ifo="lote" data-k="${k}" value="${esc(l.lote)}"></label>
+    <label class="f">Vencimiento<input type="date" data-ifo="venc" data-k="${k}" value="${esc(l.venc)}"></label>
+    ${pend?`<div class="full btns"><button class="btn pri" data-a="ifopok" data-k="${k}">Cargar al stock</button></div>`:""}</div>` }
+  const sg=prodSug(l.desc);
+  return `<div class="card form"><div class="full"><span class="pill crit">No lo conozco</span> <b>${esc(l.desc)}</b><br><span class="s">${pend?esc(l.prov||"")+(l.remito?" · "+esc(l.remito):"")+" · cargó "+esc(l.por||"")+" el "+fdate(l.ts)+" · ":""}${fx}</span></div>
+  ${can("farm")?`<p class="note full">¿Qué producto es? Queda anotado y la próxima factura lo reconoce sola.</p>
+    ${sg.length?`<div class="full"><span class="note">Se parece a:</span><div class="seg chips">${sg.map(p=>`<button data-a="pick" data-ctx="ifo_${k}" data-id="${p.id}">${esc(p.n)}</button>`).join("")}</div></div>`:""}
+    ${l.nuevo?"":picker("ifo_"+k,"Buscarlo en la lista")}
+    ${l.nuevo?`<label class="f">Nombre del producto nuevo<input data-ifo="nn" data-k="${k}" value="${esc(l.nn)}"></label><label class="f">Rubro<select data-ifo="nr" data-k="${k}">${Object.keys(RUBRO).map(r=>`<option value="${r}" ${l.nr===r?"selected":""}>${RUBRO[r]}</option>`).join("")}</select></label>
+      <div class="full btns"><button class="btn pri" data-a="ifonew" data-k="${k}">Agregar a la lista de productos</button><button class="btn" data-a="ifonuevo" data-k="${k}">Cancelar</button></div>`
+    :`<div class="full btns"><button class="btn" data-a="ifonuevo" data-k="${k}">No está en la lista: es nuevo</button>${pend?`<button class="btn" data-a="ifopdel" data-k="${k}">No va al stock</button>`:`<button class="btn" data-a="ifoskip" data-k="${k}">No va al stock</button>`}</div>`}`
+  :`<p class="note full">Queda pendiente para que lo identifique la encargada de farmacia.</p>`}</div>` }
+function ingPend(){ return S.mov.filter(m=>m.t==="ingpend"&&!m.anul&&!m.hecho).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1) }
+function vIngFoto(){ const d=ifoS(), L=d.lines, ok=L.filter(l=>!l.skip&&l.prod&&P[l.prod]).length, no=L.filter(l=>!l.skip&&!(l.prod&&P[l.prod])).length;
+  const ocs=d.prov?ocEsperan().filter(o=>o.prov===d.prov):[], pen=can("farm")?ingPend():[];
+  const PL2={}; for(const m of pen){ const k="p"+m.id.replace(/[^\w-]/g,"_"), v=(S.ifoPL||{})[k]; PL2[k]=v&&v.rid===m.id?v:Object.assign(ifoLinea0(m,m.conIva),{rid:m.id,prov:m.prov||"",remito:m.remito||"",foto:m.foto||"",oc:m.oc||"",por:m.por,ts:m.ts}); if(!PL2[k].prod)ifoMatch(PL2[k],m.prov||"") } S.ifoPL=PL2;
+  return `<div class="sec">${back}<h2>Ingreso desde la foto de la factura</h2><div class="card form">
+    ${assetsApi?`<label class="f full">Foto o PDF de la factura o del remito<input type="file" id="ifo-foto" accept="image/*,application/pdf"></label>
+    <div class="full btns"><button class="btn ${L.length?"":"pri"}" data-a="ifoleer">${d.leyendo?"Leyendo…":"Leer los productos"}</button></div>
+    <p class="note full">Sacale una foto derecha, con buena luz y que se vean todos los renglones. Los productos que la app ya conoce se cargan solos; los que no, te pregunta.</p>`:`<p class="note full">La foto de la factura se puede usar cuando la app está conectada con los datos compartidos.</p>`}
+    ${d.lect?`<div class="banner full" aria-live="polite">${d.lect}</div>`:""}
+    ${L.length?`<label class="f">Proveedor<select data-ifo="prov" data-k="">${opts(provsL(),d.prov,"Elegir")}</select></label>
+    <label class="f">N° de factura o remito<input data-ifo="nro" data-k="" value="${esc(d.nro)}"></label>
+    ${ocs.length?`<label class="f full">Orden de compra<select data-ifo="oc" data-k=""><option value="">Sin orden</option>${ocs.map(o=>`<option value="${o.id}" ${o.id===d.oc?"selected":""}>${esc(o.nro)} · ${fdate(o.ts)} · ${o.lines.length} productos</option>`).join("")}</select></label>`:""}`:""}
+  </div></div>
+  ${L.length?`<div class="sec"><h3>Renglones de la factura · ${ok} para cargar${no?" · "+no+" sin identificar":""}</h3>${L.map((l,i)=>ifoLinea(l,"f"+i)).join("")}
+    <div class="btns"><button class="btn pri" data-a="ifosave">${ok?`Cargar ${ok} ${ok===1?"producto":"productos"} al stock`:"Guardar"}${no?` y dejar ${no} pendiente${no===1?"":"s"}`:""}</button><button class="btn" data-a="ifoborrar">Empezar de nuevo</button></div>
+    <p class="note">${no?"Lo que quede sin identificar no entra al stock: queda en la lista de abajo para la encargada de farmacia. ":""}Cada producto que se vincula queda recordado para las próximas facturas de ese proveedor.</p></div>`:""}
+  ${pen.length?`<div class="sec"><h3>Productos de facturas sin identificar · ${pen.length}</h3><p class="note">Llegaron en una factura y la app no los conocía. Elegí cuál es (o agregalo como nuevo) y entra al stock.</p>${Object.keys(S.ifoPL).map(k=>ifoLinea(S.ifoPL[k],k,true)).join("")}</div>`:""}` }
+/* Guarda el vínculo texto de la factura → producto (si se eligió recién) y el ingreso al stock. */
+async function ifoIngreso(l,h){ if(l.como!=="conocido"){ if(!(await addDoc("mov",{t:"palias",prov:h.prov,de:normF(l.desc),desc:l.desc,cod:l.cod,prod:l.prod,factor:l.factor||1})))return false; l.como="conocido" }
+  const pr=pm(l.pu), iva=l.ivaF>0?l.ivaF:ivaDe(l.prod), q=pq(l.q);
+  const precio=pr>0?(h.oc?Math.round(pr/(1+iva/100)*100)/100:pr):(h.oc?Math.round((C.pr[l.prod]||0)*100)/100:Math.round(cIva(l.prod)*100)/100);
+  return addDoc("mov",{t:"ing",prov:h.prov,remito:String(h.remito||"").trim(),prod:l.prod,cant:q,lote:String(l.lote||"").trim(),venc:l.venc||"",precio,iva,...(pr>0?{}:{est:1}),...(h.oc?{oc:h.oc}:{}),...(h.foto?{foto:h.foto}:{}),desc:l.desc,origen:"foto"}) }
+function ifoCantMal(l,k){ if(pq(l.q)>0)return false; bad(`[data-ifo="q"][data-k="${k}"]`,"Falta la cantidad de "+P[l.prod].n+"."); return true }
+const TIPOS={prodn:"Productos nuevos",palias:"Nombres de factura vinculados",ingpend:"Renglones de factura sin identificar",cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",usop:"Pedidos de uso diario",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja",carro:"Carros de paro: cargados y renovados",carrox:"Carros de paro: sacados"};
 /* Listas largas de a 80, con "Ver más" (antes se cortaban en 150 sin aviso). */
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
 /* Sueldos, caja y cuentas de médicos solo los ve quien tiene permiso de ver la caja (auditoría UX-01). */
-const MOV_OPER=new Set(["difrev","cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod","cntq","carro","carrox"]);
+const MOV_OPER=new Set(["prodn","palias","ingpend","difrev","cx","cxc","ing","aj","usop","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod","cntq","crit","carro","carrox"]);
 function movVer(m){ if(can("cajaver")) return true; return MOV_OPER.has(m.t)||(can("admin")&&["fac","pago"].includes(m.t)) }
 function vMov(){
   const F=S.movF, all=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
@@ -1490,12 +1643,12 @@ function vFarm(){
   for(const x of rows){ const m=x.m, tot=cxTotal(m), exc=x.mo?Math.min(tot,m.exc||0):tot, o=g[m.cirujano||"Sin dato"]=g[m.cirujano||"Sin dato"]||{n:0,tot:0,inc:0,exc:0,fac:0,nu:0,pend:0};
     const nu=m.items.reduce((a,it)=>a+(it[3]?it[1]*(it[2]||0):0),0), v={n:1,tot,inc:tot-exc,exc,fac:x.ins,nu};
     for(const k in v){o[k]+=v[k];T[k]+=v[k]} if(x.mo&&x.mo.incPend)o.pend++ }
-  const bajas=S.mov.filter(m=>m.t==="aj"&&!m.anul&&m.delta<0&&(m.ts||"").slice(0,7)===L.mes).reduce((a,m)=>a-m.delta*(C.pr[m.prod]||0),0);
+  const bajas=S.mov.filter(m=>m.t==="aj"&&!m.anul&&m.delta<0&&m.tipo!==USO_T&&(m.ts||"").slice(0,7)===L.mes).reduce((a,m)=>a-m.delta*(C.pr[m.prod]||0),0), usoM=usoDocs().filter(m=>usoFecha(m).slice(0,7)===L.mes).reduce((a,m)=>a-m.delta*(C.pr[m.prod]||0),0);
   const gl=Object.entries(g).sort((a,b)=>b[1].tot-a[1].tot), hb=(a,b)=>`<div class="hbar" style="grid-template-columns:1fr auto"><span>${a}</span><span>${b}</span></div>`;
   return `<div class="sec">${back}<h2>Farmacia: consumo y cobro</h2>
    <div class="card form"><label class="f full">Mes<select id="farm-mes" data-liq="mes">${liqMeses().map(k=>`<option value="${k}" ${k===L.mes?"selected":""}>${mesTxt(k)}</option>`).join("")}</select></label></div>
    ${rows.length?`<div class="kpis"><div class="kpi"><b>${money(T.tot)}</b><span>salió de farmacia en ${T.n} cirugías (al costo, sin IVA)</span></div><div class="kpi"><b>${money(T.inc)}</b><span>lo cubre el módulo</span></div><div class="kpi"><b>${money(T.exc)}</b><span>quedó fuera del módulo (al costo)</span></div><div class="kpi"><b>${money(T.fac)}</b><span>se cobra aparte al médico</span></div></div>
-   <p class="note">Promedio por cirugía: ${money(T.tot/T.n)} de insumos. Abierto sin usar: ${money(T.nu)}. Bajas, roturas y diferencias de conteo del mes: ${money(bajas)}.</p>`:`<div class="empty">No hay cirugías cargadas en ${mesTxt(L.mes)}.</div>`}</div>
+   <p class="note">Promedio por cirugía: ${money(T.tot/T.n)} de insumos. Abierto sin usar: ${money(T.nu)}. Bajas, roturas y diferencias de conteo del mes: ${money(bajas)}. Uso diario fuera de los canastos: ${money(usoM)}.</p>`:`<div class="empty">No hay cirugías cargadas en ${mesTxt(L.mes)}.</div>`}</div>
    ${rows.length?`<div class="sec"><h3>Por médico</h3>${gl.map(r=>`<div class="card" style="display:flex;flex-direction:column;gap:4px"><div class="total"><span>${esc(r[0])} · ${r[1].n} cirugías</span><span>${money(r[1].tot)}</span></div>${hb("Lo cubre el módulo",money(r[1].inc))}${hb("Fuera del módulo, al costo",money(r[1].exc))}${hb("Se cobra aparte",money(r[1].fac))}${hb("Promedio de insumos por cirugía",money(r[1].tot/r[1].n))}${r[1].nu?hb("Abierto sin usar",money(r[1].nu)):""}${r[1].fac<r[1].exc-0.5?`<p class="note"><span class="pill warn">Se cobra menos de lo que costó</span> Faltan ${money(r[1].exc-r[1].fac)}.</p>`:""}${r[1].pend?`<p class="note">${r[1].pend} cirugía(s) con módulo sin lista de insumos incluidos: no se calcula nada para cobrar aparte.</p>`:""}</div>`).join("")}
    <p class="note">Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.</p></div>`:""}`;
 }
@@ -1509,12 +1662,12 @@ function vRep(){
   const top=Object.entries(tp).sort((a,b)=>b[1]-a[1]).slice(0,10);
   const tbl=(rows)=>rows.map(r=>`<div class="row"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · promedio ${money(r[1].t/r[1].n)} · a facturar ${money(r[1].e)}</span></span><span class="q">${money(r[1].t)}</span></div>`).join("");
   const mx=Math.max(...HIST.map(h=>h[1]));
-  const bajas=S.mov.filter(m=>m.t==="aj"&&!m.anul&&m.delta<0).reduce((a,m)=>a-m.delta*C.pr[m.prod],0);
+  const bajas=S.mov.filter(m=>m.t==="aj"&&!m.anul&&m.delta<0&&m.tipo!==USO_T).reduce((a,m)=>a-m.delta*C.pr[m.prod],0), usoT=usoDocs().reduce((a,m)=>a-m.delta*(C.pr[m.prod]||0),0);
   const dv={};for(const m of cx)for(const it of m.items)if(it[4]){const o=dv[it[0]]=dv[it[0]]||{e:0,d:0};o.e+=it[1]+it[4];o.d+=it[4]}
   const dvl=Object.entries(dv).sort((a,b)=>b[1].d-a[1].d).slice(0,10);
   const sinUsar=cx.reduce((a,m)=>a+m.items.reduce((x,it)=>x+(it[3]?it[1]*(it[2]||0):0),0),0);
   return `<div class="sec">${back}<h2>Reportes</h2>
-   <div class="kpis"><div class="kpi"><b>${cx.length}</b><span>cirugías · ${money(tot)}</span></div><div class="kpi"><b>${money(excT)}</b><span>a facturar por excedentes</span></div><div class="kpi"><b>${money(sinUsar)}</b><span>abierto sin usar</span></div><div class="kpi"><b>${money(bajas)}</b><span>bajas, roturas y diferencias</span></div></div></div>
+   <div class="kpis"><div class="kpi"><b>${cx.length}</b><span>cirugías · ${money(tot)}</span></div><div class="kpi"><b>${money(excT)}</b><span>a facturar por excedentes</span></div><div class="kpi"><b>${money(sinUsar)}</b><span>abierto sin usar</span></div><div class="kpi"><b>${money(bajas)}</b><span>bajas, roturas y diferencias</span></div><button class="kpi" data-a="go" data-v="mas" data-s="uso"><b>${money(usoT)}</b><span>uso diario fuera de los canastos</span></button></div></div>
    ${cx.length&&can("fact")?`<div class="sec"><h3>Total a facturar por médico</h3><div class="list">${tml.map(r=>`<div class="row"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · módulos ${money(r[1].mod)} · excedente ${money(r[1].exc)}${r[1].sin?" · "+r[1].sin+" sin módulo":""}</span></span><span class="q">${money(r[1].mod+r[1].exc)}</span></div>`).join("")}</div><p class="note">Todo el período junto. El detalle por mes, con tiempo excedido y avisos, está en Más > Liquidación a médicos.</p></div>`:""}
    ${cx.length?`<div class="sec"><h3>Costo de farmacia por cirujano</h3><div class="list">${tbl(by(m=>m.cirujano))}</div></div>
    <div class="sec"><h3>Por módulo</h3><div class="list">${tbl(by(m=>modById(m.mod)?.n||"Sin módulo"))}</div></div>
@@ -1526,41 +1679,47 @@ function vRep(){
 }
 /* ---------- control de stock ---------- */
 const CONTEO_CIEGO=true; /* Juan 2026-12-16: conteo al azar activado, con más peso a medicación y a lo caro */
-const N_CONTEO=8, CNT_PESO={med:3,ctrl:2,top10:6,top30:3,reciente:0.2};
+/* Juan 2026-12-16 (2.ª versión): 2 recuentos por semana, en días hábiles sorteados; cada uno con 2 medicamentos críticos y 1 no crítico. */
+const N_CRIT=2, N_NOCRIT=1, N_CONTEO=N_CRIT+N_NOCRIT, CNT_POR_SEM=2;
 function rnd(seed){let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
 function ultCnt(){const u={};for(const m of [...vivos("cnt")].sort((a,b)=>a.ts<b.ts?-1:1))u[m.prod]=m;return u}
-/* Peso de cada producto en el sorteo: medicación x3, controlados x2 más, el 10 % de costo unitario más alto x6 y el 20 % siguiente x3; contado en los 14 días anteriores x0,2. */
-function pesoCnt(d){
-  const cand=PL.filter(p=>C.st[p.id]>0||p.cd>0), orden=[...cand].sort((a,b)=>(C.pr[b.id]||0)-(C.pr[a.id]||0)), rk={};
-  orden.forEach((p,i)=>rk[p.id]=i/Math.max(1,orden.length));
-  const desde=new Date(new Date(d)-14*864e5).toISOString().slice(0,10), rec=new Set(vivos("cnt").filter(m=>m.fecha>=desde&&m.fecha<d).map(m=>m.prod)), w={};
-  for(const p of cand){ let x=1; if(p.r==="M")x*=CNT_PESO.med; if(C.ctrl[p.id])x*=CNT_PESO.ctrl; if(C.pr[p.id]>0){ if(rk[p.id]<0.1)x*=CNT_PESO.top10; else if(rk[p.id]<0.3)x*=CNT_PESO.top30 } if(rec.has(p.id))x*=CNT_PESO.reciente; w[p.id]=x }
-  return w;
-}
+const isoD=t=>new Date(t).toISOString().slice(0,10);
+/* Los 2 días de recuento de la semana de d (lunes a viernes), sorteados por semana. */
+function cntDias(d){const t=new Date(d+"T12:00:00Z"), lun=isoD(t-((t.getUTCDay()+6)%7)*864e5), r=rnd("sem|"+lun), l=[0,1,2,3,4];
+  for(let i=l.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[l[i],l[j]]=[l[j],l[i]]} return l.slice(0,CNT_POR_SEM).sort().map(k=>isoD(new Date(lun+"T12:00:00Z").getTime()+k*864e5))}
+/* Día de recuento vigente: el último de esta semana que ya llegó (si no se hizo, sigue pendiente hasta el próximo). */
+function cntDia(d){d=d||today();return cntDias(d).filter(x=>x<=d).pop()||null}
+/* Medicamento crítico: lo marcan Paula o Juan en la ficha. Sin marca: controlados y el 20 % de la medicación de costo unitario más alto (supuesto). */
+function critDef(){const med=PL.filter(p=>p.r==="M"&&C.pr[p.id]>0).sort((a,b)=>C.pr[b.id]-C.pr[a.id]);return new Set(med.slice(0,Math.ceil(med.length*0.2)).map(p=>p.id))}
+function esCrit(id,def){if(C.crit[id]!=null)return C.crit[id]; if(C.ctrl[id])return true; return (def||critDef()).has(id)}
 function conteoHoy(){
-  const d=today(), w=pesoCnt(d), u=ultCnt();
-  /* sorteo ponderado sin reposición: cada producto tiene su propio número del día, así la lista no cambia si cambia otro producto */
-  const pick=Object.keys(w).map(Number).map(id=>({id,k:Math.log(rnd(d+"|"+id)()||1e-12)/w[id]})).sort((a,b)=>b.k-a.k).slice(0,N_CONTEO).map(x=>x.id);
-  for(const id in u) if(u[id].fecha===d&&u[id].res?.a!=="rec"&&!pick.includes(+id)&&u[id].dia) pick.push(+id);
+  const dd=cntDia(), u=ultCnt(), pick=[];
+  if(CONTEO_CIEGO&&dd){
+    const def=critDef(), desde=isoD(new Date(dd)-28*864e5), rec=new Set(vivos("cnt").filter(m=>(m.dd||m.fecha)>=desde&&(m.dd||m.fecha)<dd).map(m=>m.prod));
+    const med=PL.filter(p=>p.r==="M"&&(C.st[p.id]>0||p.cd>0||C.crit[p.id]));
+    /* sorteo sin reposición; lo contado en las 4 semanas anteriores tiene 5 veces menos chance */
+    const sortea=(l,n)=>l.map(p=>({id:p.id,k:Math.log(rnd(dd+"|"+p.id)()||1e-12)/(rec.has(p.id)?0.2:1)})).sort((a,b)=>b.k-a.k).slice(0,n).map(x=>x.id);
+    pick.push(...sortea(med.filter(p=>esCrit(p.id,def)),N_CRIT), ...sortea(med.filter(p=>!esCrit(p.id,def)),N_NOCRIT));
+  }
   for(const id in u) if(u[id].res?.a==="rec"&&!pick.includes(+id)) pick.unshift(+id);
-  return pick.map(id=>({id,hecho:!!u[id]&&u[id].fecha===d&&u[id].res?.a!=="rec",rec:u[id]?.res?.a==="rec"}));
+  return pick.map(id=>({id,hecho:!!u[id]&&dd&&(u[id].dd||u[id].fecha)>=dd&&u[id].res?.a!=="rec",rec:u[id]?.res?.a==="rec",crit:esCrit(id)}));
 }
 /* A quién le toca contar: sorteo diario entre las circulantes (Juan 2026-12-16). Paula o Juan lo pueden pasar a otra (registro t:"cntq"). */
 function cntCircs(){return USERS.filter(u=>(u.rol==="circ"||u.rol==="circ2")&&u.n!=="Otra circulante").map(u=>u.n)}
 function cntCambio(d){return vivos("cntq").filter(m=>m.fecha===d).sort((a,b)=>a.ts<b.ts?-1:1).pop()}
 function cntSorteada(d){const l=cntCircs();return l[Math.floor(rnd("circ|"+d)()*l.length)]}
-function cntA(d){d=d||today();return cntCambio(d)?.a||cntSorteada(d)}
-function cntPuede(){return CONTEO_CIEGO&&(cntA()===S.user||can("control"))}
+function cntA(d){d=d||cntDia()||today();return cntCambio(d)?.a||cntSorteada(d)}
+function cntPuede(){return CONTEO_CIEGO&&((cntDia()&&cntA()===S.user)||can("control"))}
 function difPend(){return !CONTEO_CIEGO?[]:vivos("cnt").filter(m=>m.cont!==m.sis&&!m.res)}
 function vConteo(){
   const l=conteoHoy(), falta=l.filter(x=>!x.hecho);
-  return `<div class="sec">${S.view==="cx"?`<button class="btn ter" data-a="go" data-v="cx" style="align-self:flex-start">‹ Volver</button>`:back}<h2>Conteo al azar del día</h2>
-  ${(()=>{const a=cntA(),c=cntCambio(today());return `<div class="card"><p class="note">Hoy le toca a <b>${esc(a)}</b>${c?` (lo pasó ${esc(c.por)}${c.motivo?": "+esc(c.motivo):""})`:" (sorteada entre las circulantes)"}.</p>${can("control")?`<div class="form"><label class="f">Pasarlo a<select id="cntq-a">${cntCircs().map(n=>`<option${n===a?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="f">Motivo<input id="cntq-m" placeholder="Ej.: no vino hoy" maxlength="80"></label><div class="full"><button class="btn sm" data-a="cntq">Cambiar</button></div></div>`:""}</div>`})()}
-  <p class="note">Contá lo que hay en el estante y anotá el número. Son ${N_CONTEO} productos por día, sorteados: salen más seguido la medicación y lo más caro, pero puede tocar cualquier producto. Si un producto está en más de un depósito, sumá todo. Las diferencias las revisa Paula en Control de stock.</p>
-  <div class="list">${l.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x.id].n)}</span><br><span class="s">${RUBRO[P[x.id].r]}${C.ctrl[x.id]?" · "+CTRL_N[C.ctrl[x.id]]:""}${x.rec?' · <span class="pill warn">Recuento pedido</span>':""}</span></span>${x.hecho?'<span class="pill ok">Contado</span>':`<span class="step"><input id="cnt-${x.id}" data-cnt="${x.id}" inputmode="decimal" aria-label="Cantidad contada" placeholder="¿Cuántos hay?" style="width:120px"></span>`}</div>`).join("")}</div>
-  ${falta.length?`<button class="btn pri" data-a="cntsave">Guardar conteo</button>`:`<p class="note">Conteo de hoy completo. Gracias.</p>`}</div>`;
+  return `<div class="sec">${S.view==="cx"?`<button class="btn ter" data-a="go" data-v="cx" style="align-self:flex-start">‹ Volver</button>`:back}<h2>Recuento al azar</h2>
+  ${(()=>{const dd=cntDia();if(!dd)return `<div class="card"><p class="note">Esta semana todavía no hubo día de recuento. Los días se sortean: dos por semana, de lunes a viernes.</p></div>`;const a=cntA(),c=cntCambio(dd);return `<div class="card"><p class="note">Recuento ${dd===today()?"de hoy":"del "+fdate(dd)+" (sigue pendiente)"}: le toca a <b>${esc(a)}</b>${c?` (lo pasó ${esc(c.por)}${c.motivo?": "+esc(c.motivo):""})`:" (sorteada entre las circulantes)"}.</p>${can("control")?`<div class="form"><label class="f">Pasarlo a<select id="cntq-a">${cntCircs().map(n=>`<option${n===a?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="f">Motivo<input id="cntq-m" placeholder="Ej.: no vino hoy" maxlength="80"></label><div class="full"><button class="btn sm" data-a="cntq">Cambiar</button></div></div>`:""}</div>`})()}
+  <p class="note">Contá lo que hay en el estante y anotá el número. Dos veces por semana, en días sorteados: ${N_CRIT} medicamentos críticos y ${N_NOCRIT} no crítico, también sorteados. Si un producto está en más de un depósito, sumá todo. Las diferencias las revisa Paula en Control de stock.</p>
+  <div class="list">${l.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x.id].n)}</span><br><span class="s">${RUBRO[P[x.id].r]}${C.ctrl[x.id]?" · "+CTRL_N[C.ctrl[x.id]]:""}${x.crit?" · crítico":" · no crítico"}${x.rec?' · <span class="pill warn">Recuento pedido</span>':""}</span></span>${x.hecho?'<span class="pill ok">Contado</span>':`<span class="step"><input id="cnt-${x.id}" data-cnt="${x.id}" inputmode="decimal" aria-label="Cantidad contada" placeholder="¿Cuántos hay?" style="width:120px"></span>`}</div>`).join("")}</div>
+  ${!l.length?"":falta.length?`<button class="btn pri" data-a="cntsave">Guardar conteo</button>`:`<p class="note">Recuento completo. Gracias.</p>`}</div>`;
 }
-function concil(id){const o={ing:0,cx:0,baja:0,cnt:0};for(const x of C.movs[id]||[]){const m=x.m;if(m.t==="ing")o.ing+=x.d;else if(m.t==="cx"||m.t==="cxc")o.cx-=x.d;else if(m.tipo==="Conteo de inventario")o.cnt+=x.d;else o.baja-=x.d}return o}
+function concil(id){const o={ing:0,cx:0,baja:0,uso:0,cnt:0};for(const x of C.movs[id]||[]){const m=x.m;if(m.t==="ing")o.ing+=x.d;else if(m.t==="cx"||m.t==="cxc")o.cx-=x.d;else if(m.tipo==="Conteo de inventario")o.cnt+=x.d;else if(m.tipo===USO_T)o.uso-=x.d;else o.baja-=x.d}return o}
 function anomalos(){
   const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul).sort((a,b)=>a.ts<b.ts?-1:1), hist={}, out=[];
   for(const m of cx){ for(const it of m.items){ const k=m.esp+"|"+it[0], h=hist[k]=hist[k]||[];
@@ -1609,11 +1768,12 @@ function vControl(){
   ${CONTEO_CIEGO?`  <div class="sec"><h3>Diferencias para revisar</h3><div class="list">${pend.length?pend.map(m=>{const d=m.cont-m.sis;return `<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${fdate(m.fecha)} · contó ${esc(m.por)}: ${num(m.cont)} · el sistema decía ${num(m.sis)}</span></span><span class="q">${d>0?"+":""}${num(d)}<small><span class="pill ${d<0?"crit":"warn"}">${d<0?"Faltan":"Sobran"} · ${money(Math.abs(d)*C.pr[m.prod])}</span></small></span>
     <div class="btns" style="width:100%"><button class="btn sm" data-a="cntrec" data-id="${m.id}">Pedir recuento</button><button class="btn sm" data-a="cntaj" data-id="${m.id}">Aceptar y ajustar stock</button><button class="btn sm" data-a="prod" data-id="${m.prod}">Ver historia</button></div></div>`}).join(""):`<div class="empty">No hay diferencias pendientes.</div>`}</div>
   <p class="note">Quien cuenta no ve cuánto debería haber. Antes de ajustar conviene pedir un recuento: si la diferencia se repite, queda registrada como faltante.</p></div>
-  <div class="sec"><h3>Conteos al azar, últimos 14 días</h3><div class="list">${(()=>{const cn=vivos("cnt").filter(m=>m.dia), ini=cn.reduce((x,m)=>m.fecha<x?m.fecha:x,today());return Array.from({length:14},(_,i)=>new Date(new Date(today())-i*864e5).toISOString().slice(0,10)).filter(d=>d>=ini).map(d=>{const h=cn.filter(m=>m.fecha===d),q=new Set(h.map(m=>m.prod)).size,dif=h.filter(m=>m.cont!==m.sis).length,quien=[...new Set(h.map(m=>m.por))].join(", ");return `<div class="row"><span class="g"><span class="n">${fdate(d)} · le tocó a ${esc(cntA(d))}</span><br><span class="s">${q?`contó ${esc(quien)}`:"sin conteo"}${dif?` · ${dif} con diferencia`:""}</span></span><span class="q"><span class="pill ${q>=N_CONTEO?"ok":q?"warn":"mute"}">${q} de ${N_CONTEO}</span></span></div>`}).join("")})()}</div>
-  <p class="note">Cada día se sortea a quién de las circulantes le toca y qué ${N_CONTEO} productos cuenta (sobre todo medicación y lo más caro). Desde la pantalla del conteo se puede pasar a otra si no vino.</p></div>`:""}
+  <div class="sec"><h3>Recuentos al azar, últimas 4 semanas</h3><div class="list">${(()=>{const cn=vivos("cnt").filter(m=>m.dia), ini=cn.reduce((x,m)=>(m.dd||m.fecha)<x?(m.dd||m.fecha):x,today()), ds=[...new Set([0,7,14,21].flatMap(k=>cntDias(isoD(new Date(today())-k*864e5))))].filter(d=>d<=today()&&d>=ini).sort().reverse();
+    return ds.length?ds.map(d=>{const h=cn.filter(m=>(m.dd||m.fecha)===d),q=new Set(h.map(m=>m.prod)).size,dif=h.filter(m=>m.cont!==m.sis).length,quien=[...new Set(h.map(m=>m.por))].join(", ");return `<div class="row"><span class="g"><span class="n">${fdate(d)} · le tocó a ${esc(cntA(d))}</span><br><span class="s">${q?`contó ${esc(quien)}${h[0].fecha!==d?" el "+fdate(h[0].fecha):""}`:"sin recuento"}${dif?` · ${dif} con diferencia`:""}</span></span><span class="q"><span class="pill ${q>=N_CONTEO?"ok":q?"warn":"mute"}">${q} de ${N_CONTEO}</span></span></div>`}).join(""):`<div class="empty">Todavía no hubo días de recuento.</div>`})()}</div>
+  <p class="note">Dos días por semana (de lunes a viernes) se sortea a quién de las circulantes le toca, con ${N_CRIT} medicamentos críticos y ${N_NOCRIT} no crítico. Si no se hace ese día, queda pendiente hasta el próximo. Desde la pantalla del recuento se puede pasar a otra si no vino. Qué medicamento es crítico se marca en su ficha.</p></div>`:""}
   <div class="sec"><h3>Diferencias al cerrar cirugías (${dcx.length})</h3><div class="list">${dcx.length?dcx.slice(0,40).map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(P[x.id]?.n)}</span><br><span class="s">${fdate(x.m.fecha)} · ${x.m.t==="cxc"?"canasto compartido":esc(x.m.cirujano)} · entregado ${num(x.e)} · usado ${num(x.u)} · volvió ${num(x.d)}</span><br><span class="s">Entregó ${esc(x.m.por)}${x.m.t==="cxc"?"":" · cargó "+esc(x.m.cons?.por||"")} · cerró ${esc(x.m.cierre?.por||"")}</span>${(v=>v?`<br><span class="s"><span class="pill ok">Revisada</span> por ${esc(v.por)} el ${fdate(v.ts)}: ${esc(v.motivo)}</span>`:"")(difRev(x))}</span><span class="q">${x.f>0?"−":"+"}${num(Math.abs(x.f))}<small><span class="pill ${x.f>0?"crit":"warn"}">${x.f>0?"Falta":"Sobra"} · ${money(Math.abs(x.f)*C.pr[x.id])}</span></small></span></button>`).join(""):`<div class="empty">Ninguna cirugía cerró con diferencias.</div>`}</div>
   <p class="note">"Falta" es lo que salió en el canasto, no volvió y nadie cargó como usado. En un canasto compartido no se le cobra a nadie.</p></div>
-  <div class="sec"><h3>Lo que entró, lo que salió y lo que hay</h3><div class="list">${rows.length?rows.map(r=>{const p=P[r.id],esp=p.s0+r.c.ing-r.c.cx-r.c.baja;return `<button class="row" data-a="prod" data-id="${r.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Inicial ${num(p.s0)} + entró ${num(r.c.ing)} − cirugías ${num(r.c.cx)} − bajas ${num(r.c.baja)} = debería haber ${num(esp)} · se contó ${num(esp+r.dif)}${r.pd?" (sin confirmar)":""}</span></span><span class="q">${r.dif>0?"+":""}${num(r.dif)}<small>${money(Math.abs(r.dif)*C.pr[r.id])}</small></span></button>`}).join(""):`<div class="empty">Sin diferencias entre lo registrado y lo contado.</div>`}</div>
+  <div class="sec"><h3>Lo que entró, lo que salió y lo que hay</h3><div class="list">${rows.length?rows.map(r=>{const p=P[r.id],esp=p.s0+r.c.ing-r.c.cx-r.c.baja-r.c.uso;return `<button class="row" data-a="prod" data-id="${r.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Inicial ${num(p.s0)} + entró ${num(r.c.ing)} − cirugías ${num(r.c.cx)} − bajas ${num(r.c.baja)}${r.c.uso?` − uso diario ${num(r.c.uso)}`:""} = debería haber ${num(esp)} · se contó ${num(esp+r.dif)}${r.pd?" (sin confirmar)":""}</span></span><span class="q">${r.dif>0?"+":""}${num(r.dif)}<small>${money(Math.abs(r.dif)*C.pr[r.id])}</small></span></button>`}).join(""):`<div class="empty">Sin diferencias entre lo registrado y lo contado.</div>`}</div>
   <p class="note">Solo aparecen los productos donde un conteo no coincidió con lo registrado. Una diferencia negativa es mercadería que salió sin cirugía ni baja que la explique. El conteo se carga desde la ficha de cada producto, en Stock.</p></div>
   <div class="sec"><h3>Consumos fuera de lo habitual</h3><div class="list">${an.length?an.slice(0,20).map(a=>`<button class="row" data-a="mov" data-id="${a.m.id}"><span class="g"><span class="n">${esc(P[a.id]?.n)}</span><br><span class="s">${fdate(a.m.fecha)} · ${esc(a.m.cirujano)} · registró ${esc(a.m.por)} · lo habitual en ${esc(a.m.esp)} es ${num(a.hab)}</span></span><span class="q">${num(a.q)}</span></button>`).join(""):`<div class="empty">Nada para revisar. El aviso aparece cuando una cirugía usa más del doble de lo habitual de un producto, con al menos tres cirugías previas para comparar.</div>`}</div></div>`;
 }
@@ -1677,6 +1837,7 @@ function shProd(id){ return ()=>{
     <label class="f" style="margin-top:8px">Alícuota de IVA<select id="iva-v" data-ivaset="${id}" ${can("admin")?"":"disabled"}><option value="">Sin definir (se toma 21 %)</option>${["0","10.5","21","27"].map(k=>`<option value="${k}" ${String(C.iva[id]??"")===k?"selected":""}>${k.replace(".",",")} %</option>`).join("")}</select></label></div>`:""}
   ${can("ing")?`<div class="card form"><label class="f full">Código de barras<input id="cod-v" inputmode="numeric" value="${esc(C.codOf[id]||"")}" placeholder="Escanealo con el lector o escribilo"></label><div class="full"><button class="btn sm" data-a="codsave" data-id="${id}">Guardar código</button></div></div>`:C.codOf[id]?`<p class="note">Código de barras: ${esc(C.codOf[id])}</p>`:""}
   ${C.ctrl[id]?`<p class="note"><span class="pill warn">${CTRL_N[C.ctrl[id]]}</span> Con seguimiento de uso por paciente (Más > Seguimiento de psicotrópicos).</p>`:""}
+  ${P[id].r==="M"&&can("control")?`<div class="card form"><label class="f full">Crítico para el recuento al azar<select data-critset="${id}"><option value="1" ${esCrit(id)?"selected":""}>Sí</option><option value="0" ${esCrit(id)?"":"selected"}>No</option></select></label><p class="note full">${C.crit[id]==null?"Sin marcar: se toma como crítico si es controlado o está entre el 20 % de la medicación más cara.":"Marcado a mano."}</p></div>`:""}
   ${can("aj")?`  <div class="card form">
     <label class="f full">Qué querés registrar<select id="aj-tipo">${opts(["Conteo de inventario","Baja por vencimiento","Cambio con proveedor (por vencer)","Rotura","Rotura de equipo externo (se cobra al módulo)","Devolución a stock"],"Conteo de inventario")}</select></label>
     <label class="f">Cantidad<input id="aj-cant" inputmode="decimal" placeholder="En conteo: lo que hay"></label>
@@ -1902,6 +2063,27 @@ const A={
   cxcir(b){ S.cx.cirujano=b.dataset.v; const v=matDe("cirujano","cirMat",S.cx.cirujano); if(v&&!S.cx.cirMat)S.cx.cirMat=v; saveCx(); render() },
   kit(b){const k=kitsAll().find(x=>x.id===b.dataset.id); if(!k)return; S.cx.kit=k.id; S.cx.items=k.items.filter(it=>P[it[0]]).map(it=>({id:it[0],q:it[1],k:it[1]})); saveCx(); render()},
   cxq(b){const it=S.cx.items[+b.dataset.i]; if(!it)return; it.q=Math.round((it.q+ +b.dataset.d)*100)/100; if(it.q<=0){ if(it.k)it.q=0; else S.cx.items.splice(+b.dataset.i,1) } saveCx(); render()},
+  usonew(){ usoS(); S.view="cx"; S.sub="uso"; render(); window.scrollTo(0,0) },
+  usoq(b){ const d=usoS(), it=d.items[+b.dataset.i]; if(!it)return; it.q=Math.round((it.q+ +b.dataset.d)*100)/100; if(it.q<=0)d.items.splice(+b.dataset.i,1); render() },
+  usoclear(){ S.uso={...usoS(),items:[]}; render() },
+  async usosave(){ const d=usoS(); if(needUser())return;
+    if(!d.fecha){toast("Falta la fecha.");return} if(d.fecha>today()){toast("La fecha no puede ser futura.");return}
+    if(!d.dest){bad("#uso-dest","Elegí para dónde sale.");return} if(d.dest==="Otro"&&!d.para.trim()){bad("#uso-para","Escribí para qué es.");return}
+    const items=d.items.filter(it=>it.q>0&&!C.ctrl[it.id]); if(!items.length){toast("Agregá al menos un producto.");return}
+    const para=d.para.trim(), its=items.map(it=>[it.id,Math.round(it.q*100)/100]);
+    if(!can("farm")){ if(await addDoc("mov",{t:"usop",dest:d.dest,para,fecha:d.fecha,items:its,estado:"pendiente"})){ S.uso={fecha:today(),dest:d.dest,para:"",items:[]}; toast("Pedido enviado. Lo tiene que aprobar farmacia."); render() } return }
+    const grp=newId(); let ok=true;
+    for(const [id,q] of its) ok=await addDoc("mov",{t:"aj",prod:id,delta:-q,cant:q,tipo:USO_T,dest:d.dest,para,fecha:d.fecha,grp,motivo:d.dest+(para?" · "+para:"")})&&ok;
+    if(ok){ S.uso={fecha:today(),dest:d.dest,para:"",items:[]}; toast("Salida registrada: "+items.length+" producto"+(items.length>1?"s":"")+"."); render() } },
+  async usook(b){ const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||needUser())return; if((m.estado||"pendiente")!=="pendiente"){toast("Ese pedido ya se resolvió.");render();return}
+    let ok=true; const its=(m.items||[]).filter(([id,q])=>P[id]&&q>0&&!C.ctrl[id]);
+    for(let i=0;i<its.length;i++){ const [id,q]=its[i]; ok=await addDoc("mov",{t:"aj",prod:id,delta:-q,cant:q,tipo:USO_T,dest:m.dest,para:m.para||"",fecha:m.fecha,grp:m.id,pide:m.por,motivo:(m.dest||"")+(m.para?" · "+m.para:"")+" · pidió "+(m.por||"")},m.id+"-"+i)&&ok }
+    if(ok&&await updDoc("mov",m.id,{estado:"aprobado",res:{por:S.user,ts:new Date().toISOString()}})){ toast("Aprobado: bajó el stock."); render() } },
+  usono(b){ const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
+    openSheet(()=>`<div class="hd"><h2>Rechazar pedido</h2><button class="xbtn" data-a="close" aria-label="Volver">✕</button></div><p class="note">${esc(m.por||"")} · ${esc(m.dest||"")} · ${esc(usoItTxt(m))}</p><div class="form"><label class="f full">Motivo<input id="uso-rech" placeholder="Ej.: ya hay en el quirófano, pedí menos"></label></div><div class="btns"><button class="btn pri" data-a="usonook" data-id="${m.id}">Rechazar</button></div>`) },
+  async usonook(b){ const m=S.mov.find(x=>x.id===b.dataset.id), mot=($("#uso-rech")?.value||"").trim(); if(!m)return; if(!mot){bad("#uso-rech","Escribí el motivo.");return}
+    if((m.estado||"pendiente")!=="pendiente"){toast("Ese pedido ya se resolvió.");closeSheet();render();return}
+    if(await updDoc("mov",m.id,{estado:"rechazado",res:{por:S.user,ts:new Date().toISOString(),motivo:mot}})){ closeSheet(); toast("Pedido rechazado."); render() } },
   cxclear(){S.cx={...S.cx,kit:"",items:S.cx.paso==="cons"?S.cx.items.map(it=>({...it,q:it.k||it.q,nu:false})):[]};saveCx();render()},
   cxnu(b){const it=S.cx.items[+b.dataset.i]; if(!it)return; it.nu=!it.nu; saveCx(); render()},
   cxback(){S.cx=nuevoCx();saveCx();render();window.scrollTo(0,0)},
@@ -2001,6 +2183,42 @@ const A={
     if(await addDoc("kits",{nombre:n,esp:S.cx.esp,items:S.cx.items.map(it=>[it.id,it.q]),reemplaza:prev.map(k=>k.id)})){closeSheet();toast(prev.length?"Kit actualizado. La versión anterior queda en el historial.":"Kit guardado.");render()}
   },
   async kitdel(b){ if(await updDoc("kits",b.dataset.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:"quitado"}})){toast("Kit quitado. Queda en el historial.");render()} },
+  ifoir(){ closeSheet(); S.view="mas"; S.sub="ifo"; render(); window.scrollTo(0,0) },
+  async ifoleer(){ const fi=$("#ifo-foto"), file=fi&&fi.files&&fi.files[0], d=ifoS(); if(!file){bad("#ifo-foto","Sacale una foto a la factura o elegí el PDF.");return} if(d.leyendo)return;
+    d.leyendo=true; d.lect=""; render(); let r=null, err="";
+    try{ const pr=await facPrep(file,2800);
+      try{ if(assetsApi){ const up=await assetsApi.upload(pr.blob); d.foto=up.id } }catch(e){ toast("No se pudo subir la foto; igual intento leerla.") }
+      toast("Leyendo la factura… puede tardar un minuto.",60000);
+      const res=await fetch("/api/factura/leer?detalle=1",{method:"POST",credentials:"same-origin",headers:{"Content-Type":pr.tipo},body:pr.blob});
+      if(res.ok) r=await res.json();
+      else err=res.status===503?"La lectura automática está apagada: falta la clave de la IA en el servidor. Avisale a Juan.":res.status===429?"Se leyeron muchas facturas seguidas. Esperá unos minutos.":"No se pudo leer la factura. Probá con una foto más derecha, con buena luz y sin cortar renglones." }
+    catch(e){ console.error(e); err="No se pudo leer la factura. Revisá la conexión y probá de nuevo." }
+    d.leyendo=false; if(r) ifoLlenar(r); else d.lect=err; toast(r?"Listo: revisá los renglones.":"No se pudo leer.",4000); render() },
+  ifoborrar(){ S.ifo=null; render() },
+  ifoskip(b){ const l=ifoL(b.dataset.k); if(l){ l.skip=!l.skip; render() } },
+  ifox(b){ const l=ifoL(b.dataset.k); if(l){ l.prod=null; l.como=""; l.factor=1; l.fac="1"; render() } },
+  ifonuevo(b){ const l=ifoL(b.dataset.k); if(l){ l.nuevo=!l.nuevo; if(l.nuevo&&!l.nn) l.nn=l.desc; render() } },
+  async ifonew(b){ if(needUser())return; const k=b.dataset.k, l=ifoL(k); if(!l)return; const n=String(l.nn||"").trim().replace(/\s+/g," ");
+    if(n.length<3){ bad(`[data-ifo="nn"][data-k="${k}"]`,"Escribí el nombre del producto."); return }
+    const ya=PL.find(p=>normF(p.n)===normF(n)); if(ya){ ifoSet(l,ya.id,1,"elegido"); toast("Ya existía en la lista: quedó elegido."); render(); return }
+    const pid=1e6+Date.now()%9e8; if(!(await addDoc("mov",{t:"prodn",pid,n,r:l.nr||"D",desde:l.desc})))return;
+    if(!P[pid]) prodAlta(pid,n,l.nr); ifoSet(l,pid,1,"nuevo"); toast("Producto agregado a la lista."); render() },
+  async ifosave(){ if(needUser())return; const d=ifoS();
+    if(!d.prov){ bad('[data-ifo="prov"]',"Elegí el proveedor."); return }
+    for(let i=0;i<d.lines.length;i++){ const l=d.lines[i]; if(l.skip||!(l.prod&&P[l.prod]))continue; if(ifoCantMal(l,"f"+i))return; if(String(l.pu).trim()&&!(pm(l.pu)>0)){ bad(`[data-ifo="pu"][data-k="f${i}"]`,"No se entiende el precio de "+P[l.prod].n+"."); return } }
+    const h={prov:d.prov,remito:d.nro,oc:d.oc,foto:d.foto}; let n=0, p=0;
+    for(const l of d.lines){ if(l.skip)continue;
+      if(l.prod&&P[l.prod]){ if(await ifoIngreso(l,h)){ l.hecho=true; n++ } else break }
+      else if(await addDoc("mov",{t:"ingpend",prov:d.prov,remito:String(d.nro||"").trim(),desc:l.desc,cod:l.cod,cant:l.cant,precio:l.precio,conIva:l.conIva,ivaF:l.ivaF,lote:l.lote,venc:l.venc,...(d.foto?{foto:d.foto}:{}),...(d.oc?{oc:d.oc}:{})})){ l.hecho=true; p++ } else break }
+    d.lines=d.lines.filter(l=>!l.hecho&&!l.skip); if(!d.lines.length) S.ifo=null;
+    toast(((n?n+(n===1?" producto ingresado":" productos ingresados")+" al stock.":"")+(p?" "+p+" quedaron para identificar.":"")).trim()||"Listo.",5000); render(); window.scrollTo(0,0) },
+  async ifopok(b){ if(needUser())return; const k=b.dataset.k, l=ifoL(k); if(!l||!l.prod)return; if(ifoCantMal(l,k))return;
+    if(String(l.pu).trim()&&!(pm(l.pu)>0)){ bad(`[data-ifo="pu"][data-k="${k}"]`,"No se entiende el precio."); return }
+    if(!(await ifoIngreso(l,{prov:l.prov,remito:l.remito,oc:l.oc,foto:l.foto})))return;
+    if(await updDoc("mov",l.rid,{hecho:{por:S.user,ts:new Date().toISOString(),prod:l.prod}})){ delete S.ifoPL[k]; toast("Ingresado al stock: "+P[l.prod].n+"."); render() } },
+  async ifopdel(b){ if(needUser())return; const k=b.dataset.k, l=ifoL(k); if(!l)return;
+    if(!dosVeces("ifopdel:"+k,"Si no va al stock (flete, descuento, algo que no se guarda), tocá de nuevo para sacarlo de la lista."))return;
+    if(await updDoc("mov",l.rid,{anul:{por:S.user,ts:new Date().toISOString(),motivo:"No va al stock"}})){ delete S.ifoPL[k]; toast("Sacado de la lista. Queda en Movimientos."); render() } },
   ingx(){S.ing.prod=null;render()},
   ingfrom(b){S.ing.prod=+b.dataset.id;closeSheet();S.view="mas";S.sub="ing";render()},
   async ingsave(){
@@ -2040,10 +2258,10 @@ const A={
     toast(err?n+" subidos, "+err+" no se pudieron subir. Probá de nuevo.":n+" registro(s) subidos. Ya los ve todo el equipo."); render() },
   librosel(b){S.libro=+b.dataset.id;render()},
   async cntq(){ if(needUser())return; const a=$("#cntq-a").value, m=$("#cntq-m").value.trim(); if(a===cntA()){toast("Ya le toca a "+a+".");return}
-    if(await addDoc("mov",{t:"cntq",fecha:today(),a,de:cntA(),motivo:m})){toast("Hoy le toca a "+a+".");render()} },
+    if(await addDoc("mov",{t:"cntq",fecha:cntDia()||today(),a,de:cntA(),motivo:m})){toast("Hoy le toca a "+a+".");render()} },
   async cntsave(){ if(needUser())return; if(!cntPuede()){toast("Hoy el conteo le toca a "+cntA()+".");return} let n=0;
     for(const i of document.querySelectorAll("[data-cnt]")){ const v=i.value.trim(); if(v==="")continue; const c=pq(v), id=+i.dataset.cnt; if(!(c>=0)){toast("Revisá las cantidades.");return}
-      if(await addDoc("mov",{t:"cnt",prod:id,cont:c,sis:C.st[id],fecha:today(),dia:1})) n++ }
+      if(await addDoc("mov",{t:"cnt",prod:id,cont:c,sis:C.st[id],fecha:today(),dia:1,dd:cntDia()||today()})) n++ }
     if(!n){toast("Anotá al menos una cantidad.");return} toast(n+" producto(s) contados."); render() },
   async cntrec(b){ if(needUser())return; if(await updDoc("mov",b.dataset.id,{res:{a:"rec",por:S.user,ts:new Date().toISOString()}})){toast("Recuento pedido: aparece en el conteo del día.");render()} },
   async cntaj(b){ if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.res)return; const d=Math.round((m.cont-m.sis)*100)/100;
@@ -2278,7 +2496,9 @@ const A={
   },
   pick(b){
     const id=+b.dataset.id, ctx=b.dataset.ctx;
-    if(ctx==="cx"){cxAdd(id,1)} else if(ctx==="ing"){S.ing.prod=id} else if(ctx==="ped"){S.ped.prod=id; if(!S.ped.prov&&can("armaoc"))S.ped.prov=provDe(id); if(!S.ped.cant)S.ped.cant=String(Math.max(1,Math.ceil(P[id].cd*DIAS_REPO-C.st[id])))}
+    if(ctx==="uso"){usoAdd(id);return}
+    if(ctx.startsWith("ifo_")){ const l=ifoL(ctx.slice(4)); if(l) ifoSet(l,id,1,"elegido") }
+    else if(ctx==="cx"){cxAdd(id,1)} else if(ctx==="ing"){S.ing.prod=id} else if(ctx==="ped"){S.ped.prod=id; if(!S.ped.prov&&can("armaoc"))S.ped.prov=provDe(id); if(!S.ped.cant)S.ped.cant=String(Math.max(1,Math.ceil(P[id].cd*DIAS_REPO-C.st[id])))}
     render();
   }
 };
@@ -2727,16 +2947,23 @@ document.addEventListener("input",e=>{
     const eq=EQ.find(x=>x[0]==="cirMat"?d.cx==="cirujano":x[0]===d.cx); if(eq){ const mk=eq[2]||"cirMat", nk=eq[2]?eq[0]:"cirujano", v=matDe(nk,mk,t.value.trim()); const el=$("#cx-"+mk); if(v&&el&&!el.value){el.value=v;S.cx[mk]=v} }
     saveCx() }
   else if(d.minq){ S.minQ=t.value; render(); const n=$("#min-q"); if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)} }
+  else if(d.ifo){ if(!d.k){ const s=ifoS(); s[d.ifo]=t.value; if(d.ifo==="prov"){ s.oc=""; for(const l of s.lines) if(!l.prod||l.como==="conocido"){ l.prod=null; l.como=""; ifoMatch(l,s.prov) } render() } }
+    else { const l=ifoL(d.k); if(!l)return; l[d.ifo]=t.value;
+      if(d.ifo==="fac"){ const f=pq(t.value); if(f>0){ l.factor=f; ifoQ(l); for(const x of ["q","pu"]){ const el=document.querySelector(`[data-ifo="${x}"][data-k="${d.k}"]`); if(el)el.value=l[x] } } } } }
   else if(d.ing){ S.ing[d.ing]=t.value }
   else if(d.ped){ S.ped[d.ped]=t.value }
   else if(d.pedchk){ S.ped.esp=t.checked }
   else if(d.fac){ S.fac[d.fac]=t.value; if(/^i_|^total$/.test(d.fac)){ const o=$("#fac-imps"); if(o)o.innerHTML=facImpTxt(S.fac) } }
+  else if(d.uso){ usoS()[d.uso]=t.value }
+  else if(d.usoqty!=null){ const it=usoS().items[+d.usoqty], n=pq(t.value); if(it&&n>0)it.q=n }
   else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pq(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
 document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=modDef(S.cx.esp);saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
+  const ur=e.target.dataset.usor; if(ur){ S.usoR[ur]=e.target.value; render() }
   const lq=e.target.dataset.liq; if(lq){ S.liq[lq]=e.target.value; S.liq.med=null; render() }
   const mf=e.target.dataset.movf; if(mf){ S.movF[mf]=e.target.value; render() }
+  const crs=e.target.dataset.critset; if(crs){ if(!can("control"))return; const pid=+crs; addDoc("mov",{t:"crit",prod:pid,v:e.target.value==="1"}).then(()=>{openSheet(shProd(pid));render()}); return }
   const cs=e.target.dataset.ctrlset; if(cs){ if(!can("ctrl"))return; const pid=+cs; addDoc("mov",{t:"ctrl",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const pp=e.target.dataset.pedprov; if(pp&&e.target.value){ updDoc("mov",pp,{prov:e.target.value}).then(()=>render()) }
   const pc=e.target.dataset.pedcant; if(pc){ const m=S.mov.find(x=>x.id===pc); if(!m||needUser())return; const v=e.target.value.trim(), c=v===""?null:pq(v);

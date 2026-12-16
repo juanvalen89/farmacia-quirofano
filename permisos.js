@@ -4,10 +4,10 @@
 // Es la misma tabla de permisos de public/app.html (PERM): si cambia allá, hay que cambiarla acá.
 "use strict";
 
-const TODOS = ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "pedir", "compra", "admin", "fact", "rep", "kits", "precios", "libro", "ctrl", "control", "verctrl", "min", "anultodo", "caja", "cajaver", "carro"];
+const TODOS = ["cx", "farm", "stock", "ing", "aj", "uso", "ped", "armaoc", "pedir", "compra", "admin", "fact", "rep", "kits", "precios", "libro", "ctrl", "control", "verctrl", "min", "anultodo", "caja", "cajaver", "carro"];
 const PERM = {
-  circ: ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "precios", "libro", "kits", "carro"],
-  circ2: ["cx", "stock", "carro"],   // ven el stock sin precios y sin poder cambiarlo (Juan, 2026-12-16)
+  circ: ["cx", "farm", "stock", "ing", "aj", "uso", "ped", "armaoc", "precios", "libro", "kits", "carro"],
+  circ2: ["cx", "stock", "uso", "carro"],   // ven el stock sin precios y sin poder cambiarlo; "uso" = salida para uso diario (Juan, 2026-12-16)
   adm: ["stock", "admin", "fact", "rep", "precios", "verctrl", "caja", "cajaver"],
   // Farmacia y administración separadas (Juan, 2026-12-16): la jefa de quirófano ya no ve ni carga lo de administración
   // (facturas y pagos a proveedores, lo que se cobra a los médicos). Esa parte queda en prueba, solo para Agustina y Juan.
@@ -28,8 +28,8 @@ const GRUPOS = {
   vencidos: { tipos: ["vencd"], leer: null, escribir: ["admin"] },
   // Padrón de proveedores (CUIT y otros nombres): lo leen todos (eligen proveedor en las órdenes); lo cargan Administración y Compras.
   padron: { tipos: ["prov"], leer: null, escribir: ["admin", "compra"] },
-  // A quién le toca el conteo al azar del día: lo cambian Paula o Juan.
-  conteo: { tipos: ["cntq"], leer: null, escribir: ["control"] },
+  // A quién le toca el recuento al azar y qué medicamento es crítico: lo cambian Paula o Juan.
+  conteo: { tipos: ["cntq", "crit"], leer: null, escribir: ["control"] },
   // Carros de paro (Juan, 2026-12-16): stock aparte que controlan las circulantes, Paula y Juan.
   carros: { tipos: ["carro", "carrox"], leer: null, escribir: ["carro"] },
 };

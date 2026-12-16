@@ -28,6 +28,9 @@ const R = {
   transf: [["fecha", fecha, "fecha"]],
   carro: [["carro", v => v === "1" || v === "2", "carro 1 o 2"], ["nom", txt, "medicamento"], ["cant", v => num(v) && v > 0, "cantidad mayor que 0"], ["venc", fecha, "vencimiento"]],
   carrox: [["ref", txt, "medicamento del carro"], ["motivo", txt, "motivo"]],
+  prodn: [["pid", v => num(v) && v > 0, "número de producto"], ["n", txt, "nombre del producto"]],
+  palias: [["prod", num, "producto"], ["de", txt, "texto de la factura"]],
+  ingpend: [["desc", txt, "texto de la factura"]],
 };
 
 // Devuelve la lista de problemas (vacía si está bien). completo = registro entero (set/create); si no, solo los campos que vienen.
