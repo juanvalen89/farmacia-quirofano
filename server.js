@@ -730,6 +730,15 @@ async function handle(req, res) {
       if (acc === "desactivar") await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
       await log(acc); return send(res, 200, { ok: true });
     }
+    // Cambiar el perfil (2026-12-16: un usuario creado con el perfil equivocado no tenía cómo corregirse). Cierra sus sesiones
+    // para que entre de nuevo con los permisos nuevos. Juan no se cambia a sí mismo.
+    if (acc === "rol") {
+      if (!ROLES.has(b.rol)) return send(res, 400, { error: "Perfil inválido." });
+      if (nombre === "Juan") return send(res, 400, { error: "El perfil de Juan no se cambia." });
+      await pool.query("UPDATE usuarios SET rol = $2 WHERE nombre = $1", [nombre, b.rol]);
+      await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
+      await log("cambiar-perfil", { antes: ex.rows[0].rol, rol: b.rol }); return send(res, 200, { ok: true });
+    }
     if (acc === "cerrar") { await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]); await log("cerrar-sesiones"); return send(res, 200, { ok: true }); }
     return send(res, 400, { error: "Acción inválida." });
   }

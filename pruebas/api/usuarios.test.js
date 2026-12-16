@@ -90,3 +90,13 @@ test("apagar la clave del equipo deja entrar solo con usuario propio (y se puede
   }
   assert.equal((await req("/api/docs", { cookie: C })).status, 200);
 });
+
+test("cambiar el perfil de un usuario: queda guardado, cierra su sesión y no se puede con Juan", async () => {
+  const u = await nuevo("circ2");
+  const e = await entrar(u.nombre, u.clave); assert.ok(e.cookie);
+  assert.equal((await adm({ accion: "rol", nombre: u.nombre, rol: "circ" })).status, 200);
+  const l = (await req("/api/dir/usuarios", { cookie: CD })).data.usuarios.find(x => x.nombre === u.nombre);
+  assert.equal(l.rol, "circ"); assert.equal(l.sesiones, 0);
+  assert.equal((await adm({ accion: "rol", nombre: u.nombre, rol: "xx" })).status, 400);
+  assert.equal((await adm({ accion: "rol", nombre: "Juan", rol: "circ" })).status, 400);
+});
