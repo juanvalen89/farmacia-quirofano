@@ -2537,7 +2537,9 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{
   const t=e.target, d=t.dataset;
   if(d.picker){ const q=norm(t.value.trim()); const r=$("#res-"+d.picker);
-    r.innerHTML=q.length<2?"":(PL.filter(p=>kmatch(p,q)||(C.codOf[p.id]||"").startsWith(q)).slice(0,8).map(p=>`<button class="row" data-a="pick" data-ctx="${d.picker}" data-id="${p.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">${RUBRO[p.r]}${can("precios")?" · "+money(C.pr[p.id]):""}</span></span><span class="q">${num(C.st[p.id])}</span></button>`).join("")||`<div class="empty">Sin coincidencias.</div>`) }
+    /* antes mostraba solo 8 resultados y no aparecían todos los guantes (Brenda, 2026-12-16): ahora hasta 40 y avisa si hay más */
+    const all=q.length<2?[]:PL.filter(p=>kmatch(p,q)||(C.codOf[p.id]||"").startsWith(q)), MAXR=40;
+    r.innerHTML=q.length<2?"":(all.slice(0,MAXR).map(p=>`<button class="row" data-a="pick" data-ctx="${d.picker}" data-id="${p.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">${RUBRO[p.r]}${can("precios")?" · "+money(C.pr[p.id]):""}</span></span><span class="q">${num(C.st[p.id])}</span></button>`).join("")+(all.length>MAXR?`<div class="empty">Hay ${all.length-MAXR} más. Escribí más letras para achicar la búsqueda.</div>`:"")||`<div class="empty">Sin coincidencias.</div>`) }
   else if(d.stockq){ S.qStock=t.value; const q=norm(t.value.trim()),f=S.fStock; $("#stock-list").innerHTML=stockList(PL.filter(p=>(!q||kmatch(p,q)||(C.codOf[p.id]||"").startsWith(q))&&(f==="todos"||f===p.r||estado(p)[0]===f))) }
   else if(d.cx){ S.cx[d.cx]=t.value;
     if(d.cx==="cirujano"){ const s=$("#cx-cir-sim"); if(s)s.innerHTML=cirSim(t.value) }
