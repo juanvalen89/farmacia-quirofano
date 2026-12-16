@@ -526,7 +526,7 @@ function render(){
     if(!$("#sheet").hidden && sheetFn && ![...$("#sheet").querySelectorAll("input")].some(i=>i.value!==i.defaultValue)) openSheet(sheetFn,true); return }
   renderTabs();
   if(window.FQ_BADGE) window.FQ_BADGE(); else $("#modo").textContent = S.mode==="wait"?"Conectando…":S.mode==="db"?"Datos compartidos":"Datos guardados solo en este dispositivo";
-  $("#userchip").textContent = S.user||"Elegir usuario"; $("#userchip").setAttribute("aria-label",YO?"Usuario: "+S.user+". Tocá para salir":S.user?"Usuario: "+S.user+". Tocá para cambiar":"Elegir usuario");
+  $("#userchip").textContent = S.user||"Elegir usuario"; $("#userchip").setAttribute("aria-label",YO?"Usuario: "+S.user+". Tocá para cerrar sesión":S.user?"Usuario: "+S.user+". Tocá para cambiar o cerrar sesión":"Elegir usuario");
   if(!S.user){ $("#main").innerHTML=vLogin(); return }
   if((S.cx.paso==="ent"||S.cx.paso==="cce")&&!can("farm")){S.cx=nuevoCx()}
   if(!tabOk(S.view)){S.view=TABS.find(t=>tabOk(t[0]))[0];S.sub=null}
@@ -1646,10 +1646,16 @@ function shFac(id){ return ()=>{
   <div class="card form"><label class="f full">Motivo para anular la factura<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${f.id}">Anular factura</button></div></div>`;
 }}
 function shYo(){ return `<div class="hd"><h2>${esc(S.user)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div>
-  <div class="card"><p class="note">Entraste con tu usuario y tu clave. Todo lo que cargás queda a tu nombre. Si este celular no es tuyo, salí al terminar.</p><div class="btns"><a class="btn danger" href="/salir">Salir</a></div></div>` }
-function shUser(){ return `<div class="hd"><h2>Cambiar de usuario</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
+  <div class="card"><p class="note">Entraste con tu usuario y tu clave. Todo lo que cargás queda a tu nombre. Si este celular no es tuyo, cerrá la sesión al terminar.</p>${salirPend()}<div class="btns"><button class="btn danger" data-a="cerrarses">Cerrar sesión</button></div></div>` }
+/* Cerrar sesión (pedido de Juan 2026-12-16): al tocar el nombre arriba, tanto con usuario propio como con la clave común.
+   Borra la cookie en el servidor (/salir) y el usuario elegido en este dispositivo. Avisa si quedan cambios sin enviar. */
+function pendSalir(){ try{ const x=JSON.parse(localStorage.getItem("fqs_pend")||"[]"); return Array.isArray(x)?x.length:0 }catch(e){ return 0 } }
+function salirPend(){ const n=pendSalir(); return n?`<p class="note" style="color:var(--crit)">Hay ${n} ${n===1?"cambio":"cambios"} sin enviar porque no hay conexión. Esperá a tener wifi antes de cerrar la sesión, o se mandarán con el próximo usuario que entre en este dispositivo.</p>`:"" }
+function shUser(){ return `<div class="hd"><h2>Usuario</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
+  <div class="card">${salirPend()}<div class="btns"><button class="btn danger" data-a="cerrarses">Cerrar sesión</button></div><p class="note">Sale de la aplicación en este dispositivo. Para volver a entrar hace falta la clave.</p></div>
+  <p class="note">Para cambiar de usuario, tocá otro nombre:</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span>${u.n===S.user?'<span class="pill ok">Actual</span>':'<span class="q">›</span>'}</button>`).join("")}</div>
-  <p class="note">Cada registro queda con el usuario que lo hizo. Por ahora se entra sin clave.</p>` }
+  <p class="note">Cada registro queda con el usuario que lo hizo.</p>` }
 function shKit(){ return `<div class="hd"><h2>Guardar como kit</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
   <div class="card form"><label class="f full">Nombre del kit<input id="k-name" placeholder="Ej.: Blefaroplastia"></label><div class="full"><button class="btn pri" data-a="kitok">Guardar kit</button></div><p class="note full">Se guarda con los ${S.cx.items.length} insumos de la lista, para ${esc(S.cx.esp)}.</p></div>` }
 
@@ -1721,6 +1727,7 @@ const A={
     if(j.clave) openSheet(()=>`<div class="hd"><h2>Clave de ${esc(body.nombre)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div><div class="card"><p class="note">Anotala y pasásela a ${esc(body.nombre)} en persona. No se vuelve a mostrar: si se pierde, se genera otra.</p><p style="font-size:28px;font-weight:700;letter-spacing:2px;margin:12px 0">${esc(j.clave)}</p><p class="note">Entra en ${esc(location.origin)} con el usuario <b>${esc(body.nombre)}</b> y esta clave.</p></div>`);
     else toast("Listo.");
     A.usrcarga() },
+  cerrarses(){ try{localStorage.removeItem("fq_user")}catch(e){} location.href="/salir" }, // si hay cambios sin enviar, el navegador pregunta antes de salir (shim.js)
   userpick(b){S.user=b.dataset.n;ls("fq_user",S.user);closeSheet();S.view="inicio";S.sub=null;S.pedTab="lista";S.cta={med:null};render();toast("Entraste como "+S.user+".")},
   close(){closeSheet()},
   rctodo(){ for(const i of document.querySelectorAll("[data-rcq]")) i.value=i.dataset.rcq },
