@@ -1,5 +1,5 @@
 // E2E: carros de paro (pedido de Juan, 2026-12-16). Stock aparte del de farmacia, con aviso en Inicio cuando un medicamento
-// vence en 60 días o menos; renovar deja el anterior en el historial; sacar pide motivo. Solo escriben quienes tienen "carro".
+// vence en 30 días o menos; renovar deja el anterior en el historial; sacar pide motivo. Solo escriben quienes tienen "carro".
 "use strict";
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
