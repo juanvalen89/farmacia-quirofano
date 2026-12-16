@@ -7,7 +7,7 @@
 const TODOS = ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "pedir", "compra", "admin", "fact", "rep", "kits", "precios", "libro", "ctrl", "control", "verctrl", "min", "anultodo", "caja", "cajaver"];
 const PERM = {
   circ: ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "precios", "libro", "kits"],
-  circ2: ["cx"],
+  circ2: ["cx", "stock"],   // ven el stock sin precios y sin poder cambiarlo (Juan, 2026-12-16)
   adm: ["stock", "admin", "fact", "rep", "precios", "verctrl", "caja", "cajaver"],
   // Farmacia y administración separadas (Juan, 2026-12-16): la jefa de quirófano ya no ve ni carga lo de administración
   // (facturas y pagos a proveedores, lo que se cobra a los médicos). Esa parte queda en prueba, solo para Agustina y Juan.
