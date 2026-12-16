@@ -79,11 +79,20 @@
     return r.json();
   }
 
+  // Auditoría de uso: marca el minuto como "en uso" solo si la app está en pantalla, con el usuario elegido (clave común).
+  let usoPrimera = true;
+  function usoQ() {
+    if (!usoPrimera || document.hidden) return "";
+    usoPrimera = false;
+    let u = ""; try { u = JSON.parse(localStorage.getItem("fq_user") || "null") || ""; } catch (e) {}
+    return "&vis=1" + (u ? "&u=" + encodeURIComponent(u) : "");
+  }
   async function pull() {
+    usoPrimera = true;
     try {
       let more = true, changed = false;
       while (more) {
-        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : "&pv=" + encodeURIComponent(pv)));
+        const r = await api(BASE + "/api/docs?since=" + encodeURIComponent(seq) + (MED ? "&nk=" + encodeURIComponent(nk || "") : "&pv=" + encodeURIComponent(pv) + usoQ()));
         // La base se restauró desde una copia: se descarta lo leído y se vuelve a leer todo (lo pendiente de enviar se conserva).
         // También si cambió el perfil que lee (otro usuario en este celular o permisos nuevos): se vuelve a leer lo que le corresponde.
         if (r.reset) { cache = {}; seq = "0"; if (r.pv != null) pv = r.pv; changed = true; more = true; continue; }

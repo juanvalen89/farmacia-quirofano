@@ -70,3 +70,11 @@ Con la clave común el servidor no sabe quién es y deja todo como antes: estas 
 ## Restaurar una copia
 
 Después de restaurar la base desde un backup, los celulares se dan cuenta solos (ya habían leído números de secuencia más altos que los de la copia) y vuelven a leer todo. Lo que tenían pendiente de enviar se conserva.
+
+## Auditoría de uso
+
+Más › Equipo › **Uso de la app** (la ven Administración y Dirección, incluido "Directores (solo ver)"): por persona, tiempo con la app abierta, días y horario habitual, registros cargados, cirugías (entregó, cargó lo usado, cerró, o figura como "Circuló"), tiempo para cerrar una cirugía y errores (cirugías cerradas con diferencias, devoluciones corregidas, registros propios anulados, conteos distintos del sistema, datos marcados o rechazados por el servidor). Se baja a Excel.
+
+- El tiempo de uso sale de la tabla `uso`: un renglón por persona y minuto en que el celular leyó datos con la app en pantalla. Se mide desde que se publicó esta versión. Con la clave común el nombre es el que se eligió de la lista (se marca como no verificado).
+- El horario y las escrituras salen de `doc_history`, así que también hay datos de antes. Servidor: `GET /api/uso?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
+

@@ -85,6 +85,11 @@ async function migrate() {
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS antes jsonb;
     ALTER TABLE blobs ADD COLUMN IF NOT EXISTS dueno text;
     CREATE INDEX IF NOT EXISTS blobs_dueno_dia ON blobs (dueno, created_at);
+    -- Auditoría de uso (pedido de Juan, 2026-12-16): un renglón por persona y por minuto con la app abierta en pantalla.
+    -- comun = entró con la clave del equipo y el nombre es el que eligió de la lista (no está verificado).
+    CREATE TABLE IF NOT EXISTS uso (nombre text NOT NULL, min timestamptz NOT NULL, comun boolean NOT NULL DEFAULT false, PRIMARY KEY (nombre, min));
+    CREATE INDEX IF NOT EXISTS uso_min ON uso (min);
+    CREATE INDEX IF NOT EXISTS doc_history_at ON doc_history (at);
   `);
   // Los usuarios que ya existían en la app (y las circulantes con usuario propio, pedido de Juan 2026-12-16), sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
   for (const [n, r] of USUARIOS_INICIALES) await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [n, r]);
@@ -171,6 +176,40 @@ async function quien(req) {
   return null;
 }
 const quienTxt = w => w && w.nombre ? w.nombre : "clave común";
+
+/* ---------- auditoría de uso (Juan, 2026-12-16) ----------
+   El celular lee cada 5 s solo mientras la app está en pantalla: cada lectura marca ese minuto como "en uso" para esa persona.
+   Se guarda un renglón por minuto (no por lectura) y se recuerda el último en memoria para no escribir de más. */
+const USO_ULT = new Map();
+function registrarUso(yo, url) {
+  let n = yo.nombre, comun = false;
+  if (!n) { comun = true; n = String(url.searchParams.get("u") || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80) || "Sin elegir usuario"; }
+  const min = Math.floor(Date.now() / 60000) * 60000, k = n + "|" + comun;
+  if (USO_ULT.get(k) === min) return;
+  USO_ULT.set(k, min);
+  if (USO_ULT.size > 500) USO_ULT.clear();
+  pool.query("INSERT INTO uso (nombre, min, comun) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [n, new Date(min), comun]).catch(e => console.error("uso:", e.message));
+}
+const TZ_AR = "America/Argentina/Buenos_Aires";
+// Quién hizo cada escritura del historial: el usuario propio; con la clave común, la firma que trae el registro.
+const QUIEN_HIST = `CASE WHEN usuario IS NOT NULL AND usuario <> 'clave común' THEN usuario
+  ELSE COALESCE(body->>'por', body->'cierre'->>'por', body->'cons'->>'por', body->'anul'->>'por', body->'data'->>'por', 'Sin identificar') END`;
+async function datosUso(desde, hasta) {
+  const rango = c => c + " >= ($1::date::timestamp AT TIME ZONE '" + TZ_AR + "') AND " + c + " < (($2::date + 1)::timestamp AT TIME ZONE '" + TZ_AR + "')";
+  const loc = c => "(" + c + " AT TIME ZONE '" + TZ_AR + "')";
+  const q = (sql) => pool.query(sql, [desde, hasta]).then(r => r.rows);
+  const [min, esc, ent, val, rech] = await Promise.all([
+    q(`SELECT nombre AS n, bool_or(comun) AS c, to_char(${loc("min")}, 'YYYY-MM-DD') AS d, extract(hour FROM ${loc("min")})::int AS h, count(*)::int AS m
+       FROM uso WHERE ${rango("min")} GROUP BY 1, 3, 4`),
+    q(`SELECT ${QUIEN_HIST} AS n, to_char(${loc("at")}, 'YYYY-MM-DD') AS d, extract(hour FROM ${loc("at")})::int AS h, count(*)::int AS e
+       FROM doc_history WHERE col IN ('mov', 'kits') AND ${rango("at")} GROUP BY 1, 2, 3`),
+    q(`SELECT id AS n, count(*)::int AS e FROM doc_history WHERE col = 'usuario' AND op = 'entrada' AND ${rango("at")} GROUP BY 1`),
+    q(`SELECT ${QUIEN_HIST.replace("body->'data'->>'por'", "(SELECT d.data->>'por' FROM docs d WHERE d.col = 'mov' AND d.id = doc_history.id)")} AS n, count(*)::int AS e FROM doc_history WHERE col = 'validacion' AND ${rango("at")} GROUP BY 1`),
+    q(`SELECT ${QUIEN_HIST} AS n, count(*)::int AS e FROM doc_history WHERE col = 'rechazo' AND ${rango("at")} GROUP BY 1`),
+  ]);
+  const desdeUso = (await pool.query("SELECT to_char(min(" + loc("min") + "), 'YYYY-MM-DD') AS d FROM uso")).rows[0].d;
+  return { desde, hasta, desdeUso, min, esc, ent, val, rech };
+}
 
 /* ---------- lectura de facturas con IA ---------- */
 let JSQR;
@@ -470,6 +509,7 @@ async function handle(req, res) {
 
   // Lectura: todos los documentos cambiados después de "since" (número de secuencia).
   if (p === "/api/docs" && req.method === "GET") {
+    if (url.searchParams.get("vis") === "1") registrarUso(yo, url);
     const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
     if (await seqAtras(since)) return send(res, 200, { reset: true, seq: "0", docs: [] });
     // Cada perfil recibe solo lo que puede ver (E1-2): las circulantes no reciben caja, sueldos ni cuentas de médicos.
@@ -571,6 +611,17 @@ async function handle(req, res) {
   }
 
   // Registro que el servidor rechazó: el celular lo aparta y lo manda acá para que quede en el historial y no se pierda (DAT-04).
+  // Auditoría de uso: la ven Administración y Dirección (Juan, 2026-12-16). Con la clave común la app decide quién la ve.
+  if (p === "/api/uso" && req.method === "GET") {
+    if (!(yo.comun || ["adm", "dir", "dirv"].includes(yo.rol))) return send(res, 403, { error: "permiso" });
+    const F = /^\d{4}-\d{2}-\d{2}$/, hoy = new Date().toLocaleDateString("en-CA", { timeZone: TZ_AR });
+    let hasta = url.searchParams.get("hasta"), desde = url.searchParams.get("desde");
+    if (!F.test(hasta || "")) hasta = hoy;
+    if (!F.test(desde || "")) desde = new Date(Date.parse(hasta) - 29 * 864e5).toISOString().slice(0, 10);
+    if (desde > hasta || Date.parse(hasta) - Date.parse(desde) > 400 * 864e5) return send(res, 400, { error: "fechas" });
+    return send(res, 200, await datosUso(desde, hasta));
+  }
+
   if (p === "/api/rechazo" && req.method === "POST") {
     const b = await jsonBody(req, 1e5);
     const st = Number(b.status) || 0, o = b.op && typeof b.op === "object" ? b.op : {};
