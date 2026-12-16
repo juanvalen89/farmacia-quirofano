@@ -250,16 +250,51 @@ const FAC_PROMPT = `Leé este comprobante de compra argentino (de un proveedor d
 - Si la factura no discrimina el IVA (por ejemplo B o C), dejá netos, IVA y percepciones en 0 y poné solo el total.
 - Si no se lee un dato, dejalo vacío o en 0 y explicalo en "dudas". No inventes.
 - Revisá que neto + IVA + exento + percepciones + otros sumen el total; si no cierra, decilo en "dudas".`;
-async function leerFactura(buf, mt) {
+// Renglones de la factura o remito, para cargar el ingreso de mercadería desde la foto (pedido de Juan, 2026-12-16).
+const ITEMS_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: ["es_comprobante", "tipo", "proveedor", "cuit", "punto_venta", "numero", "fecha", "precios_con_iva", "items", "dudas"],
+  properties: {
+    es_comprobante: { type: "boolean", description: "true si es una factura, remito, nota de crédito o nota de débito" },
+    tipo: { type: "string", enum: ["Factura", "Remito", "Nota de crédito", "Nota de débito", "Otro"] },
+    proveedor: FAC_SCHEMA.properties.proveedor, cuit: FAC_SCHEMA.properties.cuit,
+    punto_venta: FAC_SCHEMA.properties.punto_venta, numero: FAC_SCHEMA.properties.numero, fecha: FAC_SCHEMA.properties.fecha,
+    precios_con_iva: { type: "boolean", description: "true si los precios unitarios de los renglones ya incluyen IVA (típico de factura B o C); false si son netos (factura A)" },
+    items: {
+      type: "array", description: "Un elemento por renglón de producto, en el orden de la factura. No incluir subtotales, impuestos, fletes ni descuentos generales.",
+      items: {
+        type: "object", additionalProperties: false,
+        required: ["descripcion", "codigo", "cantidad", "precio_unitario", "iva", "lote", "vencimiento"],
+        properties: {
+          descripcion: { type: "string", description: "Descripción del producto tal como figura, completa (marca, medida, presentación)" },
+          codigo: { type: "string", description: "Código del producto del proveedor o código de barras, si figura; vacío si no" },
+          cantidad: { type: "number", description: "Cantidad facturada, en la unidad de la factura (cajas, unidades, etc.)" },
+          precio_unitario: { type: "number", description: "Precio unitario después de bonificaciones del renglón; 0 si no figura (por ejemplo en un remito)" },
+          iva: { type: "number", description: "Alícuota de IVA del renglón (21, 10.5, 0); si no figura, 0" },
+          lote: { type: "string", description: "Lote, si figura; vacío si no" },
+          vencimiento: { type: "string", description: "Vencimiento del lote AAAA-MM-DD (si solo hay mes y año, usar el último día del mes); vacío si no figura" },
+        },
+      },
+    },
+    dudas: FAC_SCHEMA.properties.dudas,
+  },
+};
+const ITEMS_PROMPT = `Leé este comprobante de compra argentino (factura o remito de un proveedor de insumos y medicamentos de una clínica) y devolvé el detalle de los productos.
+- Los datos del proveedor son los del EMISOR (arriba, junto a la letra). No uses los del cliente (la clínica).
+- Un renglón por producto, con la descripción completa tal como figura. No los agrupes ni los renombres.
+- Números sin separador de miles y con punto decimal (por ejemplo 123456.78).
+- Si un mismo producto viene con dos lotes distintos, poné un renglón por lote con su cantidad.
+- Si algo no se lee bien, dejalo vacío o en 0 y explicalo en "dudas". No inventes.`;
+async function leerFactura(buf, mt, items) {
   const src = { type: "base64", media_type: mt, data: buf.toString("base64") };
   const r = await IA.beta.messages.create({
     model: FAC_MODELO,
-    max_tokens: 8000,
+    max_tokens: items ? 16000 : 8000,
     // Si el modelo rechaza el pedido, la API lo reintenta sola con otro modelo.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "medium", format: { type: "json_schema", schema: FAC_SCHEMA } },
-    messages: [{ role: "user", content: [mt === "application/pdf" ? { type: "document", source: src } : { type: "image", source: src }, { type: "text", text: FAC_PROMPT }] }],
+    output_config: { effort: "medium", format: { type: "json_schema", schema: items ? ITEMS_SCHEMA : FAC_SCHEMA } },
+    messages: [{ role: "user", content: [mt === "application/pdf" ? { type: "document", source: src } : { type: "image", source: src }, { type: "text", text: items ? ITEMS_PROMPT : FAC_PROMPT }] }],
   });
   if (r.stop_reason === "refusal") throw new Error("rechazo");
   const txt = r.content.filter(b => b.type === "text").map(b => b.text).join("");
@@ -636,7 +671,7 @@ async function handle(req, res) {
     const ctype = String(req.headers["content-type"] || "").split(";")[0].trim();
     const pdf = ctype === "application/pdf" && buf.subarray(0, 5).toString() === "%PDF-";
     if (!pdf && !FAC_IMG.has(ctype)) return send(res, 415, { error: "tipo" });
-    try { return send(res, 200, await leerFactura(buf, pdf ? "application/pdf" : ctype)); }
+    try { return send(res, 200, await leerFactura(buf, pdf ? "application/pdf" : ctype, url.searchParams.get("detalle") === "1")); }
     catch (e) { console.error("factura", e.status || "", e.message); return send(res, 502, { error: e.message === "rechazo" ? "rechazo" : "ia" }); }
   }
 
