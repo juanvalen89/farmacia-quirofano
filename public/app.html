@@ -412,11 +412,12 @@ function computeRaw(){
   }
   const ctrl={...CTRL0}, libro={}, cod={}, codOf={}, iva={}, mins={}, minBy={};
   for(const m of ms){ if(m.anul)continue; if(m.t==="cod"){ if(codOf[m.prod])delete cod[codOf[m.prod]]; codOf[m.prod]=m.cod; if(m.cod)cod[m.cod]=m.prod } else if(m.t==="iva"){ iva[m.prod]=m.v } }
+  const crit={}; for(const m of ms){ if(!m.anul&&m.t==="crit") crit[m.prod]=!!m.v }
   for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ if(m.v)ctrl[m.prod]=m.v; else delete ctrl[m.prod] } else if(m.t==="libro"){ libro[m.prod]=m.hasta } else if(m.t==="min"){ for(const k in m.mins||{}){ if(m.mins[k]===""||m.mins[k]==null){delete mins[k];delete minBy[k]} else {mins[k]=+m.mins[k];minBy[k]=m} } } }
   const modpr={}; for(const m of [...S.mov].filter(m=>m.t==="modpr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) modpr[m.esp+":"+m.mod]=m.precio;
   const ivp=[...S.mov].filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), vd=[...S.mov].filter(m=>m.t==="vencd"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), smg=[...S.mov].filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), fus=[...S.mov].filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop();
   for(const k in prH) prH[k].sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);
-  C={st,pr,prF,prH,lots,movs,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
+  C={st,pr,prF,prH,lots,movs,crit,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
 }
 /* Mínimo vigente: el aprobado por Paula o Juan; si no hay, el automático de siempre (10 días hábiles de consumo). */
 function minAprob(id){return C.mins&&C.mins[id]!==undefined}
@@ -653,7 +654,7 @@ function vInicio(){
     (can("armaoc")||can("ped"))&&nAuto?fila('data-a="pedtab" data-t="lista" data-go="1"',"Quedaron por debajo del mínimo","ya están en la lista de compras: falta armar la orden",nAuto):"",
     can("farm")&&(n=>n?fila('data-a="go" data-v="mas" data-s="devol"',"Devoluciones con diferencia","corregir lo que volvió o darlas por revisadas",n):"")(difsPend().length),
     nDif?fila('data-a="go" data-v="mas" data-s="control"',"Diferencias de conteo para revisar","",nDif):"",
-    nCont?fila('data-a="go" data-v="mas" data-s="conteo"',"Conteo al azar",cntA()===S.user?"hoy te toca a vos · productos sin contar":"hoy le toca a "+esc(cntA())+" · productos sin contar",nCont):"",
+    nCont?fila('data-a="go" data-v="mas" data-s="conteo"',"Recuento al azar "+(()=>{const d=cntDia();return d===today()?"hoy":"del "+fdate(d)})(),cntA()===S.user?"te toca a vos · sin contar":"le toca a "+esc(cntA())+" · sin contar",nCont):"",
     ven.length?fila('data-a="go" data-v="mas" data-s="venc"',"Lotes que vencen en 60 días","",ven.length):""].filter(Boolean);
   const admDir=verVencidos();
   return `
@@ -682,7 +683,8 @@ function movTxt(m){
   if(m.t==="oc") return [m.nro+" · "+(m.prov||""), (m.lines||[]).length+" productos · "+ocEstado(m)[1], money(ocTotal(m))];
   if(m.t==="xubio") return ["Enviada a Xubio · "+(m.prov||""), "factura "+(m.nro||"")+(m.provNuevo?" · se creó el proveedor":""), money(m.total)];
   if(m.t==="fac") return ["Factura "+(m.nro||"s/n")+" · "+(m.prov||""), m.oc?"de "+(ocById(m.oc)?.nro||"orden"):"sin orden asociada", money(m.total)];
-  if(m.t==="cntq") return ["Conteo al azar · cambio de turno", fdate(m.fecha)+": le tocaba a "+(m.de||"?")+", pasó a "+(m.a||"?")+(m.motivo?" · "+m.motivo:""), ""];
+  if(m.t==="crit") return ["Recuento al azar · "+(P[m.prod]?.n||"?"), m.v?"Marcado como crítico":"Marcado como no crítico", ""];
+  if(m.t==="cntq") return ["Recuento al azar · cambio de turno", fdate(m.fecha)+": le tocaba a "+(m.de||"?")+", pasó a "+(m.a||"?")+(m.motivo?" · "+m.motivo:""), ""];
   if(m.t==="cnt") return ["Conteo · "+(P[m.prod]?.n||"?"), "contó "+num(m.cont)+(can("control")?" · el sistema decía "+num(m.sis):"")+(m.res?.a==="aj"?" · stock ajustado":m.res?.a==="rec"?" · se pidió recuento":""), can("control")&&m.cont!==m.sis?(m.cont>m.sis?"+":"")+num(m.cont-m.sis):""];
   if(m.t==="cod") return ["Código de barras · "+(P[m.prod]?.n||"?"), m.cod||"quitado", ""];
   if(m.t==="iva") return ["Alícuota de IVA · "+(P[m.prod]?.n||"?"), m.v===""?"sin definir":m.v+" %", ""];
@@ -722,7 +724,7 @@ function cxAbiertas(){return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado&&m.es
 function vCxLista(){
   const ab=cxAbiertas();
   const nc=CONTEO_CIEGO&&cntA()===S.user?conteoHoy().filter(x=>!x.hecho).length:0;
-  return `${nc?`<div class="sec"><div class="banner">Hoy te toca el conteo al azar: ${nc} producto(s) para contar. <div class="btns"><button class="btn sm pri" data-a="go" data-v="cx" data-s="conteo">Contar ahora</button></div></div></div>`:""}<div class="sec"><h2>Cirugías</h2>
+  return `${nc?`<div class="sec"><div class="banner">Te toca el recuento al azar ${(()=>{const d=cntDia();return d===today()?"hoy":"del "+fdate(d)})()}: ${nc} producto(s) para contar. <div class="btns"><button class="btn sm pri" data-a="go" data-v="cx" data-s="conteo">Contar ahora</button></div></div></div>`:""}<div class="sec"><h2>Cirugías</h2>
   <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button><button class="btn" data-a="ccent">Entregar canasto compartido</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button></div>
   <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó.</p></div>
   ${(cc=>cc.length?`<div class="sec"><h3>Canastos compartidos abiertos (${cc.length})</h3><div class="list">${cc.map(m=>{const h=ccHijas(m.id), md=[...new Set(h.map(x=>x.cirujano))];
@@ -991,7 +993,7 @@ function vFacturas(){
 function vMas(){
   const s=S.sub;
   if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal();
-  const it=[["conteo","Conteo al azar del día","8 productos por día, elegidos al azar, sobre todo medicación y lo más caro. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
+  const it=[["conteo","Recuento al azar","Dos veces por semana, en días sorteados: 2 medicamentos críticos y 1 no crítico. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Libro de psicotrópicos","Una línea por paciente con saldo por droga, para pasar al libro oficial"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
   // Más en bandas por tema (auditoría 2026-12-11). Lo que ve solo Juan va aparte, abajo (pedido de Juan, 2026-12-10).
   const fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q" aria-hidden="true">›</span></button>`;
   const GR=[["Farmacia del día",["ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
@@ -1067,7 +1069,7 @@ const TIPOS={cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del es
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
 /* Sueldos, caja y cuentas de médicos solo los ve quien tiene permiso de ver la caja (auditoría UX-01). */
-const MOV_OPER=new Set(["difrev","cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod","cntq"]);
+const MOV_OPER=new Set(["difrev","cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod","cntq","crit"]);
 function movVer(m){ if(can("cajaver")) return true; return MOV_OPER.has(m.t)||(can("admin")&&["fac","pago"].includes(m.t)) }
 function vMov(){
   const F=S.movF, all=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
@@ -1460,39 +1462,45 @@ function vRep(){
 }
 /* ---------- control de stock ---------- */
 const CONTEO_CIEGO=true; /* Juan 2026-12-16: conteo al azar activado, con más peso a medicación y a lo caro */
-const N_CONTEO=8, CNT_PESO={med:3,ctrl:2,top10:6,top30:3,reciente:0.2};
+/* Juan 2026-12-16 (2.ª versión): 2 recuentos por semana, en días hábiles sorteados; cada uno con 2 medicamentos críticos y 1 no crítico. */
+const N_CRIT=2, N_NOCRIT=1, N_CONTEO=N_CRIT+N_NOCRIT, CNT_POR_SEM=2;
 function rnd(seed){let h=2166136261;for(const c of seed){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
 function ultCnt(){const u={};for(const m of [...vivos("cnt")].sort((a,b)=>a.ts<b.ts?-1:1))u[m.prod]=m;return u}
-/* Peso de cada producto en el sorteo: medicación x3, controlados x2 más, el 10 % de costo unitario más alto x6 y el 20 % siguiente x3; contado en los 14 días anteriores x0,2. */
-function pesoCnt(d){
-  const cand=PL.filter(p=>C.st[p.id]>0||p.cd>0), orden=[...cand].sort((a,b)=>(C.pr[b.id]||0)-(C.pr[a.id]||0)), rk={};
-  orden.forEach((p,i)=>rk[p.id]=i/Math.max(1,orden.length));
-  const desde=new Date(new Date(d)-14*864e5).toISOString().slice(0,10), rec=new Set(vivos("cnt").filter(m=>m.fecha>=desde&&m.fecha<d).map(m=>m.prod)), w={};
-  for(const p of cand){ let x=1; if(p.r==="M")x*=CNT_PESO.med; if(C.ctrl[p.id])x*=CNT_PESO.ctrl; if(C.pr[p.id]>0){ if(rk[p.id]<0.1)x*=CNT_PESO.top10; else if(rk[p.id]<0.3)x*=CNT_PESO.top30 } if(rec.has(p.id))x*=CNT_PESO.reciente; w[p.id]=x }
-  return w;
-}
+const isoD=t=>new Date(t).toISOString().slice(0,10);
+/* Los 2 días de recuento de la semana de d (lunes a viernes), sorteados por semana. */
+function cntDias(d){const t=new Date(d+"T12:00:00Z"), lun=isoD(t-((t.getUTCDay()+6)%7)*864e5), r=rnd("sem|"+lun), l=[0,1,2,3,4];
+  for(let i=l.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[l[i],l[j]]=[l[j],l[i]]} return l.slice(0,CNT_POR_SEM).sort().map(k=>isoD(new Date(lun+"T12:00:00Z").getTime()+k*864e5))}
+/* Día de recuento vigente: el último de esta semana que ya llegó (si no se hizo, sigue pendiente hasta el próximo). */
+function cntDia(d){d=d||today();return cntDias(d).filter(x=>x<=d).pop()||null}
+/* Medicamento crítico: lo marcan Paula o Juan en la ficha. Sin marca: controlados y el 20 % de la medicación de costo unitario más alto (supuesto). */
+function critDef(){const med=PL.filter(p=>p.r==="M"&&C.pr[p.id]>0).sort((a,b)=>C.pr[b.id]-C.pr[a.id]);return new Set(med.slice(0,Math.ceil(med.length*0.2)).map(p=>p.id))}
+function esCrit(id,def){if(C.crit[id]!=null)return C.crit[id]; if(C.ctrl[id])return true; return (def||critDef()).has(id)}
 function conteoHoy(){
-  const d=today(), w=pesoCnt(d), u=ultCnt();
-  /* sorteo ponderado sin reposición: cada producto tiene su propio número del día, así la lista no cambia si cambia otro producto */
-  const pick=Object.keys(w).map(Number).map(id=>({id,k:Math.log(rnd(d+"|"+id)()||1e-12)/w[id]})).sort((a,b)=>b.k-a.k).slice(0,N_CONTEO).map(x=>x.id);
-  for(const id in u) if(u[id].fecha===d&&u[id].res?.a!=="rec"&&!pick.includes(+id)&&u[id].dia) pick.push(+id);
+  const dd=cntDia(), u=ultCnt(), pick=[];
+  if(CONTEO_CIEGO&&dd){
+    const def=critDef(), desde=isoD(new Date(dd)-28*864e5), rec=new Set(vivos("cnt").filter(m=>(m.dd||m.fecha)>=desde&&(m.dd||m.fecha)<dd).map(m=>m.prod));
+    const med=PL.filter(p=>p.r==="M"&&(C.st[p.id]>0||p.cd>0||C.crit[p.id]));
+    /* sorteo sin reposición; lo contado en las 4 semanas anteriores tiene 5 veces menos chance */
+    const sortea=(l,n)=>l.map(p=>({id:p.id,k:Math.log(rnd(dd+"|"+p.id)()||1e-12)/(rec.has(p.id)?0.2:1)})).sort((a,b)=>b.k-a.k).slice(0,n).map(x=>x.id);
+    pick.push(...sortea(med.filter(p=>esCrit(p.id,def)),N_CRIT), ...sortea(med.filter(p=>!esCrit(p.id,def)),N_NOCRIT));
+  }
   for(const id in u) if(u[id].res?.a==="rec"&&!pick.includes(+id)) pick.unshift(+id);
-  return pick.map(id=>({id,hecho:!!u[id]&&u[id].fecha===d&&u[id].res?.a!=="rec",rec:u[id]?.res?.a==="rec"}));
+  return pick.map(id=>({id,hecho:!!u[id]&&dd&&(u[id].dd||u[id].fecha)>=dd&&u[id].res?.a!=="rec",rec:u[id]?.res?.a==="rec",crit:esCrit(id)}));
 }
 /* A quién le toca contar: sorteo diario entre las circulantes (Juan 2026-12-16). Paula o Juan lo pueden pasar a otra (registro t:"cntq"). */
 function cntCircs(){return USERS.filter(u=>(u.rol==="circ"||u.rol==="circ2")&&u.n!=="Otra circulante").map(u=>u.n)}
 function cntCambio(d){return vivos("cntq").filter(m=>m.fecha===d).sort((a,b)=>a.ts<b.ts?-1:1).pop()}
 function cntSorteada(d){const l=cntCircs();return l[Math.floor(rnd("circ|"+d)()*l.length)]}
-function cntA(d){d=d||today();return cntCambio(d)?.a||cntSorteada(d)}
-function cntPuede(){return CONTEO_CIEGO&&(cntA()===S.user||can("control"))}
+function cntA(d){d=d||cntDia()||today();return cntCambio(d)?.a||cntSorteada(d)}
+function cntPuede(){return CONTEO_CIEGO&&((cntDia()&&cntA()===S.user)||can("control"))}
 function difPend(){return !CONTEO_CIEGO?[]:vivos("cnt").filter(m=>m.cont!==m.sis&&!m.res)}
 function vConteo(){
   const l=conteoHoy(), falta=l.filter(x=>!x.hecho);
-  return `<div class="sec">${S.view==="cx"?`<button class="btn ter" data-a="go" data-v="cx" style="align-self:flex-start">‹ Volver</button>`:back}<h2>Conteo al azar del día</h2>
-  ${(()=>{const a=cntA(),c=cntCambio(today());return `<div class="card"><p class="note">Hoy le toca a <b>${esc(a)}</b>${c?` (lo pasó ${esc(c.por)}${c.motivo?": "+esc(c.motivo):""})`:" (sorteada entre las circulantes)"}.</p>${can("control")?`<div class="form"><label class="f">Pasarlo a<select id="cntq-a">${cntCircs().map(n=>`<option${n===a?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="f">Motivo<input id="cntq-m" placeholder="Ej.: no vino hoy" maxlength="80"></label><div class="full"><button class="btn sm" data-a="cntq">Cambiar</button></div></div>`:""}</div>`})()}
-  <p class="note">Contá lo que hay en el estante y anotá el número. Son ${N_CONTEO} productos por día, sorteados: salen más seguido la medicación y lo más caro, pero puede tocar cualquier producto. Si un producto está en más de un depósito, sumá todo. Las diferencias las revisa Paula en Control de stock.</p>
-  <div class="list">${l.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x.id].n)}</span><br><span class="s">${RUBRO[P[x.id].r]}${C.ctrl[x.id]?" · "+CTRL_N[C.ctrl[x.id]]:""}${x.rec?' · <span class="pill warn">Recuento pedido</span>':""}</span></span>${x.hecho?'<span class="pill ok">Contado</span>':`<span class="step"><input id="cnt-${x.id}" data-cnt="${x.id}" inputmode="decimal" aria-label="Cantidad contada" placeholder="¿Cuántos hay?" style="width:120px"></span>`}</div>`).join("")}</div>
-  ${falta.length?`<button class="btn pri" data-a="cntsave">Guardar conteo</button>`:`<p class="note">Conteo de hoy completo. Gracias.</p>`}</div>`;
+  return `<div class="sec">${S.view==="cx"?`<button class="btn ter" data-a="go" data-v="cx" style="align-self:flex-start">‹ Volver</button>`:back}<h2>Recuento al azar</h2>
+  ${(()=>{const dd=cntDia();if(!dd)return `<div class="card"><p class="note">Esta semana todavía no hubo día de recuento. Los días se sortean: dos por semana, de lunes a viernes.</p></div>`;const a=cntA(),c=cntCambio(dd);return `<div class="card"><p class="note">Recuento ${dd===today()?"de hoy":"del "+fdate(dd)+" (sigue pendiente)"}: le toca a <b>${esc(a)}</b>${c?` (lo pasó ${esc(c.por)}${c.motivo?": "+esc(c.motivo):""})`:" (sorteada entre las circulantes)"}.</p>${can("control")?`<div class="form"><label class="f">Pasarlo a<select id="cntq-a">${cntCircs().map(n=>`<option${n===a?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="f">Motivo<input id="cntq-m" placeholder="Ej.: no vino hoy" maxlength="80"></label><div class="full"><button class="btn sm" data-a="cntq">Cambiar</button></div></div>`:""}</div>`})()}
+  <p class="note">Contá lo que hay en el estante y anotá el número. Dos veces por semana, en días sorteados: ${N_CRIT} medicamentos críticos y ${N_NOCRIT} no crítico, también sorteados. Si un producto está en más de un depósito, sumá todo. Las diferencias las revisa Paula en Control de stock.</p>
+  <div class="list">${l.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x.id].n)}</span><br><span class="s">${RUBRO[P[x.id].r]}${C.ctrl[x.id]?" · "+CTRL_N[C.ctrl[x.id]]:""}${x.crit?" · crítico":" · no crítico"}${x.rec?' · <span class="pill warn">Recuento pedido</span>':""}</span></span>${x.hecho?'<span class="pill ok">Contado</span>':`<span class="step"><input id="cnt-${x.id}" data-cnt="${x.id}" inputmode="decimal" aria-label="Cantidad contada" placeholder="¿Cuántos hay?" style="width:120px"></span>`}</div>`).join("")}</div>
+  ${!l.length?"":falta.length?`<button class="btn pri" data-a="cntsave">Guardar conteo</button>`:`<p class="note">Recuento completo. Gracias.</p>`}</div>`;
 }
 function concil(id){const o={ing:0,cx:0,baja:0,cnt:0};for(const x of C.movs[id]||[]){const m=x.m;if(m.t==="ing")o.ing+=x.d;else if(m.t==="cx"||m.t==="cxc")o.cx-=x.d;else if(m.tipo==="Conteo de inventario")o.cnt+=x.d;else o.baja-=x.d}return o}
 function anomalos(){
@@ -1543,8 +1551,9 @@ function vControl(){
   ${CONTEO_CIEGO?`  <div class="sec"><h3>Diferencias para revisar</h3><div class="list">${pend.length?pend.map(m=>{const d=m.cont-m.sis;return `<div class="row" style="flex-wrap:wrap"><span class="g"><span class="n">${esc(P[m.prod]?.n)}</span><br><span class="s">${fdate(m.fecha)} · contó ${esc(m.por)}: ${num(m.cont)} · el sistema decía ${num(m.sis)}</span></span><span class="q">${d>0?"+":""}${num(d)}<small><span class="pill ${d<0?"crit":"warn"}">${d<0?"Faltan":"Sobran"} · ${money(Math.abs(d)*C.pr[m.prod])}</span></small></span>
     <div class="btns" style="width:100%"><button class="btn sm" data-a="cntrec" data-id="${m.id}">Pedir recuento</button><button class="btn sm" data-a="cntaj" data-id="${m.id}">Aceptar y ajustar stock</button><button class="btn sm" data-a="prod" data-id="${m.prod}">Ver historia</button></div></div>`}).join(""):`<div class="empty">No hay diferencias pendientes.</div>`}</div>
   <p class="note">Quien cuenta no ve cuánto debería haber. Antes de ajustar conviene pedir un recuento: si la diferencia se repite, queda registrada como faltante.</p></div>
-  <div class="sec"><h3>Conteos al azar, últimos 14 días</h3><div class="list">${(()=>{const cn=vivos("cnt").filter(m=>m.dia), ini=cn.reduce((x,m)=>m.fecha<x?m.fecha:x,today());return Array.from({length:14},(_,i)=>new Date(new Date(today())-i*864e5).toISOString().slice(0,10)).filter(d=>d>=ini).map(d=>{const h=cn.filter(m=>m.fecha===d),q=new Set(h.map(m=>m.prod)).size,dif=h.filter(m=>m.cont!==m.sis).length,quien=[...new Set(h.map(m=>m.por))].join(", ");return `<div class="row"><span class="g"><span class="n">${fdate(d)} · le tocó a ${esc(cntA(d))}</span><br><span class="s">${q?`contó ${esc(quien)}`:"sin conteo"}${dif?` · ${dif} con diferencia`:""}</span></span><span class="q"><span class="pill ${q>=N_CONTEO?"ok":q?"warn":"mute"}">${q} de ${N_CONTEO}</span></span></div>`}).join("")})()}</div>
-  <p class="note">Cada día se sortea a quién de las circulantes le toca y qué ${N_CONTEO} productos cuenta (sobre todo medicación y lo más caro). Desde la pantalla del conteo se puede pasar a otra si no vino.</p></div>`:""}
+  <div class="sec"><h3>Recuentos al azar, últimas 4 semanas</h3><div class="list">${(()=>{const cn=vivos("cnt").filter(m=>m.dia), ini=cn.reduce((x,m)=>(m.dd||m.fecha)<x?(m.dd||m.fecha):x,today()), ds=[...new Set([0,7,14,21].flatMap(k=>cntDias(isoD(new Date(today())-k*864e5))))].filter(d=>d<=today()&&d>=ini).sort().reverse();
+    return ds.length?ds.map(d=>{const h=cn.filter(m=>(m.dd||m.fecha)===d),q=new Set(h.map(m=>m.prod)).size,dif=h.filter(m=>m.cont!==m.sis).length,quien=[...new Set(h.map(m=>m.por))].join(", ");return `<div class="row"><span class="g"><span class="n">${fdate(d)} · le tocó a ${esc(cntA(d))}</span><br><span class="s">${q?`contó ${esc(quien)}${h[0].fecha!==d?" el "+fdate(h[0].fecha):""}`:"sin recuento"}${dif?` · ${dif} con diferencia`:""}</span></span><span class="q"><span class="pill ${q>=N_CONTEO?"ok":q?"warn":"mute"}">${q} de ${N_CONTEO}</span></span></div>`}).join(""):`<div class="empty">Todavía no hubo días de recuento.</div>`})()}</div>
+  <p class="note">Dos días por semana (de lunes a viernes) se sortea a quién de las circulantes le toca, con ${N_CRIT} medicamentos críticos y ${N_NOCRIT} no crítico. Si no se hace ese día, queda pendiente hasta el próximo. Desde la pantalla del recuento se puede pasar a otra si no vino. Qué medicamento es crítico se marca en su ficha.</p></div>`:""}
   <div class="sec"><h3>Diferencias al cerrar cirugías (${dcx.length})</h3><div class="list">${dcx.length?dcx.slice(0,40).map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(P[x.id]?.n)}</span><br><span class="s">${fdate(x.m.fecha)} · ${x.m.t==="cxc"?"canasto compartido":esc(x.m.cirujano)} · entregado ${num(x.e)} · usado ${num(x.u)} · volvió ${num(x.d)}</span><br><span class="s">Entregó ${esc(x.m.por)}${x.m.t==="cxc"?"":" · cargó "+esc(x.m.cons?.por||"")} · cerró ${esc(x.m.cierre?.por||"")}</span>${(v=>v?`<br><span class="s"><span class="pill ok">Revisada</span> por ${esc(v.por)} el ${fdate(v.ts)}: ${esc(v.motivo)}</span>`:"")(difRev(x))}</span><span class="q">${x.f>0?"−":"+"}${num(Math.abs(x.f))}<small><span class="pill ${x.f>0?"crit":"warn"}">${x.f>0?"Falta":"Sobra"} · ${money(Math.abs(x.f)*C.pr[x.id])}</span></small></span></button>`).join(""):`<div class="empty">Ninguna cirugía cerró con diferencias.</div>`}</div>
   <p class="note">"Falta" es lo que salió en el canasto, no volvió y nadie cargó como usado. En un canasto compartido no se le cobra a nadie.</p></div>
   <div class="sec"><h3>Lo que entró, lo que salió y lo que hay</h3><div class="list">${rows.length?rows.map(r=>{const p=P[r.id],esp=p.s0+r.c.ing-r.c.cx-r.c.baja;return `<button class="row" data-a="prod" data-id="${r.id}"><span class="g"><span class="n">${esc(p.n)}</span><br><span class="s">Inicial ${num(p.s0)} + entró ${num(r.c.ing)} − cirugías ${num(r.c.cx)} − bajas ${num(r.c.baja)} = debería haber ${num(esp)} · se contó ${num(esp+r.dif)}${r.pd?" (sin confirmar)":""}</span></span><span class="q">${r.dif>0?"+":""}${num(r.dif)}<small>${money(Math.abs(r.dif)*C.pr[r.id])}</small></span></button>`}).join(""):`<div class="empty">Sin diferencias entre lo registrado y lo contado.</div>`}</div>
@@ -1610,6 +1619,7 @@ function shProd(id){ return ()=>{
     <label class="f" style="margin-top:8px">Alícuota de IVA<select id="iva-v" data-ivaset="${id}" ${can("admin")?"":"disabled"}><option value="">Sin definir (se toma 21 %)</option>${["0","10.5","21","27"].map(k=>`<option value="${k}" ${String(C.iva[id]??"")===k?"selected":""}>${k.replace(".",",")} %</option>`).join("")}</select></label></div>`:""}
   ${can("ing")?`<div class="card form"><label class="f full">Código de barras<input id="cod-v" inputmode="numeric" value="${esc(C.codOf[id]||"")}" placeholder="Escanealo con el lector o escribilo"></label><div class="full"><button class="btn sm" data-a="codsave" data-id="${id}">Guardar código</button></div></div>`:C.codOf[id]?`<p class="note">Código de barras: ${esc(C.codOf[id])}</p>`:""}
   ${C.ctrl[id]||can("ctrl")?`<div class="card form">${can("ctrl")?`<label class="f full">Medicación controlada (va al libro)<select id="ctrl-v" data-ctrlset="${id}"><option value="">No</option>${["P","E"].map(k=>`<option value="${k}" ${C.ctrl[id]===k?"selected":""}>${CTRL_N[k]}</option>`).join("")}</select></label>`:`<div class="full"><span class="pill warn">${CTRL_N[C.ctrl[id]]}</span> <span class="note">Cada salida va al libro.</span></div>`}</div>`:""}
+  ${P[id].r==="M"&&can("control")?`<div class="card form"><label class="f full">Crítico para el recuento al azar<select data-critset="${id}"><option value="1" ${esCrit(id)?"selected":""}>Sí</option><option value="0" ${esCrit(id)?"":"selected"}>No</option></select></label><p class="note full">${C.crit[id]==null?"Sin marcar: se toma como crítico si es controlado o está entre el 20 % de la medicación más cara.":"Marcado a mano."}</p></div>`:""}
   ${can("aj")?`  <div class="card form">
     <label class="f full">Qué querés registrar<select id="aj-tipo">${opts(["Conteo de inventario","Baja por vencimiento","Cambio con proveedor (por vencer)","Rotura","Rotura de equipo externo (se cobra al módulo)","Devolución a stock"],"Conteo de inventario")}</select></label>
     <label class="f">Cantidad<input id="aj-cant" inputmode="decimal" placeholder="En conteo: lo que hay"></label>
@@ -1944,10 +1954,10 @@ const A={
     toast(err?n+" subidos, "+err+" no se pudieron subir. Probá de nuevo.":n+" registro(s) subidos. Ya los ve todo el equipo."); render() },
   librosel(b){S.libro=+b.dataset.id;render()},
   async cntq(){ if(needUser())return; const a=$("#cntq-a").value, m=$("#cntq-m").value.trim(); if(a===cntA()){toast("Ya le toca a "+a+".");return}
-    if(await addDoc("mov",{t:"cntq",fecha:today(),a,de:cntA(),motivo:m})){toast("Hoy le toca a "+a+".");render()} },
+    if(await addDoc("mov",{t:"cntq",fecha:cntDia()||today(),a,de:cntA(),motivo:m})){toast("Hoy le toca a "+a+".");render()} },
   async cntsave(){ if(needUser())return; if(!cntPuede()){toast("Hoy el conteo le toca a "+cntA()+".");return} let n=0;
     for(const i of document.querySelectorAll("[data-cnt]")){ const v=i.value.trim(); if(v==="")continue; const c=pq(v), id=+i.dataset.cnt; if(!(c>=0)){toast("Revisá las cantidades.");return}
-      if(await addDoc("mov",{t:"cnt",prod:id,cont:c,sis:C.st[id],fecha:today(),dia:1})) n++ }
+      if(await addDoc("mov",{t:"cnt",prod:id,cont:c,sis:C.st[id],fecha:today(),dia:1,dd:cntDia()||today()})) n++ }
     if(!n){toast("Anotá al menos una cantidad.");return} toast(n+" producto(s) contados."); render() },
   async cntrec(b){ if(needUser())return; if(await updDoc("mov",b.dataset.id,{res:{a:"rec",por:S.user,ts:new Date().toISOString()}})){toast("Recuento pedido: aparece en el conteo del día.");render()} },
   async cntaj(b){ if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.res)return; const d=Math.round((m.cont-m.sis)*100)/100;
@@ -2627,6 +2637,7 @@ document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1")
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const lq=e.target.dataset.liq; if(lq){ S.liq[lq]=e.target.value; S.liq.med=null; render() }
   const mf=e.target.dataset.movf; if(mf){ S.movF[mf]=e.target.value; render() }
+  const crs=e.target.dataset.critset; if(crs){ if(!can("control"))return; const pid=+crs; addDoc("mov",{t:"crit",prod:pid,v:e.target.value==="1"}).then(()=>{openSheet(shProd(pid));render()}); return }
   const cs=e.target.dataset.ctrlset; if(cs){ if(!can("ctrl"))return; const pid=+cs; addDoc("mov",{t:"ctrl",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const pp=e.target.dataset.pedprov; if(pp&&e.target.value){ updDoc("mov",pp,{prov:e.target.value}).then(()=>render()) }
   const pc=e.target.dataset.pedcant; if(pc){ const m=S.mov.find(x=>x.id===pc); if(!m||needUser())return; const v=e.target.value.trim(), c=v===""?null:pq(v);
