@@ -730,7 +730,7 @@ function vCx(){
   </div>${vEquipo(d)}</div>`}
   ${CC?`<div class="sec"><h3>Lo que hay en el canasto</h3>${(()=>{ if(!can0) return '<p class="note">No se encontró el canasto.</p>'; const e=cxMap(can0.ent), u=ccUsado(can0.id), ac=cxMap(d.items.map(it=>[it.id,it.q]));
       return `<div class="seg" style="flex-wrap:wrap">${Object.keys(e).filter(i=>P[i]).map(i=>{const r=Math.round(((e[i]||0)-(u[i]||0)-(ac[i]||0))*100)/100; const ou=u[i]||0, es=ac[i]||0; return `<button data-a="ccadd" data-id="${i}" aria-pressed="false"${r<0?' style="border-color:var(--warn);color:var(--warn)"':""}>${esc(P[i].n)} · entregados ${num(e[i]||0)}${ou?` · otras cirugías ${num(ou)}`:""}${es?` · esta ${num(es)}`:""} · ${r<0?`<b>se pasa por ${num(-r)}</b>`:`quedan ${num(r)}`}</button>`}).join("")}</div>` })()}
-    <p class="note">Tocá un insumo para sumar 1 a esta cirugía. También podés buscar cualquier producto abajo. "Otras cirugías" es lo ya guardado de otros pacientes de este canasto; "esta" es lo que está cargado ahora en esta pantalla. Si dice "se pasa", revisá que no hayan quedado cantidades del paciente anterior.</p></div>`:""}
+    <p class="note">Tocá un insumo para sumar 1 a esta cirugía. También podés buscar cualquier producto abajo. "Otras cirugías" es lo ya guardado de otros pacientes de este canasto; "esta" es lo que está cargado ahora en esta pantalla. Si dice "se pasa", entre todas las cirugías se cargó más de lo que se entregó.</p></div>`:""}
   <div class="sec" ${CONS||CC?"hidden":""}><h3>Empezar desde un kit</h3>
     <div class="seg">${kits.map(k=>`<button data-a="kit" data-id="${esc(k.id)}" aria-pressed="${d.kit===k.id}">${esc(k.nombre)}</button>`).join("")||'<span class="note">No hay kits para esta especialidad.</span>'}</div>
     <p class="note">El kit carga lo que se entrega al quirófano y solo se corrigen las diferencias: si se usó menos, bajá la cantidad y la diferencia queda anotada como devuelta a farmacia. Puede haber kits por especialidad, por procedimiento o por cirujano. Hoy cada uno trae solo el equipo de ropa: el resto se carga desde los pedidos escaneados de cada equipo.</p>
@@ -750,7 +750,7 @@ function vCx(){
     </div>
     <div class="actbar"><button class="btn pri" data-a="cxsave" ${d.items.length?"":"disabled"}>${CCE?"Registrar entrega del canasto":ENT?"Registrar entrega":CONS?"Guardar lo usado":"Guardar cirugía"}${d.items.length?" · "+d.items.length+" insumo"+(d.items.length>1?"s":""):""}</button></div>
     <div class="btns">
-      ${CONS||CCE?"":`<button class="btn" data-a="cxsave" data-rep="1" ${d.items.length?"":"disabled"}>${ENT?"Entregar y repetir igual":CC?"Guardar y cargar otro paciente igual":"Guardar y repetir igual"}</button>`}
+      ${CONS||CCE?"":`<button class="btn" data-a="cxsave" data-rep="1" ${d.items.length?"":"disabled"}>${ENT?"Entregar y repetir igual":CC?"Guardar y cargar otro paciente":"Guardar y repetir igual"}</button>`}
       ${can("kits")?`<button class="btn" data-a="kitsave" ${d.items.length?"":"disabled"}>Guardar como kit</button>`:""}
       <button class="btn" data-a="cxclear">Vaciar</button></div>
   </div>`;
@@ -1826,7 +1826,7 @@ const A={
       if(await updDoc("mov",d.eid,{...body,estado:"consumo",cons:{por:S.user,ts:new Date().toISOString()}})){ S.cx=nuevoCx(); saveCx(); toast("Consumo guardado. Falta que farmacia cierre con la devolución."); render(); window.scrollTo(0,0) }
       return }
     if(paso==="cc"){ body.cc=d.cc; body.items=body.items.filter(it=>it[1]>0); if(!body.items.length){toast("No hay insumos cargados.");return}
-      if(await addDoc("mov",{t:"cx",...body})){ S.cx=repetir?{...d,pac:"",items:d.items.map(it=>({...it,nu:false}))}:nuevoCx(); saveCx(); toast(repetir?"Guardada. Cargá el siguiente paciente.":"Cirugía guardada en el canasto."); render(); window.scrollTo(0,0); if(!repetir)openSheet(shCC(d.cc)) }
+      if(await addDoc("mov",{t:"cx",...body})){ S.cx=repetir?{...d,pac:"",items:[]}:nuevoCx(); saveCx(); toast(repetir?"Guardada. Cargá lo que usó el siguiente paciente: empieza sin insumos.":"Cirugía guardada en el canasto."); render(); window.scrollTo(0,0); if(!repetir)openSheet(shCC(d.cc)) }
       return }
     const ok=await addDoc("mov",{t:"cx",...body});
     if(ok){const keep={fecha:d.fecha,qx:d.qx,esp:d.esp,mod:d.mod,cirujano:d.cirujano,paso:"dir"};
