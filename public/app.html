@@ -548,7 +548,7 @@ document.addEventListener("pointercancel",()=>{ptrDown=false},true);
 document.addEventListener("focusout",()=>{ if(dirty) setTimeout(flushDirty,50) });
 
 const TABS=[["inicio","Inicio"],["cx","Cirugía"],["stock","Stock"],["pedidos","Compras"],["caja","Caja"],["mas","Más"]];
-function tabOk(v){return v==="caja"?can("cajaver"):v==="cx"?can("cx"):v==="stock"?can("stock"):v==="pedidos"?(can("ped")||can("admin")):can("stock")}
+function tabOk(v){return v==="caja"?can("cajaver"):v==="cx"?can("cx"):v==="stock"?can("stock"):v==="pedidos"?(can("ped")||can("admin")):v==="mas"?(can("stock")||usoPuede()):can("stock")}
 function renderTabs(){ const nT=S.user?TABS.filter(t=>tabOk(t[0])).length:0; document.body.classList.toggle("unatab",nT<=1); $("nav.tabs").hidden=nT<=1; /* con una sola pestaña la barra no sirve (auditoría 2026-12-11) */
   $("#tabs").style.gridTemplateColumns="repeat("+Math.max(1,TABS.filter(t=>S.user&&tabOk(t[0])).length)+",1fr)"; $("#tabs").innerHTML=!S.user?"":TABS.filter(t=>tabOk(t[0])).map(t=>`<button data-a="go" data-v="${t[0]}" ${S.view===t[0]?'aria-current="page"':''}>${t[1]}</button>`).join("") }
 function render(){
@@ -999,11 +999,11 @@ function vFacturas(){
 }
 function vMas(){
   const s=S.sub;
-  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal();
-  const it=[["conteo","Conteo al azar del día","8 productos por día, elegidos al azar, sobre todo medicación y lo más caro. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Seguimiento de psicotrópicos","Fentanilo, remifentanilo, morfina y ketamina: uso por paciente y saldo, para chequear"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
+  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal(); if(s==="uso"&&usoPuede()) return vUso();
+  const it=[["conteo","Conteo al azar del día","8 productos por día, elegidos al azar, sobre todo medicación y lo más caro. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Seguimiento de psicotrópicos","Fentanilo, remifentanilo, morfina y ketamina: uso por paciente y saldo, para chequear"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["uso","Uso de la app","Cuánto y en qué horario usa la app cada persona, cuántas cirugías hace y cuántos errores tiene"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),uso:usoPuede(),dir:S.user==="Juan"})[x[0]]??true).filter(x=>rolDe(S.user)!=="dirv"||x[0]==="uso");
   // Más en bandas por tema (auditoría 2026-12-11). Lo que ve solo Juan va aparte, abajo (pedido de Juan, 2026-12-10).
   const fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q" aria-hidden="true">›</span></button>`;
-  const GR=[["Farmacia del día",["ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
+  const GR=[["Farmacia del día",["ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Equipo",["uso"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
   const ok=it.filter(x=>x[0]!=="dir"), mio=it.filter(x=>x[0]==="dir");
   return `<div class="sec"><h2>Más</h2></div>${GR.map(([t,ks])=>{const l=ks.map(k=>ok.find(x=>x[0]===k)).filter(Boolean); return l.length?`<div class="sec"><h3>${t}</h3>${t.includes("en prueba")?AVISO_ADM:""}<div class="list">${l.map(fila).join("")}</div></div>`:""}).join("")}
   ${mio.length?`<div class="sec"><h3>Solo vos · dirección</h3><p class="note">Aparece solo con tu usuario y pide la clave de dirección.</p><div class="list">${mio.map(fila).join("")}</div></div>`:""}
@@ -1058,6 +1058,107 @@ function revMontos(){ const out=[], ms=[...S.mov].filter(m=>!m.anul).sort((a,b)=
 function vRevM(){ const l=revMontos();
   return `<div class="sec">${back}<h2>Montos para revisar</h2><p class="note">Montos menores a $ 1.000 en facturas, pagos, caja y cuentas de médicos, y precios de ingreso 5 veces más bajos o más altos que el anterior. Si alguno quedó mal (por ejemplo "85.430" guardado como $ 85,43), abrilo, anulalo con el motivo y cargalo de nuevo. Si está bien, no hace falta hacer nada.</p>
   <div class="list">${l.length?l.map(([m,why])=>{const t=movTxt(m);return `<button class="row" data-a="mov" data-id="${m.id}"><span class="g"><span class="n">${esc(t[0])}</span><br><span class="s">${fdate(m.fecha||m.ts)} · cargó ${esc(m.por||"")} · ${esc(why)}</span></span><span class="q">${esc(t[2])}</span></button>`}).join(""):`<div class="empty">No hay montos sospechosos.</div>`}</div></div>` }
+/* ---------- Auditoría de uso (pedido de Juan, 2026-12-16): la ven Administración y Dirección ----------
+   Junta tres fuentes: el tiempo con la app abierta en pantalla (el servidor lo mide desde esta versión), el historial de
+   escrituras del servidor (quién cargó y a qué hora, también hacia atrás) y los registros de la app (cirugías, anulaciones,
+   diferencias al cerrar, correcciones y conteos). Los "errores" son señales para revisar, no sanciones. */
+const USO={key:"",st:"",d:null};
+function usoPuede(){ return ["adm","dir","dirv"].includes(rolDe(S.user)) }
+const isoL=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const diaL=ts=>ts?isoL(new Date(ts)):"";
+const USO_PER=[["sem","Esta semana"],["mes","Este mes"],["30","Últimos 30 días"],["mesant","Mes anterior"]];
+function usoRango(){ const p=S.usoPer||"30", t=today(), d=new Date(t+"T12:00:00");
+  if(p==="sem"){ d.setDate(d.getDate()-(d.getDay()+6)%7); return [isoL(d),t] }
+  if(p==="mes") return [t.slice(0,8)+"01",t];
+  if(p==="mesant"){ const a=new Date(d.getFullYear(),d.getMonth()-1,1), b=new Date(d.getFullYear(),d.getMonth(),0); return [isoL(a),isoL(b)] }
+  d.setDate(d.getDate()-29); return [isoL(d),t] }
+const USO_TIPO={cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos de mercadería",aj:"Ajustes de stock",ped:"Faltantes para pedir",oc:"Órdenes de compra",cnt:"Conteos",difrev:"Diferencias revisadas",fac:"Facturas",pago:"Pagos a proveedores",egr:"Egresos de caja",ingr:"Ingresos de caja",mcobro:"Cobros a médicos",mcargo:"Cargos a médicos",min:"Stock mínimo",libro:"Psicotrópicos"};
+const USO_NO=new Set(["Automático","sin nombre","clave común"]);
+function usoCalc(desde,hasta){
+  const R={}, inR=d=>!!d&&d>=desde&&d<=hasta, hoy=today(), ayer=isoL(new Date(Date.now()-864e5));
+  const p=n=>{ n=String(n||"").trim(); if(!n||USO_NO.has(n))return null; return R[n]||(R[n]={n,reg:0,tipos:{},cx:new Set(),cxEnt:0,cxCons:0,cxCierre:0,anulPropia:[],anulOtro:[],dif:[],corr:[],cntDif:[],abiertas:[],cierreH:[],dias:new Set(),horas:Array(24).fill(0),min:0,minDias:new Set(),minH:Array(24).fill(0),comun:false,esc:0,escH:Array(24).fill(0),ent:0,val:0,rech:0}) };
+  // Nombre del papel ("Circuló") a usuario: por el primer nombre.
+  const pn=USERS.map(u=>[norm(u.n).split(" ")[0],u.n]);
+  const circDe=t=>{ const w=norm(t||"").trim().split(/\s+/)[0]; if(!w)return null; const f=pn.find(x=>x[0]===w); return f?f[1]:null };
+  for(const m of S.mov){
+    const d=diaL(m.ts);
+    if(m.por&&inR(d)){ const x=p(m.por); if(x){ x.reg++; x.tipos[m.t]=(x.tipos[m.t]||0)+1; x.dias.add(d); x.horas[new Date(m.ts).getHours()]++ } }
+    if(m.anul&&inR(diaL(m.anul.ts)||d)){ const x=p(m.por); if(x)(m.anul.por&&m.anul.por!==m.por?x.anulOtro:x.anulPropia).push(m) }
+    if(m.anul) continue;
+    if(m.t==="cx"&&inR(m.fecha||d)){
+      const who=[[m.por,"cxEnt"],[m.cons&&m.cons.por,"cxCons"],[m.cierre&&m.cierre.por,"cxCierre"],[circDe(m.circ),null]];
+      for(const [n,k] of who){ const x=p(n); if(!x)continue; x.cx.add(m.id); if(k)x[k]++ }
+    }
+    if((m.t==="cx"||m.t==="cxc")&&m.estado){
+      if(m.estado==="cerrada"&&m.cierre&&inR(diaL(m.cierre.ts))){ const x=p(m.cierre.por);
+        if(x){ if(cxDif(m).length)x.dif.push(m); if(m.ent&&m.ts){ const h=(Date.parse(m.cierre.ts)-Date.parse(m.ts))/36e5; if(h>=0&&h<24*60)x.cierreH.push(h) } } }
+      if(m.corr&&m.corr.length&&inR(diaL(m.corr[m.corr.length-1].ts)||d)){ const x=p((m.cierre&&m.cierre.por)||m.por); if(x)x.corr.push(m) }
+      if(m.estado!=="cerrada"&&(m.fecha||d)<ayer&&(m.fecha||d)>=desde){ const x=p(m.por); if(x)x.abiertas.push(m) }
+    }
+    if(m.t==="cnt"&&m.sis!=null&&m.cont!==m.sis&&inR(m.fecha||d)){ const x=p(m.por); if(x)x.cntDif.push(m) }
+  }
+  const D=USO.d&&USO.key===desde+"|"+hasta?USO.d:null;
+  if(D){
+    for(const r of D.min){ const x=p(r.n); if(!x)continue; x.min+=r.m; x.minH[r.h]+=r.m; x.minDias.add(r.d); if(r.c)x.comun=true }
+    for(const r of D.esc){ const x=p(r.n); if(!x)continue; x.esc+=r.e; x.escH[r.h]+=r.e }
+    for(const r of D.ent){ const x=p(r.n); if(x)x.ent+=r.e }
+    for(const r of D.val){ const x=p(r.n); if(x)x.val+=r.e }
+    for(const r of D.rech){ const x=p(r.n); if(x)x.rech+=r.e }
+  }
+  const ord={jefa:1,circ:2,circ2:3,adm:4,dir:5,dirv:6};
+  const out=Object.values(R).map(x=>{ x.err=x.anulPropia.length+x.dif.length+x.corr.length+x.cntDif.length+x.val+x.rech;
+    x.ncx=x.cx.size; x.heat=x.min?x.minH:x.esc?x.escH:x.horas; x.heatSrc=x.min?"min":"reg";
+    const tot=x.heat.reduce((a,v)=>a+v,0); let c=0,lo=null,hi=null; for(let h=0;h<24;h++){ c+=x.heat[h]; if(lo==null&&c>=tot*0.1)lo=h; if(hi==null&&c>=tot*0.9)hi=h }
+    x.franja=tot?[lo,hi+1]:null; x.diasUso=new Set([...x.dias,...x.minDias]).size;
+    x.cierreProm=x.cierreH.length?x.cierreH.slice().sort((a,b)=>a-b)[Math.floor(x.cierreH.length/2)]:null; return x })
+    .filter(x=>x.reg||x.min||x.esc||x.ncx||x.err||x.abiertas.length||x.anulOtro.length||x.ent)
+    .sort((a,b)=>(ord[rolDe(a.n)]||9)-(ord[rolDe(b.n)]||9)||b.reg-a.reg||a.n.localeCompare(b.n));
+  return {out,D};
+}
+const hTxt=m=>m<60?Math.round(m)+" min":(Math.round(m/6)/10).toLocaleString("es-AR")+" h";
+const durTxt=h=>h<1?Math.round(h*60)+" min":h<48?Math.round(h)+" h":Math.round(h/24)+" días";
+function usoCarga(desde,hasta){
+  const k=desde+"|"+hasta; if(S.mode!=="db"||USO.key===k)return; USO.key=k; USO.st="cargando"; USO.d=null;
+  fetch("/api/uso?desde="+desde+"&hasta="+hasta,{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject(r.status))
+    .then(j=>{ if(USO.key!==k)return; USO.d=j; USO.st="ok"; render() }).catch(()=>{ if(USO.key!==k)return; USO.st="error"; render() });
+}
+function vUso(){
+  const [desde,hasta]=usoRango(); usoCarga(desde,hasta);
+  const {out,D}=usoCalc(desde,hasta), sel=S.usoSel&&out.find(x=>x.n===S.usoSel);
+  const T=out.reduce((a,x)=>({min:a.min+x.min,reg:a.reg+x.reg,err:a.err+x.err}),{min:0,reg:0,err:0});
+  const ncx=new Set(out.flatMap(x=>[...x.cx])).size;
+  const per=`<div class="btns">${USO_PER.map(([k,l])=>`<button class="btn sm ${(S.usoPer||"30")===k?"pri":""}" data-a="usoper" data-p="${k}" aria-pressed="${(S.usoPer||"30")===k}">${l}</button>`).join("")}</div>
+   <p class="note">Del ${fdate(desde)} al ${fdate(hasta)}.${S.mode!=="db"?" En este dispositivo no hay servidor: solo se ven los registros.":USO.st==="cargando"?" Leyendo el servidor…":USO.st==="error"?" No se pudo leer el servidor: el tiempo de uso no se muestra.":D&&D.desdeUso?" El tiempo con la app abierta se mide desde el "+fdate(D.desdeUso)+".":D?" El tiempo con la app abierta se empieza a medir desde ahora.":""}</p>`;
+  const H0=7,H1=22, hs=Array.from({length:H1-H0},(_,i)=>H0+i);
+  const heat=x=>{ const mx=Math.max(1,...x.heat); return `<tr><th scope="row" style="text-align:left;font-weight:500;padding-right:8px;white-space:nowrap">${esc(x.n)}</th>${hs.map(h=>{const v=x.heat[h],a=v?Math.round(15+85*v/mx):0;return `<td title="${h} a ${h+1} h: ${v} ${x.heatSrc==="min"?"min":"registros"}" style="width:22px;height:22px;border-radius:4px;background:${a?`color-mix(in srgb,var(--accent) ${a}%,transparent)`:"var(--surface2)"}"></td>`}).join("")}</tr>` };
+  const fila=x=>`<button class="row" data-a="usosel" data-n="${esc(x.n)}"><span class="g"><span class="n">${esc(x.n)}</span> <span class="pill mute">${esc((ROLES[rolDe(x.n)]||"").split(":")[0]||"Otro")}</span>${x.comun?' <span class="pill warn">eligió el nombre con la clave común</span>':""}<br>
+    <span class="s">${x.min?hTxt(x.min)+" con la app abierta · ":""}${x.diasUso} ${x.diasUso===1?"día":"días"} · ${x.reg} registros${x.ncx?" · "+x.ncx+" cirugías":""}${x.franja?" · suele usarla de "+x.franja[0]+" a "+x.franja[1]+" h":""}</span></span>
+    <span class="q">${x.err?`<span class="pill ${x.err/Math.max(1,x.reg)>0.1?"crit":"warn"}">${x.err} ${x.err===1?"error":"errores"}</span>`:'<span class="pill ok">sin errores</span>'}<small>${x.reg?pct(Math.min(1,x.err/x.reg))+" de lo cargado":""}</small></span></button>`;
+  const det=x=>{ const lista=(t,l,why)=>l.length?`<div class="sec"><h3>${t} (${l.length})</h3><div class="list">${l.slice().sort((a,b)=>a.ts<b.ts?1:-1).slice(0,30).map(m=>{const tx=movTxt(m);return `<button class="row" data-a="mov" data-id="${m.id}"><span class="g"><span class="n">${esc(tx[0])}</span><br><span class="s">${fdate(m.fecha||m.ts)} · ${esc(why(m))}</span></span><span class="q">${esc(tx[2]||"")}</span></button>`}).join("")}</div>${l.length>30?`<p class="note">Se muestran los 30 más recientes.</p>`:""}</div>`:"";
+    const tipos=Object.entries(x.tipos).sort((a,b)=>b[1]-a[1]);
+    return `<div class="sec"><div class="card"><h2>${esc(x.n)}</h2><p class="note">${esc(ROLES[rolDe(x.n)]||"Sin usuario en la lista")}${x.ent?" · entró "+x.ent+(x.ent===1?" vez":" veces")+" con su clave":""}</p>
+     <div class="kpis"><div class="kpi"><b>${x.min?hTxt(x.min):"—"}</b><span>con la app abierta${x.minDias.size?" en "+x.minDias.size+" días · "+hTxt(x.min/x.minDias.size)+" por día":""}</span></div>
+     <div class="kpi"><b>${x.reg}</b><span>registros cargados${x.esc?" · "+x.esc+" cambios guardados en el servidor":""}</span></div>
+     <div class="kpi"><b>${x.ncx}</b><span>cirugías${x.ncx?": entregó "+x.cxEnt+", cargó lo usado en "+x.cxCons+", cerró "+x.cxCierre:""}</span></div>
+     <div class="kpi ${x.err?"warn":""}"><b>${x.err}</b><span>errores${x.reg?" · "+pct(Math.min(1,x.err/x.reg))+" de lo que cargó":""}</span></div>
+     ${x.cierreProm!=null?`<div class="kpi"><b>${durTxt(x.cierreProm)}</b><span>tarda en cerrar una cirugía desde que entrega el canasto (mediana)</span></div>`:""}</div>
+     ${tipos.length?`<p class="note">Qué cargó: ${tipos.map(([t,n])=>esc(USO_TIPO[t]||t)+" "+n).join(" · ")}.</p>`:""}
+     ${x.val||x.rech?`<p class="note">El servidor marcó ${x.val} ${x.val===1?"registro":"registros"} con datos incompletos o raros y rechazó ${x.rech}.</p>`:""}
+     <div class="btns"><button class="btn ter" data-a="usosel" data-n="">‹ Todas las personas</button></div></div></div>
+     ${lista("Cerró cirugías con diferencias",x.dif,m=>cxDif(m).length+" diferencia(s) entre lo que salió, lo usado y lo que volvió")}
+     ${lista("Hubo que corregir lo que volvió",x.corr,m=>"corrigió "+(m.corr[m.corr.length-1].por||"?")+(m.corr[m.corr.length-1].motivo?": "+m.corr[m.corr.length-1].motivo:""))}
+     ${lista("Anuló registros propios",x.anulPropia,m=>m.anul.motivo||"sin motivo")}
+     ${lista("Contó distinto de lo que decía el sistema",x.cntDif,m=>"contó "+num(m.cont)+(can("control")?", el sistema decía "+num(m.sis):""))}
+     ${lista("Cirugías que quedaron sin cerrar",x.abiertas,m=>EST_CX[m.estado]?EST_CX[m.estado][1]:"abierta")}
+     ${lista("Le anularon registros otras personas",x.anulOtro,m=>"anuló "+(m.anul.por||"?")+(m.anul.motivo?": "+m.anul.motivo:""))}` };
+  return `<div class="sec">${back}<h2>Uso de la app</h2>
+   <p class="note">Cuánto y en qué horario usa la app cada persona, cuántas cirugías hace y cuántos errores tiene. Los errores son señales para revisar y conversar, no sanciones: cirugías cerradas con diferencias, devoluciones que hubo que corregir, registros propios anulados, conteos distintos del sistema y datos que el servidor marcó o rechazó.</p>${per}</div>
+   ${sel?det(sel):`<div class="sec"><div class="kpis"><div class="kpi"><b>${T.min?hTxt(T.min):"—"}</b><span>con la app abierta, entre todos</span></div><div class="kpi"><b>${T.reg}</b><span>registros cargados</span></div><div class="kpi"><b>${ncx}</b><span>cirugías</span></div><div class="kpi ${T.err?"warn":""}"><b>${T.err}</b><span>errores${T.reg?" · "+pct(Math.min(1,T.err/T.reg))+" de lo cargado":""}</span></div></div></div>
+   <div class="sec"><h3>Por persona</h3><div class="list">${out.length?out.map(fila).join(""):`<div class="empty">Nadie usó la app en este período.</div>`}</div>
+   ${out.length?`<div class="btns"><button class="btn sm" data-a="usocsv">Bajar a Excel</button></div>`:""}</div>`}
+   ${out.length?`<div class="sec"><h3>Horarios</h3><div style="overflow-x:auto"><table style="border-collapse:separate;border-spacing:3px;font-size:13px"><thead><tr><th></th>${hs.map(h=>`<th style="font-weight:400;color:var(--muted);font-size:11px">${h}</th>`).join("")}</tr></thead><tbody>${(sel?[sel]:out).map(heat).join("")}</tbody></table></div>
+   <p class="note">Cada cuadrito es una hora del día (de ${H0} a ${H1} h); más oscuro, más uso. Se cuentan los minutos con la app abierta en pantalla; para quien todavía no tiene minutos medidos, los registros que cargó en esa hora.</p></div>`:""}`;
+}
 function vIng(){
   const d=S.ing;
   return `<div class="sec">${back}<h2>Ingreso de mercadería</h2><div class="card form">
@@ -1841,6 +1942,12 @@ const A={
   rctodo(){ for(const i of document.querySelectorAll("[data-rcq]")) i.value=i.dataset.rcq },
   prod(b){openSheet(shProd(+b.dataset.id))},
   mov(b){openSheet(shMov(b.dataset.id))},
+  usoper(b){ S.usoPer=b.dataset.p; S.usoSel=null; render() },
+  usosel(b){ S.usoSel=b.dataset.n||null; render(); window.scrollTo(0,0) },
+  usocsv(){ const [desde,hasta]=usoRango(), {out}=usoCalc(desde,hasta), q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+    const rows=[["Persona","Perfil","Minutos con la app abierta","Días de uso","Horario habitual","Registros cargados","Cirugías","Entregó canasto","Cargó lo usado","Cerró","Mediana para cerrar (h)","Cirugías cerradas con diferencias","Devoluciones corregidas","Registros propios anulados","Conteos distintos del sistema","Marcados por el servidor","Rechazados por el servidor","Errores","Errores sobre lo cargado (%)","Cirugías sin cerrar","Le anularon otras personas"]];
+    for(const x of out) rows.push([x.n,ROLES[rolDe(x.n)]||"",x.min,x.diasUso,x.franja?x.franja[0]+" a "+x.franja[1]+" h":"",x.reg,x.ncx,x.cxEnt,x.cxCons,x.cxCierre,x.cierreProm!=null?Math.round(x.cierreProm*10)/10:"",x.dif.length,x.corr.length,x.anulPropia.length,x.cntDif.length,x.val,x.rech,x.err,x.reg?Math.round(Math.min(1,x.err/x.reg)*1000)/10:"",x.abiertas.length,x.anulOtro.length]);
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="uso-de-la-app-"+desde+"-a-"+hasta+".csv"; document.body.appendChild(a); a.click(); a.remove() },
   cxqx(b){ S.cx.qx=b.dataset.v; saveCx(); render() },
   cxcir(b){ S.cx.cirujano=b.dataset.v; const v=matDe("cirujano","cirMat",S.cx.cirujano); if(v&&!S.cx.cirMat)S.cx.cirMat=v; saveCx(); render() },
   kit(b){const k=kitsAll().find(x=>x.id===b.dataset.id); if(!k)return; S.cx.kit=k.id; S.cx.items=k.items.filter(it=>P[it[0]]).map(it=>({id:it[0],q:it[1],k:it[1]})); saveCx(); render()},
