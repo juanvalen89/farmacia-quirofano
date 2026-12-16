@@ -26,6 +26,8 @@ const GRUPOS = {
   vencidos: { tipos: ["vencd"], leer: null, escribir: ["admin"] },
   // Padrón de proveedores (CUIT y otros nombres): lo leen todos (eligen proveedor en las órdenes); lo cargan Administración y Compras.
   padron: { tipos: ["prov"], leer: null, escribir: ["admin", "compra"] },
+  // A quién le toca el conteo al azar del día: lo cambian Paula o Juan.
+  conteo: { tipos: ["cntq"], leer: null, escribir: ["control"] },
 };
 const GRUPO_DE = {};
 for (const [g, x] of Object.entries(GRUPOS)) for (const t of x.tipos) GRUPO_DE[t] = g;
