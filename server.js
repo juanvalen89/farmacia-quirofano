@@ -78,6 +78,8 @@ async function migrate() {
       at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS ajustes (k text PRIMARY KEY, v jsonb NOT NULL);
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS usuario text;
+    -- Clave puesta por la persona (pedido de Juan, 2026-12-16): false = la clave la generó Juan y la app pide cambiarla.
+    ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS clave_propia boolean NOT NULL DEFAULT false;
     -- Historial confiable (E1-3): IP de quien escribe y cómo estaba el registro antes del cambio.
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS ip text;
     ALTER TABLE doc_history ADD COLUMN IF NOT EXISTS antes jsonb;
@@ -161,7 +163,7 @@ async function nuevaSesion(res, req, nombre) {
 async function quien(req) {
   const m = /(?:^|;\s*)fqu=([A-Za-z0-9_-]{20,100})/.exec(req.headers.cookie || "");
   if (m) {
-    const r = await pool.query(`SELECT u.nombre, u.rol FROM sesiones s JOIN usuarios u ON u.nombre = s.nombre
+    const r = await pool.query(`SELECT u.nombre, u.rol, u.clave_propia FROM sesiones s JOIN usuarios u ON u.nombre = s.nombre
       WHERE s.id = $1 AND s.vence > now() AND u.activo`, [sha(m[1])]);
     if (r.rows.length) return r.rows[0];
   }
@@ -333,7 +335,7 @@ function blobHdr(ctype) {
 const PAGE_HDR = { "X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'; object-src 'none'", "Referrer-Policy": "same-origin",
   ...(process.env.RENDER ? { "Strict-Transport-Security": "max-age=15552000" } : {}) };
 // Con usuario propio, la app abre ya con esa persona (no se elige de la lista).
-const appYo = yo => APP.replace("<body>", () => "<body>\n<script>window.FQ_YO=" + JSON.stringify({ nombre: yo.nombre, rol: yo.rol }).replace(/</g, "\\u003c") + "</script>");
+const appYo = yo => APP.replace("<body>", () => "<body>\n<script>window.FQ_YO=" + JSON.stringify({ nombre: yo.nombre, rol: yo.rol, temp: !yo.clave_propia }).replace(/</g, "\\u003c") + "</script>");
 const LOGIN_U = comun => LOGIN.replace("<!--USR-->", '<input type="text" name="usuario" autocomplete="username" autocapitalize="words" placeholder="Usuario (tu nombre)"' + (comun ? "" : " required") + ">")
   .replace("Ingresá la clave del equipo. Queda recordada en este celular.", comun ? "Ingresá tu usuario y tu clave. Si todavía no tenés usuario, dejalo vacío y poné la clave del equipo." : "Ingresá tu usuario y tu clave. Queda recordada en este celular.");
 let FONT;
@@ -411,6 +413,25 @@ async function handle(req, res) {
 
   if (p === "/" && req.method === "GET") return send(res, 200, yo.nombre ? appYo(yo) : APP, "text/html; charset=utf-8", PAGE_HDR);
   if (p === "/shim.js") return send(res, 200, SHIM, "text/javascript; charset=utf-8");
+
+  /* Cambiar la clave propia (pedido de Juan, 2026-12-16). Con la clave que generó Juan (clave_propia = false) no se pide
+     la actual: la persona acaba de entrar con ella. Con una clave propia, sí. Las otras sesiones de esa persona se cierran. */
+  if (p === "/api/mi-clave" && req.method === "POST") {
+    if (!yo.nombre) return send(res, 403, { error: "Para cambiar la clave hay que entrar con usuario propio." });
+    const k = "c:" + yo.nombre.toLowerCase();
+    if (tooMany(k, 10)) return send(res, 429, { error: "Demasiados intentos. Esperá 15 minutos." });
+    const b = await jsonBody(req, 4096), nueva = normCode(b.nueva);
+    const r = await pool.query("SELECT clave_hash, clave_propia FROM usuarios WHERE nombre = $1 AND activo", [yo.nombre]);
+    if (!r.rows.length) return send(res, 404, { error: "No existe ese usuario." });
+    if (r.rows[0].clave_propia && !claveOk(normCode(b.actual), r.rows[0].clave_hash)) { tries.get(k).push(Date.now()); return send(res, 400, { error: "La clave actual no es correcta." }); }
+    if (nueva.length < 6) return send(res, 400, { error: "La clave nueva tiene que tener al menos 6 letras o números." });
+    if (r.rows[0].clave_hash && claveOk(nueva, r.rows[0].clave_hash)) return send(res, 400, { error: "Elegí una clave distinta de la que te dieron." });
+    await pool.query("UPDATE usuarios SET clave_hash = $2, clave_propia = true WHERE nombre = $1", [yo.nombre, hashClave(nueva)]);
+    const m = /(?:^|;\s*)fqu=([A-Za-z0-9_-]{20,100})/.exec(req.headers.cookie || "");
+    await pool.query("DELETE FROM sesiones WHERE nombre = $1 AND id <> $2", [yo.nombre, m ? sha(m[1]) : ""]);
+    await pool.query("INSERT INTO doc_history (col, id, op, body, usuario, ip) VALUES ('usuario', $1, 'clave-propia', '{}', $1, $2)", [yo.nombre, clientIp(req)]);
+    return send(res, 200, { ok: true });
+  }
 
   // Lectura: todos los documentos cambiados después de "since" (número de secuencia).
   if (p === "/api/docs" && req.method === "GET") {
@@ -676,7 +697,7 @@ async function handle(req, res) {
   /* ---------- usuarios y claves: solo Juan con la clave de Dirección ---------- */
   if (p.startsWith("/api/dir/usuario") && !(dirOk(req) && (yo.comun || yo.rol === "dir"))) return send(res, 403, { error: "clave" });
   if (p === "/api/dir/usuarios" && req.method === "GET") {
-    const r = await pool.query(`SELECT u.nombre, u.rol, u.activo, u.clave_hash IS NOT NULL AS clave, u.at,
+    const r = await pool.query(`SELECT u.nombre, u.rol, u.activo, u.clave_hash IS NOT NULL AS clave, u.clave_propia AS propia, u.at,
       (SELECT count(*) FROM sesiones s WHERE s.nombre = u.nombre AND s.vence > now())::int AS sesiones,
       (SELECT max(at) FROM sesiones s WHERE s.nombre = u.nombre) AS ultima FROM usuarios u ORDER BY u.activo DESC, u.nombre`);
     return send(res, 200, { usuarios: r.rows, claveComun: await claveComun() });
@@ -700,7 +721,7 @@ async function handle(req, res) {
     if (!ex.rows.length) return send(res, 404, { error: "No existe ese usuario." });
     if (acc === "clave") {
       const c = newCode(), txt = c.slice(0, 5) + "-" + c.slice(5);
-      await pool.query("UPDATE usuarios SET clave_hash = $2, activo = true WHERE nombre = $1", [nombre, hashClave(normCode(txt))]);
+      await pool.query("UPDATE usuarios SET clave_hash = $2, clave_propia = false, activo = true WHERE nombre = $1", [nombre, hashClave(normCode(txt))]);
       await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
       await log("nueva-clave"); return send(res, 200, { clave: txt });
     }
