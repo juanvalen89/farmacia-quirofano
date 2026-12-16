@@ -26,6 +26,9 @@ const R = {
   mhist: [["med", txt, "médico"], ["fecha", fecha, "fecha"]],
   arqueo: [["fecha", fecha, "fecha"]],
   transf: [["fecha", fecha, "fecha"]],
+  prodn: [["pid", v => num(v) && v > 0, "número de producto"], ["n", txt, "nombre del producto"]],
+  palias: [["prod", num, "producto"], ["de", txt, "texto de la factura"]],
+  ingpend: [["desc", txt, "texto de la factura"]],
 };
 
 // Devuelve la lista de problemas (vacía si está bien). completo = registro entero (set/create); si no, solo los campos que vienen.
