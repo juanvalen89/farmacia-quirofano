@@ -46,7 +46,7 @@ const pool = new Pool({
 // Una conexión inactiva que la base corta no debe tirar abajo todo el servidor.
 pool.on("error", e => console.error("base: conexión inactiva perdida:", e.message));
 
-const USUARIOS_INICIALES = [["Paula", "jefa"], ["Johana", "circ"], ["Brenda", "circ"], ["Otra circulante", "circ2"], ["Agustina Piccoli", "adm"], ["Juan", "dir"], ["Directores (solo ver)", "dirv"]];
+const USUARIOS_INICIALES = [["Paula", "jefa"], ["Johana", "circ"], ["Brenda", "circ"], ["Otra circulante", "circ2"], ["Silvana García", "circ2"], ["Mariela Klug", "circ2"], ["María Turienzo", "circ2"], ["Agustina Piccoli", "adm"], ["Juan", "dir"], ["Directores (solo ver)", "dirv"]];
 const ROLES = new Set(["jefa", "circ", "circ2", "adm", "dir", "dirv"]);
 let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
@@ -86,7 +86,7 @@ async function migrate() {
     ALTER TABLE blobs ADD COLUMN IF NOT EXISTS dueno text;
     CREATE INDEX IF NOT EXISTS blobs_dueno_dia ON blobs (dueno, created_at);
   `);
-  // Los usuarios que ya existían en la app, sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
+  // Los usuarios que ya existían en la app (y las circulantes con usuario propio, pedido de Juan 2026-12-16), sin clave todavía: Juan les genera una desde Más > Usuarios y permisos.
   for (const [n, r] of USUARIOS_INICIALES) await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [n, r]);
   // El contador de órdenes arranca después del número más alto que ya existe.
   const mx = (await pool.query("SELECT COALESCE(MAX((substring(data->>'nro' from '(\\d+)\\s*$'))::int),0) AS m FROM docs WHERE col='mov' AND data->>'t'='oc'")).rows[0].m;

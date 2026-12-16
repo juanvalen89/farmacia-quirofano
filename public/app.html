@@ -293,7 +293,7 @@ function ls(k,v){try{if(v===undefined){const x=localStorage.getItem(k);return x?
 function newId(){return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 
 /* ---------- datos ---------- */
-const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:window.FQ_YO?window.FQ_YO.nombre:(u=>["Paula","Johana","Brenda","Otra circulante","Agustina Piccoli","Juan","Directores (solo ver)"].includes(u)?u:"")(ls("fq_user")||""), readOnly:false, stale:false,
+const S = {mode:"wait", mov:[], kits:[], view:"inicio", sub:null, user:window.FQ_YO?window.FQ_YO.nombre:(u=>["Paula","Johana","Brenda","Otra circulante","Silvana García","Mariela Klug","María Turienzo","Agustina Piccoli","Juan","Directores (solo ver)"].includes(u)?u:"")(ls("fq_user")||""), readOnly:false, stale:false,
   fStock:"todos", qStock:"",
   cx: ls("fq_cx") || nuevoCx(),
   ing:{prov:"",remito:"",prod:null,cant:"",lote:"",venc:"",precio:""},
@@ -462,7 +462,7 @@ function vencen(dias){
 }
 
 /* ---------- usuarios y permisos ---------- */
-const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"},{n:"Directores (solo ver)",rol:"dirv"}];
+const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Silvana García",rol:"circ2"},{n:"Mariela Klug",rol:"circ2"},{n:"María Turienzo",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"},{n:"Directores (solo ver)",rol:"dirv"}];
 const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circulante: solo carga el consumo de la cirugía",adm:"Administración",dir:"Acceso total",dirv:"Directores: ven la caja, no cargan"};
 const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Libro de psicotrópicos y estupefacientes"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["verctrl","Ver control de stock y diferencias al cerrar cirugías"],["min","Aprobar y cambiar el stock mínimo"],["anultodo","Anular registros de otra persona"],["caja","Cargar la plata que entra y sale de la clínica, con su comprobante"],["cajaver","Ver la plata que entra y sale de la clínica"]];
 // Drogas que van al libro (según farmacia: fentanilo, remifentanilo, morfina y ketamina). Paula o Juan pueden sumar o quitar otras desde la ficha del producto.
