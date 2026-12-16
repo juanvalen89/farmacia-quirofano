@@ -489,7 +489,7 @@ function vencen(dias){
 /* ---------- usuarios y permisos ---------- */
 const USERS=[{n:"Paula",rol:"jefa"},{n:"Johana",rol:"circ"},{n:"Brenda",rol:"circ"},{n:"Otra circulante",rol:"circ2"},{n:"Silvana García",rol:"circ2"},{n:"Mariela Klug",rol:"circ2"},{n:"María Turienzo",rol:"circ2"},{n:"Agustina Piccoli",rol:"adm"},{n:"Juan",rol:"dir"},{n:"Directores (solo ver)",rol:"dirv"}];
 const ROLES={jefa:"Jefa de quirófano",circ:"Circulante de farmacia",circ2:"Circulante: solo carga el consumo de la cirugía",adm:"Administración",dir:"Acceso total",dirv:"Directores: ven la caja, no cargan"};
-const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Seguimiento de psicotrópicos (fentanilo, remifentanilo, morfina, ketamina)"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["verctrl","Ver control de stock y diferencias al cerrar cirugías"],["min","Aprobar y cambiar el stock mínimo"],["anultodo","Anular registros de otra persona"],["caja","Cargar la plata que entra y sale de la clínica, con su comprobante"],["cajaver","Ver la plata que entra y sale de la clínica"]];
+const PERM_TXT=[["cx","Registrar cirugías y consumo"],["farm","Entregar canastos y cerrar cirugías con la devolución"],["stock","Ver stock, vencimientos y movimientos"],["ing","Recibir mercadería e ingresarla al stock"],["aj","Conteos, bajas y roturas"],["ped","Anotar faltantes en la lista"],["armaoc","Armar órdenes de compra: productos, cantidades y proveedor"],["pedir","Llamar al proveedor y marcar la orden como pedida"],["compra","Autorizar insumos especiales y anular cualquier orden"],["admin","Facturas, pagos y saldo con proveedores"],["fact","Ver lo que se factura al médico"],["rep","Reportes de costos"],["kits","Crear y quitar kits"],["precios","Ver precios de costo"],["libro","Seguimiento de psicotrópicos (fentanilo, remifentanilo, morfina, ketamina)"],["ctrl","Marcar qué productos son controlados"],["control","Revisar diferencias de conteo y control de stock"],["verctrl","Ver control de stock y diferencias al cerrar cirugías"],["min","Aprobar y cambiar el stock mínimo"],["anultodo","Anular registros de otra persona"],["caja","Cargar la plata que entra y sale de la clínica, con su comprobante"],["cajaver","Ver la plata que entra y sale de la clínica"],["carro","Controlar los carros de paro (aparte del stock)"]];
 // Drogas con seguimiento de uso (Juan 2026-12-16: solo fentanilo, remifentanilo, morfina y ketamina; lista fija, no se pasa al libro oficial desde la app).
 const CTRL0={291:"E",325:"E",310:"E",306:"P"};
 const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
@@ -498,7 +498,7 @@ const CTRL_N={E:"Estupefaciente",P:"Psicotrópico"};
    los contadores. Paula deja de ver esa parte; Juan la sigue viendo y los directores siguen viendo la caja sin cargar. */
 const ADM_PRUEBA=["admin","fact"];
 const AVISO_ADM=`<p class="note"><span class="pill warn">En prueba</span> Parte de administración: la usa Agustina y se revisa con los contadores. La farmacia no depende de esto.</p>`;
-const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits"],circ2:["cx","stock"],adm:["stock","admin","fact","rep","precios","verctrl","caja","cajaver"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>!["armaoc","caja","cajaver"].concat(ADM_PRUEBA).includes(p)),dirv:["cajaver"],dir:PERM_TXT.map(x=>x[0])};
+const PERM={circ:["cx","farm","stock","ing","aj","ped","armaoc","precios","libro","kits","carro"],circ2:["cx","stock","carro"],adm:["stock","admin","fact","rep","precios","verctrl","caja","cajaver"],jefa:PERM_TXT.map(x=>x[0]).filter(p=>!["armaoc","caja","cajaver"].concat(ADM_PRUEBA).includes(p)),dirv:["cajaver"],dir:PERM_TXT.map(x=>x[0])};
 /* La "Otra circulante" no ve precios (su perfil no tiene "precios"); el médico en el portal sí ve lo suyo. */
 function verPr(){ return !!MED||can("precios") }
 /* Con usuario y clave propios (2026-12-12) el servidor dice quién entró y con qué perfil: window.FQ_YO. */
@@ -507,7 +507,7 @@ function rolDe(n){ if(YO&&n===YO.nombre) return YO.rol; return USERS.find(u=>u.n
 /* Portal del médico: el servidor abre la app con window.FQ_MED y solo le manda sus datos. */
 const MED=window.FQ_MED||null, BLOB=(MED?"/m":"")+"/_blob/";
 function can(p){ if(MED) return false; return (PERM[rolDe(S.user)]||[]).includes(p)}
-const NEED={difrev:"farm",cntq:"control",ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",repcx:"cx",repok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"cx",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",provsave:"admin",liqcerrar:"admin",liqreabrir:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",minok:"min",minall:"min",minauto:"min"};
+const NEED={difrev:"farm",cntq:"control",ccent:"farm",cccerrar:"farm",ccok:"farm",ccnew:"cx",ccadd:"cx",cccomp:"cx",compok:"cx",repcx:"cx",repok:"cx",cxent:"farm",cxcerrar:"farm",cierreok:"farm",cxcorr:"farm",corrok:"farm",cxcons:"cx",cxdir:"cx",cntsave:"cx",cntaj:"control",cntrec:"control",codsave:"ing",ctrlset:"ctrl",libromark:"libro",cxsave:"cx",kit:"cx",ingsave:"ing",ingfrom:"ing",ocrec:"ing",ajsave:"aj",pedadd:"ped",pedsug:"ped",pedfrom:"ped",ocnew:"armaoc",ocrev:"armaoc",recibir:"ing",recsin:"ing",ocped:"pedir",ocaut:"compra",facsave:"admin",provsave:"admin",liqcerrar:"admin",liqreabrir:"admin",facleer:"admin",pagosave:"admin",facopen:"admin",kitsave:"kits",kitok:"kits",kitdel:"kits",carroadd:"carro",carroren:"carro",carrox:"carro",minok:"min",minall:"min",minauto:"min"};
 function vLogin(){
   return `<div class="sec"><h2>¿Quién sos?</h2><p class="note">Elegí tu usuario para entrar. Por ahora no pide clave.</p>
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span><span class="q">›</span></button>`).join("")}</div></div>`;
@@ -663,7 +663,8 @@ function vInicio(){
     can("farm")&&(n=>n?fila('data-a="go" data-v="mas" data-s="devol"',"Devoluciones con diferencia","corregir lo que volvió o darlas por revisadas",n):"")(difsPend().length),
     nDif?fila('data-a="go" data-v="mas" data-s="control"',"Diferencias de conteo para revisar","",nDif):"",
     nCont?fila('data-a="go" data-v="mas" data-s="conteo"',"Conteo al azar",cntA()===S.user?"hoy te toca a vos · productos sin contar":"hoy le toca a "+esc(cntA())+" · productos sin contar",nCont):"",
-    ven.length?fila('data-a="go" data-v="mas" data-s="venc"',"Lotes que vencen en 60 días","",ven.length):""].filter(Boolean);
+    ven.length?fila('data-a="go" data-v="mas" data-s="venc"',"Lotes que vencen en 60 días","",ven.length):"",
+    can("carro")&&(l=>l.length?fila('data-a="go" data-v="mas" data-s="carros"',"Carros de paro: medicamentos para renovar",CARROS.map(c=>"Carro "+c+": "+l.filter(m=>m.carro===c).length).join(" · ")+(l.some(m=>carroDias(m)<0)?" · hay vencidos":" · vencen en "+CARRO_AVISO+" días o menos"),l.length,l.some(m=>carroDias(m)<0)?"crit":"warn"):"")(carroAvisos())].filter(Boolean);
   const admDir=verVencidos();
   return `
   ${pri||sec2?`<div class="sec"><h3>Ahora te toca</h3><div class="btns" style="flex-direction:column">${pri}${sec2}</div></div>`:""}
@@ -693,6 +694,8 @@ function movTxt(m){
   if(m.t==="fac") return ["Factura "+(m.nro||"s/n")+" · "+(m.prov||""), m.oc?"de "+(ocById(m.oc)?.nro||"orden"):"sin orden asociada", money(m.total)];
   if(m.t==="cntq") return ["Conteo al azar · cambio de turno", fdate(m.fecha)+": le tocaba a "+(m.de||"?")+", pasó a "+(m.a||"?")+(m.motivo?" · "+m.motivo:""), ""];
   if(m.t==="cnt") return ["Conteo · "+(P[m.prod]?.n||"?"), "contó "+num(m.cont)+(can("control")?" · el sistema decía "+num(m.sis):"")+(m.res?.a==="aj"?" · stock ajustado":m.res?.a==="rec"?" · se pidió recuento":""), can("control")&&m.cont!==m.sis?(m.cont>m.sis?"+":"")+num(m.cont-m.sis):""];
+  if(m.t==="carro") return ["Carro de paro "+m.carro+" · "+(m.nom||"?"), (m.de?"renovado":"agregado")+(m.lote?" · lote "+m.lote:"")+(m.venc?" · vence "+fdate(m.venc):""), num(m.cant)];
+  if(m.t==="carrox") return ["Carro de paro "+m.carro+" · sacado · "+(m.nom||"?"), m.motivo||"", ""];
   if(m.t==="cod") return ["Código de barras · "+(P[m.prod]?.n||"?"), m.cod||"quitado", ""];
   if(m.t==="iva") return ["Alícuota de IVA · "+(P[m.prod]?.n||"?"), m.v===""?"sin definir":m.v+" %", ""];
   if(m.t==="ctrl") return ["Marca de controlado · "+(P[m.prod]?.n||"?"), m.v?CTRL_N[m.v]:"Deja de ser controlado", ""];
@@ -999,11 +1002,11 @@ function vFacturas(){
 }
 function vMas(){
   const s=S.sub;
-  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal();
-  const it=[["conteo","Conteo al azar del día","8 productos por día, elegidos al azar, sobre todo medicación y lo más caro. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Seguimiento de psicotrópicos","Fentanilo, remifentanilo, morfina y ketamina: uso por paciente y saldo, para chequear"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
+  if(s==="ing") return vIng(); if(s==="mov") return vMov(); if(s==="rep") return vRep(); if(s==="liq"&&can("fact")) return vLiq(); if(s==="cta"&&can("fact")) return vCta(); if(s==="farm"&&can("fact")&&can("precios")) return vFarm(); if(s==="kits") return vKits(); if(s==="venc") return vVenc(); if(s==="carros"&&can("carro")) return vCarros(); if(s==="users") return vUsers(); if(s==="prov"&&(can("admin")||can("compra"))) return vProv(); if(s==="conteo"&&cntPuede()) return vConteo(); if(s==="control"&&(can("control")||can("verctrl"))) return vControl(); if(s==="min"&&can("stock")&&can("precios")) return vMin(); if(s==="libro"&&can("libro")) return vLibro(); if(s==="devol"&&can("farm")) return vDevol(); if(s==="dir"&&S.user==="Juan") return vDir(); if(s==="revm"&&can("admin")) return vRevM(); if(s==="bal"&&can("admin")) return vBal();
+  const it=[["conteo","Conteo al azar del día","8 productos por día, elegidos al azar, sobre todo medicación y lo más caro. Quien cuenta no ve cuánto debería haber"],["control","Control de stock","Lo que entró y salió contra lo que hay, diferencias al cerrar cirugías, faltantes sin explicar y consumos raros"],["min","Stock mínimo","Mínimo sugerido para cada producto según lo que se usa, para aprobar o cambiar"],["ing","Ingreso de mercadería","Recepción con proveedor, remito, lote, vencimiento y precio"],["bal","Stock para el balance","Stock a una fecha (por ejemplo, el cierre del 30/09) valorizado a la última compra y al precio de reposición, para bajar a Excel"],["mov","Movimientos","Todo lo registrado, con quién y cuándo. Nada se borra: se anula con motivo"],["liq","Liquidación a médicos","Por mes y por médico: módulos, tiempo excedido e insumos fuera del módulo"],["cta","Cuenta de cada médico","Como el resumen que se manda por mail: módulo, medicación, electro, cafetería, pagos y saldo"],["farm","Farmacia: consumo y cobro","Por mes y por médico: lo que salió de farmacia, lo que cubre el módulo y lo que se cobra aparte"],["rep","Reportes","Costo por cirugía, por cirujano y productos de mayor gasto"],["venc","Vencimientos","Lotes cargados, ordenados por fecha"],["carros","Carros de paro","Medicamentos de los carros 1 y 2, aparte del stock, con aviso antes de que venzan"],["devol","Devoluciones con diferencia","Cirugías cerradas donde lo que salió no coincide con lo usado más lo que volvió: corregir o dar por revisada"],["libro","Seguimiento de psicotrópicos","Fentanilo, remifentanilo, morfina y ketamina: uso por paciente y saldo, para chequear"],["kits","Kits","Insumos habituales por tipo de cirugía o cirujano"],["prov","Proveedores","Padrón con CUIT y los otros nombres con que aparece cada uno en las facturas"],["users","Usuarios y permisos","Quién puede ver y hacer cada cosa"],["revm","Montos para revisar","Montos que pueden haber quedado mal cargados con punto de miles y precios de ingreso muy distintos al anterior"],["dir","Dirección del quirófano","Semáforo, punto de equilibrio, aportes, costo por hora, simulador, tiempos, insumos y precio de módulos"]].filter(x=>({carros:can("carro"),conteo:cntPuede(),control:can("control")||can("verctrl"),min:can("stock")&&can("precios"),libro:can("libro"),devol:can("farm"),rep:can("rep"),liq:can("fact"),cta:can("fact"),farm:can("fact")&&can("precios"),ing:can("ing"),kits:can("cx")||can("kits"),prov:can("admin")||can("compra"),users:S.user==="Juan"||rolDe(S.user)==="jefa",revm:can("admin"),bal:can("admin"),dir:S.user==="Juan"})[x[0]]??true);
   // Más en bandas por tema (auditoría 2026-12-11). Lo que ve solo Juan va aparte, abajo (pedido de Juan, 2026-12-10).
   const fila=x=>`<button class="row" data-a="go" data-v="mas" data-s="${x[0]}"><span class="g"><span class="n">${x[1]}</span><br><span class="s">${x[2]}</span></span><span class="q" aria-hidden="true">›</span></button>`;
-  const GR=[["Farmacia del día",["ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
+  const GR=[["Farmacia del día",["carros","ing","conteo","devol","kits","libro"]],["Stock y control",["control","min","venc","mov"]],["Compras y reportes",["prov","rep","users"]],["Administración · en prueba",["cta","liq","farm","revm","bal"]]];
   const ok=it.filter(x=>x[0]!=="dir"), mio=it.filter(x=>x[0]==="dir");
   return `<div class="sec"><h2>Más</h2></div>${GR.map(([t,ks])=>{const l=ks.map(k=>ok.find(x=>x[0]===k)).filter(Boolean); return l.length?`<div class="sec"><h3>${t}</h3>${t.includes("en prueba")?AVISO_ADM:""}<div class="list">${l.map(fila).join("")}</div></div>`:""}).join("")}
   ${mio.length?`<div class="sec"><h3>Solo vos · dirección</h3><p class="note">Aparece solo con tu usuario y pide la clave de dirección.</p><div class="list">${mio.map(fila).join("")}</div></div>`:""}
@@ -1071,12 +1074,12 @@ function vIng(){
     <div class="full"><button class="btn pri" data-a="ingsave" ${d.prod?"":"disabled"}>Guardar y cargar otro</button></div>
   </div><p class="note">Proveedor y remito quedan cargados para el siguiente producto del mismo remito. Si el precio cambia, se guarda la historia.</p></div>`;
 }
-const TIPOS={cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja"};
+const TIPOS={cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja",carro:"Carros de paro: cargados y renovados",carrox:"Carros de paro: sacados"};
 /* Listas largas de a 80, con "Ver más" (antes se cortaban en 150 sin aviso). */
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
 /* Sueldos, caja y cuentas de médicos solo los ve quien tiene permiso de ver la caja (auditoría UX-01). */
-const MOV_OPER=new Set(["difrev","cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod","cntq"]);
+const MOV_OPER=new Set(["difrev","cx","cxc","ing","aj","cnt","ped","oc","min","ctrl","libro","repo","compra","farm","cod","cntq","carro","carrox"]);
 function movVer(m){ if(can("cajaver")) return true; return MOV_OPER.has(m.t)||(can("admin")&&["fac","pago"].includes(m.t)) }
 function vMov(){
   const F=S.movF, all=[...S.mov].filter(movVer).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
@@ -1095,6 +1098,59 @@ function vVenc(){
   const l=vencen(36500), hoy=today();
   return `<div class="sec">${back}<h2>Vencimientos</h2><div class="list">${l.length?l.map(m=>{const dias=Math.round((new Date(m.venc)-new Date(hoy))/864e5);return `<div class="row"><span class="g"><span class="n">${esc(P[m.prod].n)}</span><br><span class="s">Lote ${esc(m.lote||"s/d")} · ingresó ${fdate(m.ts)} · ${num(m.cant)} u</span></span><span class="q">${fdate(m.venc)}<small><span class="pill ${dias<0?"crit":dias<=60?"warn":"ok"}">${dias<0?"Vencido":dias+" días"}</span></small></span></div>`}).join(""):`<div class="empty">Los vencimientos aparecen acá a medida que se cargan ingresos con lote y fecha. El Excel actual no los tiene.</div>`}</div></div>`;
 }
+/* ---------- Carros de paro (pedido de Juan, 2026-12-16) ----------
+   Stock APARTE: lo que se carga acá no suma ni resta del stock de farmacia. Hay dos carros, "1" y "2" (Juan después dice cuál es cuál).
+   Cada medicamento del carro es un registro t:"carro" {carro, nom, prod (si coincide con el catálogo), cant, lote, venc}.
+   Renovarlo carga uno nuevo con de=<id del anterior>: el anterior queda en el historial como renovado. Sacarlo sin reponer: t:"carrox"
+   {ref, motivo}. Nada se borra; un error de carga se anula con motivo, como cualquier registro.
+   Aviso en Inicio cuando un medicamento está vencido o vence en CARRO_AVISO días o menos (60, igual que los lotes de farmacia: supuesto
+   mío, a validar con Juan). Lo controlan las circulantes (permiso "carro"), Paula y Juan. */
+const CARROS=["1","2"], CARRO_AVISO=60;
+function carroItems(c){ const reemp=new Set(), fuera=new Set();
+  for(const m of S.mov){ if(m.anul)continue; if(m.t==="carro"&&m.de)reemp.add(m.de); else if(m.t==="carrox")fuera.add(m.ref) }
+  return S.mov.filter(m=>m.t==="carro"&&!m.anul&&!reemp.has(m.id)&&!fuera.has(m.id)&&(!c||m.carro===c)).sort((a,b)=>(a.venc||"9")<(b.venc||"9")?-1:(a.venc||"9")>(b.venc||"9")?1:String(a.nom).localeCompare(String(b.nom))) }
+function carroDias(m){ return /^\d{4}-\d{2}-\d{2}$/.test(m.venc||"")?Math.round((new Date(m.venc+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5):null }
+function carroAvisos(){ return carroItems().filter(m=>{const d=carroDias(m);return d!=null&&d<=CARRO_AVISO}) }
+function carroPill(m){ const d=carroDias(m); return d==null?'<span class="pill mute">Sin fecha</span>':`<span class="pill ${d<0?"crit":d<=CARRO_AVISO?"warn":"ok"}">${d<0?"Vencido":d===0?"Vence hoy":d+" días"}</span>` }
+function carroNoms(){ return [...new Set(PL.filter(p=>p.r==="M").map(p=>p.n).concat(S.mov.filter(m=>m.t==="carro"&&!m.anul).map(m=>m.nom)))].sort() }
+function carroHist(m){ const out=[]; let x=m; const seen=new Set(); while(x&&!seen.has(x.id)){ seen.add(x.id); out.push(x); x=x.de?S.mov.find(y=>y.id===x.de):null } return out }
+function vCarros(){
+  if(!CARROS.includes(S.carro)) S.carro="1";
+  const c=S.carro, l=carroItems(c), av=carroAvisos();
+  const hist=S.mov.filter(m=>(m.t==="carro"||m.t==="carrox")&&m.carro===c).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1);
+  return `<div class="sec">${back}<h2>Carros de paro</h2>
+  <p class="note">Van aparte: lo que se carga acá no suma ni resta del stock de farmacia. Cuando un medicamento vence en ${CARRO_AVISO} días o menos aparece en Inicio para que lo renueven.</p>
+  <div class="seg">${CARROS.map(k=>{const n=av.filter(m=>m.carro===k).length; return `<button data-a="carrosel" data-c="${k}" aria-pressed="${k===c}">Carro ${k}${n?" · "+n+" por vencer":""}</button>`}).join("")}</div></div>
+  <div class="sec"><h3>Carro ${c} · ${l.length} medicamento${l.length===1?"":"s"}</h3>
+  <div class="list">${l.length?l.map(m=>`<button class="row" data-a="carroit" data-id="${m.id}"><span class="g"><span class="n">${esc(m.nom)}</span><br><span class="s">${num(m.cant)} u${m.lote?" · lote "+esc(m.lote):""} · vence ${m.venc?fdate(m.venc):"sin fecha"}</span></span><span class="q">${carroPill(m)}</span><span class="q" aria-hidden="true">›</span></button>`).join(""):`<div class="empty">Todavía no hay medicamentos cargados en el carro ${c}. Cargalos abajo, uno por uno, con su vencimiento.</div>`}</div>
+  <p class="note">Tocá un medicamento para renovarlo (cuando se cambia por uno nuevo o se repone después de usarlo) o para sacarlo del carro.</p></div>
+  <div class="sec"><h3>Agregar al carro ${c}</h3><div class="card form">
+    <label class="f full">Medicamento<input id="ca-nom" list="dl-carro" placeholder="Ej.: Adrenalina 1 mg" maxlength="80" autocomplete="off"><datalist id="dl-carro">${carroNoms().map(n=>`<option value="${esc(n)}">`).join("")}</datalist></label>
+    <label class="f">Cantidad<input id="ca-cant" inputmode="decimal" placeholder="Unidades"></label>
+    <label class="f">Lote<input id="ca-lote" placeholder="Si lo tiene" maxlength="40"></label>
+    <label class="f">Vencimiento<input id="ca-venc" type="date"></label>
+    <div class="f" style="align-self:end"><button class="btn pri" data-a="carroadd">Agregar</button></div>
+  </div></div>
+  ${hist.length?`<div class="sec"><details><summary class="note">Historial del carro ${c} (${hist.length})</summary><div class="list">${hist.slice(0,lim("carro"+c)).map(movRow).join("")}${verMas("carro"+c,hist.length)}</div></details></div>`:""}`;
+}
+function shCarroIt(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m)return "";
+  const vivo=carroItems().some(x=>x.id===id), h=carroHist(m);
+  return `<div class="hd"><h2>${esc(m.nom)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div>
+  <div class="card"><p class="note">Carro ${esc(m.carro)} · ${num(m.cant)} u${m.lote?" · lote "+esc(m.lote):""} · vence ${m.venc?fdate(m.venc):"sin fecha"} ${carroPill(m)}</p><p class="note">Cargó ${esc(m.por||"")} el ${fdate(m.ts)}.</p></div>
+  ${vivo?`<div class="sec"><h3>Renovar</h3><div class="card form"><p class="note full">Cargá el que queda ahora en el carro. El anterior queda en el historial.</p>
+    <label class="f">Cantidad<input id="cr-cant" inputmode="decimal" value="${esc(num(m.cant))}"></label>
+    <label class="f">Lote<input id="cr-lote" maxlength="40" placeholder="Si lo tiene"></label>
+    <label class="f">Vencimiento nuevo<input id="cr-venc" type="date"></label>
+    <div class="f" style="align-self:end"><button class="btn pri" data-a="carroren" data-id="${m.id}">Guardar renovación</button></div></div></div>
+  <div class="sec"><h3>Sacar del carro sin reponer</h3><div class="card form">
+    <label class="f full">Motivo<input id="crx-mot" placeholder="Ej.: se usó en un paro y no hay para reponer" maxlength="120"></label>
+    <div class="full"><button class="btn danger" data-a="carrox" data-id="${m.id}">Sacar del carro</button></div></div></div>`:`<div class="banner">Este registro ya no está en el carro (se renovó, se sacó o se anuló).</div>`}
+  ${h.length>1?`<div class="sec"><h3>Lo que hubo antes en este lugar</h3><div class="list">${h.slice(1).map(x=>`<div class="row"><span class="g"><span class="n">${num(x.cant)} u${x.lote?" · lote "+esc(x.lote):""}</span><br><span class="s">vencía ${x.venc?fdate(x.venc):"sin fecha"} · cargó ${esc(x.por||"")} el ${fdate(x.ts)}</span></span></div>`).join("")}</div></div>`:""}
+  <p class="note">Si se cargó algo mal, abrilo en Movimientos y anulalo con el motivo; después cargalo bien.</p>` } }
+function carroLeer(p){ const g=k=>($("#"+p+"-"+k)?.value||"").trim(), cant=pm(g("cant")), venc=g("venc");
+  if(!(cant>0)){ toast("Poné la cantidad."); return null }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(venc)){ toast("Poné la fecha de vencimiento."); return null }
+  return {cant,lote:g("lote"),venc} }
 /* ---------- liquidación a médicos (reglas vigentes) ---------- */
 const T_EXC=350000; // plástica: por cada 60 min o fracción sobre el tope del módulo, con IVA
 const ESP_BASE={"Oftalmología":"módulo sin IVA, insumos al costo + 26 %","Oculoplástica":"como oftalmología: módulo sin IVA (el IVA va en el renglón mensual), insumos al costo + 26 %","Plástica":"módulos y tiempo con IVA, insumos al costo + 26 %"};
@@ -2195,6 +2251,20 @@ const A={
     if(m>saldo+1&&!dosVeces("pg:"+f.id+":"+m,"El pago ("+money(m)+") es mayor que lo que falta pagar de esta factura ("+money(saldo)+"). Si está bien, tocá de nuevo."))return;
     if(await addDoc("mov",{t:"pago",fac:f.id,prov:f.prov,monto:m,fecha:$("#pg-fecha").value,medio:$("#pg-medio").value,...chqLeer("pg",$("#pg-medio").value)})){toast("Pago registrado.");openSheet(shFac(f.id));render()}
   },
+  carrosel(b){ S.carro=b.dataset.c; render() },
+  carroit(b){ openSheet(shCarroIt(b.dataset.id)) },
+  async carroadd(){ if(needUser())return; const nom=($("#ca-nom")?.value||"").trim().replace(/\s+/g," ");
+    if(!nom){ toast("Escribí el medicamento."); return } const d=carroLeer("ca"); if(!d)return;
+    const p=PL.find(x=>norm(x.n)===norm(nom)), c=CARROS.includes(S.carro)?S.carro:"1";
+    if(await addDoc("mov",{t:"carro",carro:c,nom,...(p?{prod:p.id}:{}),...d})){ for(const k of ["nom","cant","lote","venc"]){ const e=$("#ca-"+k); if(e)e.value="" } toast("Agregado al carro "+c+"."); render() } },
+  async carroren(b){ if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
+    if(!carroItems().some(x=>x.id===m.id)){ toast("Alguien ya lo renovó o lo sacó del carro."); closeSheet(); render(); return }
+    const d=carroLeer("cr"); if(!d)return;
+    if(await addDoc("mov",{t:"carro",carro:m.carro,nom:m.nom,...(m.prod!=null?{prod:m.prod}:{}),...d,de:m.id})){ toast("Renovado."); closeSheet(); render() } },
+  async carrox(b){ if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
+    if(!carroItems().some(x=>x.id===m.id)){ toast("Alguien ya lo renovó o lo sacó del carro."); closeSheet(); render(); return }
+    const mot=($("#crx-mot")?.value||"").trim(); if(!mot){ toast("El motivo es obligatorio."); return }
+    if(await addDoc("mov",{t:"carrox",carro:m.carro,ref:m.id,nom:m.nom,motivo:mot})){ toast("Sacado del carro "+m.carro+"."); closeSheet(); render() } },
   async anular(b){
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
     const propiaSinPedir=m.t==="oc"&&m.por===S.user&&ocParaPedir(m), deLista=m.t==="ped"&&can("armaoc");
