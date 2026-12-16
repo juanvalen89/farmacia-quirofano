@@ -70,7 +70,8 @@ test("E1-2: cada perfil recibe solo lo que puede ver (las circulantes no reciben
   const ve = async U => { const d = await docs(U.cookie); return Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, d.some(x => x.id === id)])); };
   assert.deepEqual(await ve(CIRC), { egr: false, sueliq: false, fac: false, mcobro: false, cx: true });
   assert.deepEqual(await ve(CIRC2), { egr: false, sueliq: false, fac: false, mcobro: false, cx: true });
-  assert.deepEqual(await ve(JEFA), { egr: false, sueliq: false, fac: true, mcobro: true, cx: true });
+  // Farmacia y administración separadas (2026-12-16): la jefa de quirófano ya no recibe facturas ni cuentas de médicos.
+  assert.deepEqual(await ve(JEFA), { egr: false, sueliq: false, fac: false, mcobro: false, cx: true });
   assert.deepEqual(await ve(ADM), { egr: true, sueliq: true, fac: true, mcobro: true, cx: true });
   const dirv = await usuario("dirv");
   assert.deepEqual(await ve(dirv), { egr: true, sueliq: true, fac: true, mcobro: true, cx: true });
@@ -92,4 +93,13 @@ test("E1-3: el historial guarda quién, desde qué IP y cómo estaba antes", asy
   const h = (await db().query("SELECT op, usuario, ip, antes FROM doc_history WHERE id = $1 ORDER BY hid", [id])).rows;
   assert.equal(h.length, 2); assert.equal(h[1].usuario, ADM.nombre); assert.ok(h[1].ip);
   assert.equal(h[0].antes, null); assert.equal(h[1].antes.monto, 100);
+});
+
+test("Separación 2026-12-16: la jefa de quirófano no carga ni anula lo de administración", async () => {
+  assert.equal(st(await write(JEFA.cookie, [{ id: uid("perm"), data: { t: "fac", prov: "Prov J", nro: "1-2", total: 1 } }])), 403, "cargó una factura");
+  assert.equal(st(await write(JEFA.cookie, [{ id: uid("perm"), data: { t: "mcobro", med: "Dr. X", monto: 1, fecha: "2026-12-16" } }])), 403, "cargó un pago de médico");
+  const id = uid("perm");
+  await write(ADM.cookie, [{ id, data: { t: "fac", prov: "Prov J", nro: "1-3", total: 1 } }]);
+  assert.equal(st(await write(JEFA.cookie, [{ op: "update", id, data: { anul: { motivo: "prueba", ts: new Date().toISOString() } } }])), 403, "anuló una factura de Agustina");
+  assert.equal(st(await write(DIR.cookie, [{ op: "update", id, data: { anul: { motivo: "prueba", ts: new Date().toISOString() } } }])), 200, "Juan sí puede");
 });

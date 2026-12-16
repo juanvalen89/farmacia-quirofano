@@ -9,7 +9,9 @@ const PERM = {
   circ: ["cx", "farm", "stock", "ing", "aj", "ped", "armaoc", "precios", "libro", "kits"],
   circ2: ["cx"],
   adm: ["stock", "admin", "fact", "rep", "precios", "verctrl", "caja", "cajaver"],
-  jefa: TODOS.filter(p => !["armaoc", "caja", "cajaver"].includes(p)),
+  // Farmacia y administración separadas (Juan, 2026-12-16): la jefa de quirófano ya no ve ni carga lo de administración
+  // (facturas y pagos a proveedores, lo que se cobra a los médicos). Esa parte queda en prueba, solo para Agustina y Juan.
+  jefa: TODOS.filter(p => !["armaoc", "caja", "cajaver", "admin", "fact"].includes(p)),
   dirv: ["cajaver"],
   dir: TODOS,
 };
@@ -38,7 +40,7 @@ function ocultos(yo) {
   return out.length ? out : null;
 }
 // Versión de lo que ve cada perfil: si cambia (otro usuario en el mismo celular, permisos nuevos), el celular vuelve a leer todo.
-const VERSION = "p1";
+const VERSION = "p2";
 const vista = yo => VERSION + ":" + (yo && yo.nombre ? yo.rol : "comun");
 
 // ¿Puede escribir un registro de este tipo? Devuelve un texto de error o "".
@@ -52,8 +54,10 @@ function puedeEscribir(yo, col, t) {
 // Los faltantes de la lista y las órdenes las anulan quienes arman las órdenes; lo de plata, quien tiene permiso de escribirlo.
 function puedeAnular(yo, antes) {
   if (!yo || !yo.nombre) return "";
-  if (can(yo.rol, "anultodo")) return "";
   const t = antes.t, por = antes.por;
+  // Lo de plata lo anula solo quien puede cargarlo, aunque tenga "anular registros de otros" (la jefa no anula lo de administración).
+  if (GRUPO_DE[t] && por !== yo.nombre) return puedeEscribir(yo, "mov", t);
+  if (can(yo.rol, "anultodo")) return "";
   if (por === yo.nombre) return "";
   if (t === "ped" || t === "oc") return can(yo.rol, "ped", "armaoc", "pedir", "compra") ? "" : "Tu usuario no puede anular este registro.";
   if (GRUPO_DE[t]) return puedeEscribir(yo, "mov", t);
