@@ -656,7 +656,7 @@ function vInicio(){
   const ab=cxAbiertas().length+ccAbiertos().length, nAuto=vivos("ped").filter(m=>m.auto&&(m.estado||"pendiente")==="pendiente").length;
   const nOc=can("pedir")?vivos("oc").filter(o=>ocParaPedir(o)).length:0, nDif=CONTEO_CIEGO&&can("control")?difPend().length:0, nCont=CONTEO_CIEGO&&(cntA()===S.user||can("control"))?conteoHoy().filter(x=>!x.hecho).length:0;
   const pri=can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button>`:nOc?`<button class="btn pri" data-a="pedtab" data-t="oc" data-go="1">Órdenes para pedir · ${nOc}</button>`:"";
-  const sec2=[can("cx")?`<button class="btn" data-a="go" data-v="cx">Cirugías${ab?" · "+ab+" abiertas":""}</button>`:"", can("ing")?`<button class="btn" data-a="recibir">Recibir mercadería</button>`:"", can("uso")?`<button class="btn" data-a="usonew">${can("farm")?"Salida para uso diario":"Pedir para uso diario"}</button>`:""].filter(Boolean).join("");
+  const sec2=[can("cx")?`<button class="btn" data-a="go" data-v="cx">Cirugías${ab?" · "+ab+" abiertas":""}</button>`:"", can("ing")?`<button class="btn" data-a="recibir">Recibir mercadería</button>`:"", can("uso")?`<button class="btn" data-a="usonew">Salida para uso diario</button>`:""].filter(Boolean).join("");
   const fila=(attrs,n,s2,q,cls)=>`<button class="row" ${attrs}><span class="g"><span class="n">${n}</span>${s2?`<br><span class="s">${s2}</span>`:""}</span><span class="q ${cls||""}">${q}</span><span class="q" aria-hidden="true">›</span></button>`;
   const pend=[
     can("farm")&&(n=>n?fila('data-a="usonew"',"Pedidos de uso diario para aprobar","agua destilada, gasas y otros fuera de los canastos",n):"")(usoPend().length),
@@ -743,8 +743,8 @@ function vCxLista(){
   const ab=cxAbiertas();
   const nc=CONTEO_CIEGO&&cntA()===S.user?conteoHoy().filter(x=>!x.hecho).length:0;
   return `${nc?`<div class="sec"><div class="banner">Te toca el recuento al azar ${(()=>{const d=cntDia();return d===today()?"hoy":"del "+fdate(d)})()}: ${nc} producto(s) para contar. <div class="btns"><button class="btn sm pri" data-a="go" data-v="cx" data-s="conteo">Contar ahora</button></div></div></div>`:""}<div class="sec"><h2>Cirugías</h2>
-  <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button><button class="btn" data-a="ccent">Entregar canasto compartido</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button>${can("uso")?`<button class="btn" data-a="usonew">${can("farm")?"Salida para uso diario":"Pedir para uso diario"}</button>`:""}</div>
-  <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. "Uso diario" es lo que sale de farmacia fuera de un canasto, por ejemplo agua destilada para las esterilizadoras o gasas para el anestesista: lo aprueba alguien de farmacia. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó.</p></div>
+  <div class="btns">${can("farm")?`<button class="btn pri" data-a="cxent">Entregar un canasto</button><button class="btn" data-a="ccent">Entregar canasto compartido</button>`:""}<button class="btn" data-a="cxdir">Cargar sin entrega previa</button>${can("uso")?`<button class="btn" data-a="usonew">Salida para uso diario</button>`:""}</div>
+  <p class="note">Tres pasos: farmacia entrega el canasto, la circulante carga lo usado y farmacia cierra contando lo que volvió. "Sin entrega previa" es para cuando el canasto no se registró. "Uso diario" es lo que sale de farmacia fuera de un canasto, por ejemplo agua destilada para las esterilizadoras o gasas para el anestesista. El canasto compartido es uno solo para varias cirugías del día, de uno o varios médicos: cada cirugía se carga aparte con lo que usó.</p></div>
   ${(cc=>cc.length?`<div class="sec"><h3>Canastos compartidos abiertos (${cc.length})</h3><div class="list">${cc.map(m=>{const h=ccHijas(m.id), md=[...new Set(h.map(x=>x.cirujano))];
     return `<button class="row" data-a="ccver" data-id="${m.id}"><span class="g"><span class="n">Canasto compartido${m.nota?" · "+esc(m.nota):""}</span><br><span class="s">${fdate(m.fecha)} · ${esc(m.esp||"")} · entregó ${esc(m.por)}</span><br><span class="s"><b>${h.length?h.length+" cirugía(s): "+esc(md.join(", ")):"Todavía sin cirugías"}. Tocá para agregar cirugías${can("farm")?" o cerrarlo":""}.</b></span></span><span class="pill warn">Abierto</span></button>`}).join("")}</div></div>`:"")(ccAbiertos())}
   <div class="sec"><h3>Abiertas (${ab.length})</h3><div class="list">${ab.length?ab.map(m=>{const e=EST_CX[m.estado], sig=m.estado==="entregada"?"cxcons":"cxcerrar", pue=m.estado==="entregada"?can("cx"):can("farm");
@@ -761,7 +761,9 @@ function vCxLista(){
    APROBACIÓN (Juan, 2026-12-16): alguien de farmacia (permiso "farm": Johana, Brenda, Paula, Juan) tiene que aprobar.
    Las demás circulantes dejan un pedido (t:"usop", estado pendiente) que no toca el stock; al aprobarlo se crean los ajustes
    (con id fijo, pedido+renglón, para que dos aprobaciones a la vez no lo descuenten dos veces). Se puede rechazar con motivo.
-   Supuesto mío: cuando lo carga alguien de farmacia, queda aprobado en el momento (lo aprueba quien lo saca). */
+   Supuesto mío: cuando lo carga alguien de farmacia, queda aprobado en el momento (lo aprueba quien lo saca).
+   CAMBIO (Juan, 2026-12-17, por Brenda): nadie aprueba antes. Todas las circulantes registran la salida directo y baja el stock.
+   Los pedidos t:"usop" que hayan quedado pendientes se siguen viendo para aprobar o rechazar; no se crean nuevos. */
 const USO_T="Uso diario";
 const USO_DEST=["Esterilización","Anestesia (fuera de una cirugía)","Uso general del quirófano","Otro"];
 function usoS(){ return S.uso=S.uso||{fecha:today(),dest:"",para:"",items:[]} }
@@ -777,7 +779,7 @@ function usoAdd(id){ const d=usoS();
 function vUso(){ const d=usoS(), hoy=today();
   const rec=usoDocs().filter(m=>usoFecha(m)>=new Date(Date.now()-6*864e5).toISOString().slice(0,10)).sort((a,b)=>(a.ts||"")<(b.ts||"")?1:-1).slice(0,30);
   const frec=(()=>{ const c={}; for(const m of usoDocs())c[m.prod]=(c[m.prod]||0)+1; return Object.keys(c).filter(id=>P[id]&&!C.ctrl[id]).sort((a,b)=>c[b]-c[a]).slice(0,8).map(Number) })();
-  const fa=can("farm"), pe=fa?usoPend():[], mi=fa?[]:usoMios(), EST={pendiente:["warn","Esperando aprobación"],aprobado:["ok","Aprobado"],rechazado:["crit","Rechazado"]};
+  const fa=true, pe=can("farm")?usoPend():[], mi=usoMios(), EST={pendiente:["warn","Esperando aprobación"],aprobado:["ok","Aprobado"],rechazado:["crit","Rechazado"]};
   return `${pe.length?`<div class="sec"><h3>Pedidos para aprobar (${pe.length})</h3><div class="list">${pe.map(m=>`<div class="row"><span class="g"><span class="n">${esc(m.dest||"")}${m.para?" · "+esc(m.para):""}</span><br><span class="s">${fdate(m.fecha)} · pidió ${esc(m.por||"")}</span><br><span class="s"><b>${esc(usoItTxt(m))}</b>${(m.items||[]).some(([id,q])=>q>C.st[id])?' · <span class="pill warn">más de lo que figura en stock</span>':""}</span></span><span class="q" style="display:flex;flex-direction:column;gap:6px"><button class="btn sm pri" data-a="usook" data-id="${m.id}">Aprobar</button><button class="btn sm" data-a="usono" data-id="${m.id}">Rechazar</button></span></div>`).join("")}</div><p class="note">Al aprobar baja el stock. Si hay que cambiar algo, rechazalo con el motivo y que lo vuelvan a pedir.</p></div>`:""}
   <div class="sec"><button class="btn ter" data-a="go" data-v="cx" style="align-self:flex-start">‹ Volver a la lista</button><h2>${fa?"Salida para uso diario":"Pedir para uso diario"}</h2>
   <p class="note">Lo que sale de farmacia fuera de un canasto: por ejemplo agua destilada para las esterilizadoras o gasas para el anestesista. ${fa?"Baja el stock y queda registrado quién lo sacó, cuándo y para qué.":"Lo aprueba alguien de farmacia (Johana, Brenda o Paula): recién ahí baja el stock."}</p>
@@ -2182,7 +2184,6 @@ const A={
     if(!d.dest){bad("#uso-dest","Elegí para dónde sale.");return} if(d.dest==="Otro"&&!d.para.trim()){bad("#uso-para","Escribí para qué es.");return}
     const items=d.items.filter(it=>it.q>0&&!C.ctrl[it.id]); if(!items.length){toast("Agregá al menos un producto.");return}
     const para=d.para.trim(), its=items.map(it=>[it.id,Math.round(it.q*100)/100]);
-    if(!can("farm")){ if(await addDoc("mov",{t:"usop",dest:d.dest,para,fecha:d.fecha,items:its,estado:"pendiente"})){ S.uso={fecha:today(),dest:d.dest,para:"",items:[]}; toast("Pedido enviado. Lo tiene que aprobar farmacia."); render() } return }
     const grp=newId(); let ok=true;
     for(const [id,q] of its) ok=await addDoc("mov",{t:"aj",prod:id,delta:-q,cant:q,tipo:USO_T,dest:d.dest,para,fecha:d.fecha,grp,motivo:d.dest+(para?" · "+para:"")})&&ok;
     if(ok){ S.uso={fecha:today(),dest:d.dest,para:"",items:[]}; toast("Salida registrada: "+items.length+" producto"+(items.length>1?"s":"")+"."); render() } },
