@@ -820,7 +820,12 @@ function vCx(){
   if(d.mod===undefined)d.mod=modDef(d.esp);
   const cm=calcMod(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]})),d.mod), tot=cm.tot, mo=modById(d.mod);
   const cir=nombresMed(), frec=cirFrec(d.esp), rec=prodRec(d);
-  const kits=kitsAll().filter(k=>!k.esp||k.esp===d.esp);
+  const G=cxG(), kits=kitsAll().filter(k=>(!k.esp||k.esp===d.esp)&&(!G||!GRP[k.g]||k.g===G));
+  const fila=(it,i)=>`<div class="row"><span class="g"><span class="n">${esc(P[it.id].n)}${C.ctrl[it.id]?' <span class="pill warn">'+CTRL_N[C.ctrl[it.id]]+'</span>':""}</span><br><span class="s">${can("precios")?money(C.pr[it.id])+" c/u · ":""}hay ${num(C.st[it.id])}${!ENT&&it.k&&it.q<it.k?` · <b>vuelve a farmacia: ${num(it.k-it.q)}</b> de ${num(it.k)} entregados`:""}</span>${ENT?"":`<br><button class="btn sm" data-a="cxnu" data-i="${i}" aria-pressed="${!!it.nu}">${it.nu?"Abierto sin usar":"Marcar abierto sin usar"}</button>`}</span>
+      <span class="step"><button data-a="cxq" data-i="${i}" data-d="-1" aria-label="Restar uno">−</button><input id="cxq-${it.id}${it.g?"-"+it.g:""}" inputmode="decimal" data-cxqty="${i}" value="${it.q}" aria-label="Cantidad"><button data-a="cxq" data-i="${i}" data-d="1" aria-label="Sumar uno">+</button></span></div>`;
+  const grpSel=G?`<div class="f full fgrp"><b>¿Qué canasto estás cargando?</b><div class="seg" role="group" aria-label="Canasto">${Object.keys(GRP).map(g=>`<button data-a="cxg" data-v="${g}" aria-pressed="${G===g}">${GRPC[g]} · ${d.items.filter(it=>it.g===g).length}</button>`).join("")}</div><span class="note">Lo que agregues, los kits y las búsquedas van al canasto marcado. Así queda separado lo que usa el anestesiólogo de lo que usa el equipo del cirujano.</span></div>`:"";
+  const lista=G?Object.keys(GRP).map(g=>{ const l=d.items.map((it,i)=>[it,i]).filter(([it])=>it.g===g); return `<h4 style="margin:10px 0 4px">${GRP[g]}${G===g?' <span class="pill">cargando acá</span>':""}</h4><div class="list">${l.length?l.map(([it,i])=>fila(it,i)).join(""):`<div class="empty">${G===g?"Elegí un kit o buscá un producto para agregarlo.":`Vacío. Tocá “${GRPC[g]}” arriba para cargarlo.`}</div>`}</div>` }).join("")
+    :`<div class="list">${d.items.length?d.items.map(fila).join(""):`<div class="empty">Elegí un kit o buscá un producto para agregarlo.</div>`}</div>`;
   return `
   <div class="sec"><button class="btn ter" data-a="cxback" style="align-self:flex-start">‹ Volver a la lista</button><h2>${CCE?"Entregar canasto compartido":CC?"Cirugía del canasto compartido":ENT?"Entregar canasto":CONS?"Cargar lo usado":"Cirugía sin entrega previa"}</h2>
   <p class="note">${CCE?"Un solo canasto para varias cirugías del día. Anotá lo que sale de farmacia. Después cada cirugía se carga aparte con lo que usó.":CC?`Canasto del ${fdate(can0?.fecha)}${can0?.nota?" · "+esc(can0.nota):""}. Cargá solo lo que usó este paciente. Lo que se comparte entre varios pacientes (por ejemplo, una ampolla de fentanilo) se reparte después desde el canasto, con "Repartir un insumo compartido".`:ENT?"Paso 1 de 3. Anotá lo que sale de farmacia en el canasto.":CONS?"Paso 2 de 3. Las cantidades son las entregadas: bajá lo que no se usó y agregá lo que se haya pedido de más.":"Se carga directo lo usado, sin control de devolución."}</p>
@@ -830,7 +835,7 @@ function vCx(){
     <label class="f full">Nota<input id="cx-nota" data-cx="nota" value="${esc(d.nota||"")}" placeholder="Opcional. Ej.: miércoles oftalmo, Devoto quirófanos 1 y 2"></label>
   </div></div>`:`<div class="card form">
     <label class="f">Fecha<input type="date" id="cx-fecha" data-cx="fecha" value="${esc(d.fecha)}"></label>
-    <div class="f full fgrp">Quirófano<div class="seg qx" role="group" aria-label="Quirófano">${["1","2","3","4","5"].map(q=>`<button data-a="cxqx" data-v="${q}" aria-pressed="${String(d.qx)===q}">${q}</button>`).join("")}</div></div>
+    <div class="f full fgrp">Quirófano${String(d.qx)==="6"?' <span class="note">· 6 es el de implante capilar</span>':""}<div class="seg qx" role="group" aria-label="Quirófano">${["1","2","3","4","5","6"].map(q=>`<button data-a="cxqx" data-v="${q}" aria-pressed="${String(d.qx)===q}"${q==="6"?' title="Quirófano 6: implante capilar" aria-label="6, implante capilar"':""}>${q}</button>`).join("")}</div></div>
     <label class="f">Especialidad<select id="cx-esp" data-cx="esp" data-rr="1">${opts(ESPS,d.esp)}</select></label>
     <label class="f">Módulo<select id="cx-mod" data-cx="mod" data-rr="2"><option value="">Sin módulo</option>${(MODS[d.esp]||[]).map(m=>`<option value="${m.id}" ${m.id===d.mod?"selected":""}>${esc(m.n)}</option>`).join("")}</select></label>
     <label class="f full">Cirujano${frec.length?`<span class="seg chips" role="group" aria-label="Cirujanos frecuentes">${frec.map(c=>`<button data-a="cxcir" data-v="${esc(c)}" aria-pressed="${d.cirujano===c}">${esc(c)}</button>`).join("")}</span>`:""}<input id="cx-cir" data-cx="cirujano" list="dl-cir" value="${esc(d.cirujano)}" placeholder="Nombre y apellido" autocomplete="off"><datalist id="dl-cir">${cir.map(c=>`<option value="${esc(c)}">`).join("")}</datalist><span id="cx-cir-sim" aria-live="polite">${cirSim(d.cirujano)}</span></label>
@@ -841,13 +846,14 @@ function vCx(){
   ${CC?`<div class="sec"><h3>Lo que hay en el canasto</h3>${(()=>{ if(!can0) return '<p class="note">No se encontró el canasto.</p>'; const e=cxMap(can0.ent), u=ccUsado(can0.id), ac=cxMap(d.items.map(it=>[it.id,it.q]));
       return `<div class="seg" style="flex-wrap:wrap">${Object.keys(e).filter(i=>P[i]).map(i=>{const r=Math.round(((e[i]||0)-(u[i]||0)-(ac[i]||0))*100)/100; const ou=u[i]||0, es=ac[i]||0; return `<button data-a="ccadd" data-id="${i}" aria-pressed="false"${r<0?' style="border-color:var(--warn);color:var(--warn)"':""}>${esc(P[i].n)} · entregados ${num(e[i]||0)}${ou?` · otras cirugías ${num(ou)}`:""}${es?` · esta ${num(es)}`:""} · ${r<0?`<b>se pasa por ${num(-r)}</b>`:`quedan ${num(r)}`}</button>`}).join("")}</div>` })()}
     <p class="note">Tocá un insumo para sumar 1 a esta cirugía. También podés buscar cualquier producto abajo. "Otras cirugías" es lo ya guardado de otros pacientes de este canasto; "esta" es lo que está cargado ahora en esta pantalla. Si dice "se pasa", entre todas las cirugías se cargó más de lo que se entregó.</p></div>`:""}
-  <div class="sec" ${CONS||CC?"hidden":""}><h3>Empezar desde un kit</h3>
-    <div class="seg">${kits.map(k=>`<button data-a="kit" data-id="${esc(k.id)}" aria-pressed="${d.kit===k.id}">${esc(k.nombre)}</button>`).join("")||'<span class="note">No hay kits para esta especialidad.</span>'}</div>
+  ${G&&!(CONS||CC)?`<div class="sec">${grpSel}</div>`:""}
+  <div class="sec" ${CONS||CC?"hidden":""}><h3>Empezar desde un kit${G?" de "+GRPC[G].toLowerCase():""}</h3>
+    <div class="seg">${kits.map(k=>`<button data-a="kit" data-id="${esc(k.id)}" aria-pressed="${G?(d.kits||{})[G]===k.id:d.kit===k.id}">${esc(k.nombre)}</button>`).join("")||`<span class="note">No hay kits ${G?"de "+GRPC[G].toLowerCase()+" ":""}para esta especialidad.${G&&can("kits")?" Cargá los insumos de este canasto y tocá “Guardar como kit”.":""}</span>`}</div>
     <p class="note">El kit carga lo que se entrega al quirófano y solo se corrigen las diferencias: si se usó menos, bajá la cantidad y la diferencia queda anotada como devuelta a farmacia. Puede haber kits por especialidad, por procedimiento o por cirujano. Hoy cada uno trae solo el equipo de ropa: el resto se carga desde los pedidos escaneados de cada equipo.</p>
   </div>
-  <div class="sec"><h3>${ENT?"Insumos entregados":"Insumos usados"}</h3>
-    <div class="list">${d.items.length?d.items.map((it,i)=>`<div class="row"><span class="g"><span class="n">${esc(P[it.id].n)}${C.ctrl[it.id]?' <span class="pill warn">'+CTRL_N[C.ctrl[it.id]]+'</span>':""}</span><br><span class="s">${can("precios")?money(C.pr[it.id])+" c/u · ":""}hay ${num(C.st[it.id])}${!ENT&&it.k&&it.q<it.k?` · <b>vuelve a farmacia: ${num(it.k-it.q)}</b> de ${num(it.k)} entregados`:""}</span>${ENT?"":`<br><button class="btn sm" data-a="cxnu" data-i="${i}" aria-pressed="${!!it.nu}">${it.nu?"Abierto sin usar":"Marcar abierto sin usar"}</button>`}</span>
-      <span class="step"><button data-a="cxq" data-i="${i}" data-d="-1" aria-label="Restar uno">−</button><input id="cxq-${it.id}" inputmode="decimal" data-cxqty="${i}" value="${it.q}" aria-label="Cantidad"><button data-a="cxq" data-i="${i}" data-d="1" aria-label="Sumar uno">+</button></span></div>`).join(""):`<div class="empty">Elegí un kit o buscá un producto para agregarlo.</div>`}</div>
+  <div class="sec"><h3>${ENT?"Insumos entregados":"Insumos usados"}${G?" · dos canastos":""}</h3>
+    ${G&&(CONS||CC)?grpSel:""}
+    ${lista}
     ${rec.length?`<div class="sec"><span class="note">Usados hace poco en ${esc(d.esp)} · tocá para sumar 1</span><div class="seg chips">${rec.map(id=>`<button data-a="pick" data-ctx="cx" data-id="${id}">${esc(P[id].n)}</button>`).join("")}</div></div>`:""}
     <div class="form">${picker("cx","Agregar producto")}</div>
     <div class="card" style="display:${can("precios")&&!ENT?"flex":"none"};flex-direction:column;gap:4px">
@@ -861,7 +867,7 @@ function vCx(){
     <div class="actbar"><button class="btn pri" data-a="cxsave" ${d.items.length?"":"disabled"}>${CCE?"Registrar entrega del canasto":ENT?"Registrar entrega":CONS?"Guardar lo usado":"Guardar cirugía"}${d.items.length?" · "+d.items.length+" insumo"+(d.items.length>1?"s":""):""}</button></div>
     <div class="btns">
       ${CONS||CCE?"":`<button class="btn" data-a="cxsave" data-rep="1" ${d.items.length?"":"disabled"}>${ENT?"Entregar y repetir igual":CC?"Guardar y cargar otro paciente":"Guardar y repetir igual"}</button>`}
-      ${can("kits")?`<button class="btn" data-a="kitsave" ${d.items.length?"":"disabled"}>Guardar como kit</button>`:""}
+      ${can("kits")?`<button class="btn" data-a="kitsave" ${(G?d.items.filter(it=>it.g===G):d.items).length?"":"disabled"}>Guardar ${G?GRPC[G].toLowerCase()+" ":""}como kit</button>`:""}
       <button class="btn" data-a="cxclear">Vaciar</button></div>
   </div>`;
 }
@@ -1755,6 +1761,18 @@ function vFarm(){
    ${rows.length?`<div class="sec"><h3>Por médico</h3>${gl.map(r=>`<div class="card" style="display:flex;flex-direction:column;gap:4px"><div class="total"><span>${esc(r[0])} · ${r[1].n} cirugías</span><span>${money(r[1].tot)}</span></div>${hb("Lo cubre el módulo",money(r[1].inc))}${hb("Fuera del módulo, al costo",money(r[1].exc))}${hb("Se cobra aparte",money(r[1].fac))}${hb("Promedio de insumos por cirugía",money(r[1].tot/r[1].n))}${r[1].nu?hb("Abierto sin usar",money(r[1].nu)):""}${r[1].fac<r[1].exc-0.5?`<p class="note"><span class="pill warn">Se cobra menos de lo que costó</span> Faltan ${money(r[1].exc-r[1].fac)}.</p>`:""}${r[1].pend?`<p class="note">${r[1].pend} cirugía(s) con módulo sin lista de insumos incluidos: no se calcula nada para cobrar aparte.</p>`:""}</div>`).join("")}
    <p class="note">Sale de lo cargado en cada cirugía. El costo es el de la hoja de stock, sin IVA. "Se cobra aparte" es lo que va a la liquidación del médico: el costo más 26 % (en plástica, provisorio hasta definirlo con los directores). Las cirugías sin módulo cuentan todo como fuera del módulo.</p></div>`:""}`;
 }
+/* Plástica: lo usado en el canasto de anestesia y en el de instrumentación, por anestesiólogo, por cirujano y por producto. */
+function repGrp(cx){
+  const l=cx.filter(m=>(m.items||[]).some(it=>GRP[it[7]])); if(!l.length)return "";
+  const pr=verPr(), T={an:{v:0,n:0},in:{v:0,n:0}}, por={an:{},in:{}}, prod={an:{},in:{}};
+  for(const m of l){ const vm={an:0,in:0};
+    for(const it of m.items||[]){ const g=it[7]; if(!GRP[g]||it[3])continue; const v=it[1]*(it[2]||0); vm[g]+=v; const o=prod[g][it[0]]=prod[g][it[0]]||{q:0,v:0}; o.q+=it[1]; o.v+=v }
+    for(const g of ["an","in"]){ T[g].v+=vm[g]; T[g].n++; const k=(g==="an"?m.anest:m.cirujano)||"Sin dato", o=por[g][k]=por[g][k]||{n:0,v:0}; o.n++; o.v+=vm[g] } }
+  const filas=(o,f)=>Object.entries(o).sort((a,b)=>b[1].v-a[1].v||b[1].q-a[1].q||b[1].n-a[1].n).slice(0,10).map(f).join("");
+  const blq=g=>`<div class="sec"><h3>${GRP[g]}${g==="an"?" · por anestesiólogo":" · por cirujano"}</h3><div class="list">${filas(por[g],([k,o])=>`<div class="row"><span class="g"><span class="n">${esc(k)}</span><br><span class="s">${o.n} cirugías${pr?" · promedio "+money(o.v/o.n):""}</span></span><span class="q">${pr?money(o.v):""}</span></div>`)}</div>
+    <h4 style="margin:10px 0 4px">Lo más usado</h4><div class="list">${filas(prod[g],([id,o])=>`<div class="row"><span class="g"><span class="n">${esc(P[id]?.n||"?")}</span><br><span class="s">${num(o.q)} unidades · ${num(Math.round(o.q/l.length*10)/10)} por cirugía</span></span><span class="q">${pr?money(o.v):""}</span></div>`)}</div></div>`;
+  return `<div class="sec"><h3>Plástica: anestesia e instrumentación</h3><div class="kpis"><div class="kpi"><b>${pr?money(T.an.v):l.length}</b><span>canasto de anestesia${pr?" · "+l.length+" cirugías":" cirugías"}</span></div><div class="kpi"><b>${pr?money(T.in.v):l.length}</b><span>canasto de instrumentación</span></div></div><p class="note">Solo cirugías de plástica cargadas con los dos canastos separados. No cuenta lo abierto sin usar.</p></div>${blq("an")}${blq("in")}`;
+}
 function vRep(){
   const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"), tot=cx.reduce((a,m)=>a+cxTotal(m),0);
   const tm={};for(const m of cx){const o=tm[m.cirujano||"Sin dato"]=tm[m.cirujano||"Sin dato"]||{n:0,mod:0,exc:0,sin:0};o.n++;const mo=modById(m.mod);if(mo)o.mod+=(m.modP??mo.precio);else o.sin++;o.exc+=(m.fac??m.exc)||0}
@@ -1775,6 +1793,7 @@ function vRep(){
    ${cx.length?`<div class="sec"><h3>Costo de farmacia por cirujano</h3><div class="list">${tbl(by(m=>m.cirujano))}</div></div>
    <div class="sec"><h3>Por módulo</h3><div class="list">${tbl(by(m=>modById(m.mod)?.n||"Sin módulo"))}</div></div>
    <div class="sec"><h3>Por procedimiento</h3><div class="list">${tbl(by(m=>m.proc))}</div></div>
+   ${repGrp(cx)}
    <div class="sec"><h3>Productos de mayor gasto</h3><div class="list">${top.map(t=>`<div class="row"><span class="g"><span class="n">${esc(P[t[0]]?.n)}</span></span><span class="q">${money(t[1])}</span></div>`).join("")}</div></div>
    ${dvl.length?`<div class="sec"><h3>Entregado por kit y devuelto sin usar</h3><div class="list">${dvl.map(t=>`<div class="row"><span class="g"><span class="n">${esc(P[t[0]]?.n)}</span><br><span class="s">Entregado ${num(t[1].e)} · devuelto ${num(t[1].d)}</span></span><span class="q">${Math.round(t[1].d/t[1].e*100)} %</span></div>`).join("")}</div><p class="note">Sirve para ajustar las cantidades de cada kit.</p></div>`:""}`
    :`<div class="list"><div class="empty">Los reportes por cirujano, especialidad y procedimiento se arman solos a medida que se registran cirugías.</div></div>`}
@@ -1912,7 +1931,7 @@ function vLibro(){
 }
 function vKits(){
   return `<div class="sec">${back}<h2>Kits</h2><p class="note">${can("kits")?'Para crear o cambiar un kit: armá la lista en Cirugía y tocá "Guardar como kit". Si usás un nombre que ya existe, lo reemplaza.':"Los kits los arman Paula, Johana y Brenda. Desde Cirugía podés usarlos."}</p>
-  <div class="list">${kitsAll().map(k=>`<div class="row"><span class="g"><span class="n">${esc(k.nombre)}</span><br><span class="s">${esc(k.esp||"")} · ${k.items.map(it=>it[1]+" × "+esc(P[it[0]]?.n||"?")).join(", ")}${k.base?"":" · armó "+esc(k.por||"")+" el "+fdate(k.ts)}</span></span>${k.base?'<span class="pill mute">Inicial</span>':can("kits")?`<button class="btn sm danger" data-a="kitdel" data-id="${k.id}">Quitar</button>`:""}</div>`).join("")}</div>
+  <div class="list">${kitsAll().map(k=>`<div class="row"><span class="g"><span class="n">${esc(k.nombre)}</span><br><span class="s">${esc(k.esp||"")}${GRP[k.g]?" · "+GRPC[k.g].toLowerCase():""} · ${k.items.map(it=>it[1]+" × "+esc(P[it[0]]?.n||"?")).join(", ")}${k.base?"":" · armó "+esc(k.por||"")+" el "+fdate(k.ts)}</span></span>${k.base?'<span class="pill mute">Inicial</span>':can("kits")?`<button class="btn sm danger" data-a="kitdel" data-id="${k.id}">Quitar</button>`:""}</div>`).join("")}</div>
   ${(h=>h.length?`<details><summary class="note">Historial de cambios (${h.length})</summary><div class="list">${h.map(k=>`<div class="row"><span class="g"><span class="n">${esc(k.nombre)}</span><br><span class="s">Armó ${esc(k.por||"")} el ${fdate(k.ts)} · ${k.anul&&k.anul.por?(k.anul.motivo==="reemplazado"?"lo reemplazó ":"lo quitó ")+esc(k.anul.por)+" el "+fdate(k.anul.ts):"quitado"}</span><br><span class="s">${k.items.map(it=>it[1]+" × "+esc(P[it[0]]?.n||"?")).join(", ")}</span></span></div>`).join("")}</div></details>`:"")(S.kits.filter(k=>k.anul).sort((a,b)=>(a.anul.ts||a.ts||"")<(b.anul.ts||b.ts||"")?1:-1))}</div>`;
 }
 
@@ -1957,8 +1976,8 @@ function shMov(id){ return ()=>{
   <p class="note">${fdate(m.fecha||m.ts)} · registró ${esc(m.por||"")} el ${fdate(m.ts)} ${hora(m.ts)}${t[1]?" · "+esc(t[1]):""}${m.pac?" · paciente "+esc(pacTxt(m)):""}</p>
   ${cobraBloque(m)}
   ${m.t==="cx"&&m.cc?`<div class="btns"><button class="btn sm" data-a="ccver" data-id="${m.cc}">Ver el canasto compartido</button></div>`:""}${repPuede(m)?`<div class="btns"><button class="btn sm" data-a="repcx" data-id="${m.id}">Repartir un insumo con otras cirugías</button></div>`:""}${m.t==="cxc"?`<div class="btns"><button class="btn sm" data-a="ccver" data-id="${m.id}">Ver el canasto compartido</button></div>`:""}
-  ${m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&can("fact")?`<div class="btns"><button class="btn sm" data-a="liqcx" data-id="${m.id}">Ver la liquidación de esta cirugía</button></div>`:""}${m.t==="cx"?eqTxt(m):""}${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span></span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
-  ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])}${verPr()?" × "+money(it[2]):""}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}${it[5]?' · <span class="pill">compartido entre '+it[5]+' cirugías</span>':""}${it[6]?(o=>' · abierto en '+(o?esc(o.cirujano||"otra cirugía")+(o.pac?" ("+esc(pacTxt(o))+")":"")+(o.anul?" (anulada)":""):"otra cirugía"))(S.mov.find(x=>x.id===it[6])):""}</span></span><span class="q">${verPr()?money(it[1]*it[2]):""}</span></div>`).join("")}</div>${repTxt(m)}${verPr()?`<div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>`:""}${m.mod&&verPr()?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
+  ${m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&can("fact")?`<div class="btns"><button class="btn sm" data-a="liqcx" data-id="${m.id}">Ver la liquidación de esta cirugía</button></div>`:""}${m.t==="cx"?eqTxt(m):""}${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span>${GRP[x[2]]?'<br><span class="s">'+GRPC[x[2]]+'</span>':""}</span><span class="q">${num(x[1])}</span></div>`).join("")}</div>`:""}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
+  ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])}${verPr()?" × "+money(it[2]):""}${GRP[it[7]]?' · <span class="pill">'+GRPC[it[7]]+'</span>':""}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}${it[5]?' · <span class="pill">compartido entre '+it[5]+' cirugías</span>':""}${it[6]?(o=>' · abierto en '+(o?esc(o.cirujano||"otra cirugía")+(o.pac?" ("+esc(pacTxt(o))+")":"")+(o.anul?" (anulada)":""):"otra cirugía"))(S.mov.find(x=>x.id===it[6])):""}</span></span><span class="q">${verPr()?money(it[1]*it[2]):""}</span></div>`).join("")}</div>${repTxt(m)}${verPr()?`<div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>`:""}${m.mod&&verPr()?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
   ${m.anul?`<div class="banner">Anulado por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}. Motivo: ${esc(m.anul.motivo)}</div>`:
   !(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro","egr","ingr"].includes(m.t)&&!can("admin"))?`<p class="note">Este registro lo cargó ${esc(m.por||"otra persona")}. Solo quien lo cargó o Paula pueden anularlo.</p>`:
   `<div class="card form"><label class="f full">Motivo de la anulación<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${m.id}">Anular este registro</button></div><p class="note full">El registro no se borra: queda tachado, con quién lo anuló y por qué, y el stock se recalcula.</p></div>`}`;
@@ -2075,7 +2094,7 @@ function shUser(){ return `<div class="hd"><h2>Usuario</h2><button class="xbtn" 
   <div class="list">${USERS.map(u=>`<button class="row" data-a="userpick" data-n="${u.n}"><span class="g"><span class="n">${u.n}</span><br><span class="s">${ROLES[u.rol]}</span></span>${u.n===S.user?'<span class="pill ok">Actual</span>':'<span class="q">›</span>'}</button>`).join("")}</div>
   <p class="note">Cada registro queda con el usuario que lo hizo.</p>` }
 function shKit(){ return `<div class="hd"><h2>Guardar como kit</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
-  <div class="card form"><label class="f full">Nombre del kit<input id="k-name" placeholder="Ej.: Blefaroplastia"></label><div class="full"><button class="btn pri" data-a="kitok">Guardar kit</button></div><p class="note full">Se guarda con los ${S.cx.items.length} insumos de la lista, para ${esc(S.cx.esp)}.</p></div>` }
+  <div class="card form"><label class="f full">Nombre del kit<input id="k-name" placeholder="Ej.: Blefaroplastia"></label><div class="full"><button class="btn pri" data-a="kitok">Guardar kit</button></div><p class="note full">${(g=>g?`Se guarda con los ${S.cx.items.filter(it=>it.g===g).length} insumos del ${GRP[g].toLowerCase()}, para ${esc(S.cx.esp)}. El otro canasto se guarda aparte, como otro kit.`:`Se guarda con los ${S.cx.items.length} insumos de la lista, para ${esc(S.cx.esp)}.`)(cxG())}</p></div>` }
 
 /* ---------- acciones ---------- */
 let toastT;
@@ -2128,7 +2147,13 @@ function cirSim(v){ v=String(v||"").trim(); if(!v)return ""; const ls0=nombresMe
   const p=parecidos(v,ls0).slice(0,3); if(!p.length)return "";
   return `<span class="hint warn">¿Quisiste decir ${p.map(x=>`<button class="lnk" data-a="cxcir" data-v="${esc(x)}">${esc(x)}</button>`).join(" o ")}? Si es otro médico, dejalo como está.</span>` }
 function needUser(){ if(S.user) return false; render(); toast("Primero elegí tu usuario."); return true }
-function cxAdd(id,q){const it=S.cx.items.find(x=>x.id===id); if(it)it.q+=q; else S.cx.items.push({id,q}); saveCx()}
+/* Plástica (pedido de Brenda, 17/12/2026): dos canastos por cirugía, uno de anestesia y otro de instrumentación.
+   Cada insumo lleva su canasto: en S.cx it.g; guardado en ent como x[2] y en items como it[7] ("an" o "in"). */
+const GRP={an:"Canasto de anestesia",in:"Canasto de instrumentación"}, GRPC={an:"Anestesia",in:"Instrumentación"};
+const cxGrp=esp=>esp==="Plástica";
+function cxG(){ const d=S.cx; if(!cxGrp(d.esp))return ""; if(!GRP[d.g])d.g="in"; for(const it of d.items) if(!GRP[it.g])it.g=d.g; return d.g }
+function itG(r,g){ if(GRP[g]){ r[5]=r[5]||0; r[6]=r[6]||""; r[7]=g } return r }
+function cxAdd(id,q){const g=cxG(), it=S.cx.items.find(x=>x.id===id&&(!g||x.g===g)); if(it)it.q+=q; else S.cx.items.push(g?{id,q,g}:{id,q}); saveCx()}
 
 const A={
   go(b){S.view=b.dataset.v;S.sub=b.dataset.s||null;render();window.scrollTo(0,0)},
@@ -2174,7 +2199,10 @@ const A={
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="uso-de-la-app-"+desde+"-a-"+hasta+".csv"; document.body.appendChild(a); a.click(); a.remove() },
   cxqx(b){ S.cx.qx=b.dataset.v; saveCx(); render() },
   cxcir(b){ S.cx.cirujano=b.dataset.v; const v=matDe("cirujano","cirMat",S.cx.cirujano); if(v&&!S.cx.cirMat)S.cx.cirMat=v; saveCx(); render() },
-  kit(b){const k=kitsAll().find(x=>x.id===b.dataset.id); if(!k)return; S.cx.kit=k.id; S.cx.items=k.items.filter(it=>P[it[0]]).map(it=>({id:it[0],q:it[1],k:it[1]})); saveCx(); render()},
+  kit(b){const k=kitsAll().find(x=>x.id===b.dataset.id); if(!k)return; const its=k.items.filter(it=>P[it[0]]).map(it=>({id:it[0],q:it[1],k:it[1]}));
+    const g=cxG(); if(g){ const gg=GRP[k.g]?k.g:g; S.cx.g=gg; S.cx.kits={...(S.cx.kits||{}),[gg]:k.id}; S.cx.items=S.cx.items.filter(it=>it.g!==gg).concat(its.map(it=>({...it,g:gg}))) }
+    else { S.cx.kit=k.id; S.cx.items=its } saveCx(); render()},
+  cxg(b){ S.cx.g=b.dataset.v; saveCx(); render() },
   cxq(b){const it=S.cx.items[+b.dataset.i]; if(!it)return; it.q=Math.round((it.q+ +b.dataset.d)*100)/100; if(it.q<=0){ if(it.k)it.q=0; else S.cx.items.splice(+b.dataset.i,1) } saveCx(); render()},
   usonew(){ usoS(); S.view="cx"; S.sub="uso"; render(); window.scrollTo(0,0) },
   usoq(b){ const d=usoS(), it=d.items[+b.dataset.i]; if(!it)return; it.q=Math.round((it.q+ +b.dataset.d)*100)/100; if(it.q<=0)d.items.splice(+b.dataset.i,1); render() },
@@ -2202,7 +2230,7 @@ const A={
   cxent(){S.cx={...nuevoCx(),paso:"ent"};S.view="cx";S.sub=null;saveCx();render();window.scrollTo(0,0)},
   cxdir(){S.cx={...nuevoCx(),paso:"dir"};saveCx();render();window.scrollTo(0,0)},
   cxcons(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
-    S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",dni:m.dni||"",...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1]}))};saveCx();render();window.scrollTo(0,0)},
+    S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",dni:m.dni||"",...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1],...(GRP[x[2]]?{g:x[2]}:{})}))};saveCx();render();window.scrollTo(0,0)},
   cxcerrar(b){openSheet(shCierre(b.dataset.id))},
   ccent(){S.cx={...nuevoCx(),paso:"cce",nota:""};saveCx();render();window.scrollTo(0,0)},
   ccver(b){openSheet(shCC(b.dataset.id))},
@@ -2221,8 +2249,8 @@ const A={
       return {items,inc:Math.round(k.inc),exc:Math.round(k.exc),fac:Math.round(k.fac),...(c.salto?{facS:saltoHdr(c.esp,c.mod,its).facS}:{}),rev:k.cob.filter(i=>prViejo(i,c.fecha))} };
     let ok=true;
     for(const cid of sel){ const c=S.mov.find(x=>x.id===cid); if(!c||c.anul){ok=false;continue}
-      ok=await updDoc("mov",cid,{...recalc(c,[...(c.items||[]),[id,parte,pr,0,0,n,m.id]]),comp:[...(c.comp||[]),{por:S.user,ts,de:m.id,id,q,n}]})&&ok }
-    const resto=Math.round((row[1]-q)*10000)/10000, its=[...m.items]; its.splice(ri,1,...(resto>0?[[id,resto,pr,0,row[4]||0],[id,mia,pr,0,0,n]]:[[id,mia,pr,0,row[4]||0,n]]));
+      ok=await updDoc("mov",cid,{...recalc(c,[...(c.items||[]),itG([id,parte,pr,0,0,n,m.id],row[7])]),comp:[...(c.comp||[]),{por:S.user,ts,de:m.id,id,q,n}]})&&ok }
+    const resto=Math.round((row[1]-q)*10000)/10000, its=[...m.items]; its.splice(ri,1,...(resto>0?[itG([id,resto,pr,0,row[4]||0],row[7]),itG([id,mia,pr,0,0,n],row[7])]:[itG([id,mia,pr,0,row[4]||0,n],row[7])]));
     ok=await updDoc("mov",m.id,{...recalc(m,its),rep:[...(m.rep||[]),{por:S.user,ts,id,q,a:sel}]})&&ok;
     openSheet(shMov(m.id)); toast(ok?`Repartido: ${num(parte)} para cada una de las ${n} cirugías.`:"No se pudo guardar en todas las cirugías. Revisalas."); render() },
   async compok(b){
@@ -2269,13 +2297,14 @@ const A={
     const hdrSalto=its=>saltoHdr(d.esp,d.mod,its);
     for(const k of HDR2) hdr[k]=String(d[k]||"").trim();
     if(hdr.hIni&&hdr.hFin&&hdr.hFin<hdr.hIni){toast("La hora de finalización es anterior a la de inicio. Revisala.");return}
+    const G=cxG();
     if(paso==="ent"){
-      const ent=d.items.filter(it=>it.q>0).map(it=>[it.id,it.q]); if(!ent.length){toast("El canasto está vacío.");return}
+      const ent=d.items.filter(it=>it.q>0).map(it=>G?[it.id,it.q,it.g]:[it.id,it.q]); if(!ent.length){toast("El canasto está vacío.");return}
       if(await addDoc("mov",{t:"cx",...hdr,estado:"entregada",ent,items:[]})){ S.cx=repetir?{...d,pac:"",dni:""}:nuevoCx(); saveCx(); toast("Canasto entregado. Falta cargar lo usado."); render(); window.scrollTo(0,0) }
       return }
     if(d.items.some(it=>C.ctrl[it.id]&&it.q>0)&&!d.pac.trim()){bad("#cx-pac","Hay medicación controlada: falta el paciente (iniciales o HC).");return}
     const c=calcMod(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]})),d.mod);
-    const body={...hdr,...hdrSalto(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]||0}))),inc:Math.round(c.inc),exc:Math.round(c.exc),fac:Math.round(c.fac),rev:c.cob.filter(id=>prViejo(id,d.fecha)),items:d.items.map(it=>[it.id,it.q,C.pr[it.id],it.nu?1:0,it.k?Math.max(0,Math.round((it.k-it.q)*100)/100):0])};
+    const body={...hdr,...hdrSalto(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]||0}))),inc:Math.round(c.inc),exc:Math.round(c.exc),fac:Math.round(c.fac),rev:c.cob.filter(id=>prViejo(id,d.fecha)),items:d.items.map(it=>itG([it.id,it.q,C.pr[it.id],it.nu?1:0,it.k?Math.max(0,Math.round((it.k-it.q)*100)/100):0],G&&it.g))};
     if(paso==="cons"){
       if(await updDoc("mov",d.eid,{...body,estado:"consumo",cons:{por:S.user,ts:new Date().toISOString()}})){ S.cx=nuevoCx(); saveCx(); toast("Consumo guardado. Falta que farmacia cierre con la devolución."); render(); window.scrollTo(0,0) }
       return }
@@ -2283,7 +2312,7 @@ const A={
       if(await addDoc("mov",{t:"cx",...body})){ S.cx=repetir?{...d,pac:"",dni:"",items:[]}:nuevoCx(); saveCx(); toast(repetir?"Guardada. Cargá lo que usó el siguiente paciente: empieza sin insumos.":"Cirugía guardada en el canasto."); render(); window.scrollTo(0,0); if(!repetir)openSheet(shCC(d.cc)) }
       return }
     const ok=await addDoc("mov",{t:"cx",...body});
-    if(ok){const keep={fecha:d.fecha,qx:d.qx,esp:d.esp,mod:d.mod,cirujano:d.cirujano,paso:"dir"};
+    if(ok){const keep={fecha:d.fecha,qx:d.qx,esp:d.esp,mod:d.mod,cirujano:d.cirujano,paso:"dir",g:d.g};
       S.cx=repetir?{...d,pac:"",dni:"",items:d.items.map(it=>({...it,nu:false}))}:{...nuevoCx(),...keep};
       saveCx();toast(repetir?"Guardada. Quedó lista la siguiente igual.":"Cirugía guardada. El stock ya se descontó.");render();window.scrollTo(0,0)}
   },
@@ -2292,7 +2321,8 @@ const A={
     if(needUser())return; const n=$("#k-name").value.trim(); if(!n){toast("Poné un nombre.");return}
     const prev=S.kits.filter(k=>!k.anul&&k.nombre===n), ts=new Date().toISOString();
     for(const k of prev) await updDoc("kits",k.id,{anul:{por:S.user,ts,motivo:"reemplazado"}});
-    if(await addDoc("kits",{nombre:n,esp:S.cx.esp,items:S.cx.items.map(it=>[it.id,it.q]),reemplaza:prev.map(k=>k.id)})){closeSheet();toast(prev.length?"Kit actualizado. La versión anterior queda en el historial.":"Kit guardado.");render()}
+    const g=cxG(), its=S.cx.items.filter(it=>!g||it.g===g); if(!its.length){toast("El "+GRP[g].toLowerCase()+" está vacío.");return}
+    if(await addDoc("kits",{nombre:n,esp:S.cx.esp,...(g?{g}:{}),items:its.map(it=>[it.id,it.q]),reemplaza:prev.map(k=>k.id)})){closeSheet();toast(prev.length?"Kit actualizado. La versión anterior queda en el historial.":"Kit guardado.");render()}
   },
   async kitdel(b){ if(await updDoc("kits",b.dataset.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:"quitado"}})){toast("Kit quitado. Queda en el historial.");render()} },
   ifoir(){ closeSheet(); S.view="mas"; S.sub="ifo"; render(); window.scrollTo(0,0) },
@@ -3070,7 +3100,7 @@ document.addEventListener("input",e=>{
   else if(d.usoqty!=null){ const it=usoS().items[+d.usoqty], n=pq(t.value); if(it&&n>0)it.q=n }
   else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pq(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
-document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.mod=modDef(S.cx.esp);saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
+document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.kits={};S.cx.mod=modDef(S.cx.esp);saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const ur=e.target.dataset.usor; if(ur){ S.usoR[ur]=e.target.value; render() }
   const lq=e.target.dataset.liq; if(lq){ S.liq[lq]=e.target.value; S.liq.med=null; render() }
