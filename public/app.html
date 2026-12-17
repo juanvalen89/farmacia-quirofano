@@ -390,6 +390,10 @@ function cxMap(a){const o={};for(const x of a||[])o[x[0]]=(o[x[0]]||0)+x[1];retu
    Al cerrarlo, entregado − volvió − asignado = "Falta" en Control de stock: no se cobra a nadie (Juan, 2026-12-10). */
 function ccHijas(id){return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.cc===id).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)}
 function ccUsado(id){const o={};for(const m of ccHijas(id))for(const it of m.items||[])o[it[0]]=(o[it[0]]||0)+it[1];return o}
+/* Lo que queda del canasto sin cargar en ninguna cirugía (redondeado: los repartos dejan decimales como 0,3333). */
+function ccQueda(e,u,i){return Math.round(((e[i]||0)-(u[i]||0))*100)/100}
+function ccPasado(e,u,i){return ccQueda(e,u,i)<0}
+function ccQuien(id,i){return ccHijas(id).map(c=>[c,(c.items||[]).filter(it=>it[0]==i).reduce((a,it)=>a+it[1],0),(c.items||[]).some(it=>it[0]==i&&it[5])]).filter(x=>x[1]>0)}
 function ccAbiertos(){return S.mov.filter(m=>m.t==="cxc"&&!m.anul&&m.estado==="entregada").sort((a,b)=>a.ts<b.ts?-1:1)}
 /* Insumo compartido entre cirugías sueltas (pedido de Juan, 2026-12-16): una ampolla (ej. diclofenac) se abre en una cirugía y
    se usa también en otras del mismo día, de uno o varios médicos. La cirugía donde se abrió (origen) descuenta del stock
@@ -2073,9 +2077,9 @@ function shCC(id){ return ()=>{
 }}
 function shComp(id){ return ()=>{
   const m=S.mov.find(x=>x.id===id), hd=`<div class="hd"><h2>Repartir un insumo compartido</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>`; if(!m) return hd;
-  const h=ccHijas(m.id), ids=Object.keys(cxMap(m.ent)).filter(i=>P[i]).sort((a,b)=>P[a].n.localeCompare(P[b].n));
-  return hd+`<p class="note">Para lo que se usa entre varios pacientes, como una ampolla de fentanilo. Se divide en partes iguales solo entre las cirugías que marques. A cada médico se le cobra su parte solo si queda fuera del módulo.</p>
-  <div class="card form"><label class="f full">Insumo<select id="comp-prod">${ids.map(i=>`<option value="${i}">${esc(P[i].n)}</option>`).join("")}</select></label>
+  const h=ccHijas(m.id), e=cxMap(m.ent), u=ccUsado(m.id), ids=Object.keys(e).filter(i=>P[i]).sort((a,b)=>P[a].n.localeCompare(P[b].n));
+  return hd+`<p class="note">Para lo que se usa entre varios pacientes, como una ampolla de fentanilo. Se divide en partes iguales solo entre las cirugías que marques. A cada médico se le cobra su parte solo si queda fuera del módulo. Si ya lo habías cargado entero en una de las cirugías que marques, se saca de ahí y se divide: no se cuenta dos veces.</p>
+  <div class="card form"><label class="f full">Insumo<select id="comp-prod">${ids.map(i=>`<option value="${i}">${esc(P[i].n)} · entregados ${num(e[i]||0)}, sin cargar ${num(Math.max(0,ccQueda(e,u,i)))}</option>`).join("")}</select></label>
   <label class="f">Cantidad total usada<input id="comp-q" inputmode="decimal" value="1"></label></div>
   <h3>¿En qué cirugías se usó?</h3><div class="list">${h.map(c=>`<label class="row" style="cursor:pointer"><span class="g"><span class="n">${esc(c.cirujano)} · ${esc(c.pac?pacTxt(c):"sin paciente")}</span><br><span class="s">Quirófano ${esc(c.qx)}${c.proc?" · "+esc(c.proc):""}${c.hIni?" · "+esc(c.hIni):""}</span></span><input type="checkbox" data-compcx="${c.id}" style="width:22px;height:22px"></label>`).join("")}</div>
   <button class="btn pri" data-a="compok" data-id="${m.id}">Repartir</button>`;
@@ -2098,7 +2102,7 @@ function shCCCierre(id){ return ()=>{
   const m=S.mov.find(x=>x.id===id), hd=`<div class="hd"><h2>Cerrar canasto compartido</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>`; if(!m||m.anul||m.estado!=="entregada") return hd+'<p class="note">Este canasto ya no está abierto.</p>';
   const e=cxMap(m.ent),u=ccUsado(m.id), ids=[...new Set([...Object.keys(e),...Object.keys(u)])].map(Number).filter(i=>P[i]);
   return hd+`<p class="note">${fdate(m.fecha)}${m.nota?" · "+esc(m.nota):""} · ${ccHijas(m.id).length} cirugías cargadas. Contá lo que volvió y corregí donde no coincida. Si falta cargar alguna cirugía, hacelo antes de cerrar.</p>
-  <div class="list">${ids.map(i=>{const esp=Math.max(0,Math.round(((e[i]||0)-(u[i]||0))*100)/100);return `<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · en cirugías ${num(u[i]||0)}${(u[i]||0)>(e[i]||0)?' · <span class="pill warn">Se usó más de lo entregado</span>':""}</span></span><span class="step"><label class="s" style="margin-right:6px" for="dev-${i}">Volvió</label><input id="dev-${i}" data-dev="${i}" inputmode="decimal" placeholder="${esp}" value="${esp}" aria-label="Cantidad devuelta" style="width:64px"></span></div>`}).join("")}</div>
+  <div class="list">${ids.map(i=>{const esp=Math.max(0,Math.round(((e[i]||0)-(u[i]||0))*100)/100);return `<div class="row"><span class="g"><span class="n">${esc(P[i].n)}</span><br><span class="s">Entregado ${num(e[i]||0)} · en cirugías ${num(u[i]||0)}${ccPasado(e,u,i)?` · <span class="pill warn">Se cargó más de lo entregado</span><br>Cargado en: ${ccQuien(m.id,i).map(([c,q,r])=>esc(c.pac||c.cirujano)+" "+num(Math.round(q*100)/100)+(r?" (repartido)":"")).join(" · ")}. Revisá si quedó cargado dos veces.`:""}</span></span><span class="step"><label class="s" style="margin-right:6px" for="dev-${i}">Volvió</label><input id="dev-${i}" data-dev="${i}" inputmode="decimal" placeholder="${esp}" value="${esp}" aria-label="Cantidad devuelta" style="width:64px"></span></div>`}).join("")}</div>
   <button class="btn pri" data-a="ccok" data-id="${m.id}">Cerrar canasto</button>
   <p class="note">Cada casillero ya trae lo que debería haber vuelto: contá y corregí solo donde no coincida. Lo que no volvió ni está cargado en ninguna cirugía queda como "Falta" en Control de stock y no se le cobra a nadie.</p>`;
 }}
@@ -2327,11 +2331,18 @@ const A={
     if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul||m.estado!=="entregada"){toast("Este canasto ya está cerrado.");return}
     const id=+($("#comp-prod")?.value||0), q=pq($("#comp-q")?.value||""); if(!P[id]){toast("Elegí el insumo.");return} if(!(q>0)){toast("Falta la cantidad.");return}
     const sel=[...document.querySelectorAll("[data-compcx]")].filter(i=>i.checked).map(i=>i.dataset.compcx); if(sel.length<2){toast("Marcá al menos dos cirugías. Si lo usó un solo paciente, cargalo en su cirugía.");return}
-    const parte=Math.round(q/sel.length*10000)/10000, ts=new Date().toISOString(); let ok=true;
-    for(const cid of sel){ const c=S.mov.find(x=>x.id===cid); if(!c)continue;
-      const items=[...(c.items||[]),[id,parte,C.pr[id],0,0,sel.length]];
+    /* Si ya estaba cargado entero en alguna de las cirugías marcadas (ej.: 1 ampolla cargada en la primera y después repartida), se saca de ahí
+       en vez de sumarse otra vez: repartir es dividir lo que se usó, no agregar (Juan, 2026-12-17). */
+    const qd=Math.max(0,ccQueda(cxMap(m.ent),ccUsado(m.id),id)); let falta=Math.round((q-qd)*10000)/10000; const saca={};
+    for(const cid of sel){ if(falta<=0)break; const c=S.mov.find(x=>x.id===cid); if(!c)continue;
+      const its=(c.items||[]).map(it=>[...it]); for(const it of its){ if(falta<=0)break; if(it[0]!==id||it[5]||!(it[1]>0))continue; const t=Math.min(it[1],falta); it[1]=Math.round((it[1]-t)*10000)/10000; falta=Math.round((falta-t)*10000)/10000; saca[cid]=its } }
+    if(falta>1e-9){bad("#comp-q",`Entre lo que queda en el canasto y lo cargado en las cirugías marcadas hay ${num(Math.round((q-falta)*100)/100)}. No se puede repartir ${num(q)}.`);return}
+    /* partes iguales; la última se lleva el redondeo para que la suma dé exacto lo usado */
+    const parte=Math.round(q/sel.length*10000)/10000, ultima=Math.round((q-parte*(sel.length-1))*10000)/10000, ts=new Date().toISOString(); let ok=true;
+    for(const [k0,cid] of sel.entries()){ const c=S.mov.find(x=>x.id===cid); if(!c)continue;
+      const items=[...(saca[cid]||c.items||[]).filter(it=>it[1]>0),[id,k0===sel.length-1?ultima:parte,C.pr[id],0,0,sel.length]];
       const k=calcMod(items.map(it=>({id:it[0],q:it[1],pr:it[2]||0})),c.mod);
-      ok=await updDoc("mov",cid,{items,inc:Math.round(k.inc),exc:Math.round(k.exc),fac:Math.round(k.fac),...(c.salto?{facS:saltoHdr(c.esp,c.mod,items.map(it=>({id:it[0],q:it[1],pr:it[2]||0}))).facS}:{}),rev:k.cob.filter(i=>prViejo(i,c.fecha)),comp:[...(c.comp||[]),{por:S.user,ts,cc:m.id,id,q,n:sel.length}]})&&ok }
+      ok=await updDoc("mov",cid,{items,inc:Math.round(k.inc),exc:Math.round(k.exc),fac:Math.round(k.fac),...(c.salto?{facS:saltoHdr(c.esp,c.mod,items.map(it=>({id:it[0],q:it[1],pr:it[2]||0}))).facS}:{}),rev:k.cob.filter(i=>prViejo(i,c.fecha)),comp:[...(c.comp||[]),{por:S.user,ts,cc:m.id,id,q,n:sel.length,...(saca[cid]?{saco:(c.items||[]).filter(it=>it[0]===id&&!it[5]).reduce((x,it)=>x+it[1],0)-saca[cid].filter(it=>it[0]===id&&!it[5]).reduce((x,it)=>x+it[1],0)}:{})}]})&&ok }
     openSheet(shCC(m.id)); toast(ok?`Repartido: ${num(parte)} para cada una de las ${sel.length} cirugías.`:"No se pudo guardar en todas las cirugías. Revisá el canasto."); render() },
   cccerrar(b){openSheet(shCCCierre(b.dataset.id))},
   async ccok(b){
