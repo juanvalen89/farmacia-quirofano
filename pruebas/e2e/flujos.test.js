@@ -85,6 +85,8 @@ test("E2E 2 · Ingreso de mercadería con lote, vencimiento y precio en formato 
   await pg.fill("#ing-precio", "12.345,50");
   await pg.fill("#ing-lote", "L-" + sfx);
   await pg.fill("#ing-venc", "2028-06-30");
+  await pg.check("[data-ingsp]"); // vino sin papel (la foto se prueba en recepcion.test.js)
+  await pg.check("#recok-ing");
   await pg.click("[data-a=ingsave]");
   let t = await toast(pg);
   if (/muy distinto/.test(t)) { await pg.click("[data-a=ingsave]"); t = await toast(pg); } // confirma precio fuera de rango

@@ -71,11 +71,14 @@ test("Foto de factura: lo conocido entra solo, lo nuevo se vincula o queda pendi
   await pg.click('[data-a=ifoskip][data-k="f3"]');
   await pg.screenshot({ path: path.join(OUT, "e2e-factura-foto.png"), fullPage: true });
   await pg.click("[data-a=ifosave]");
+  assert.match(await toast(pg), /Confirmá que contaste/, "sin la confirmación de quien recibe no guarda");
+  await pg.check("#recok-ifo");
+  await pg.click("[data-a=ifosave]");
   assert.match(await toast(pg), /2 productos ingresados al stock\. 1 quedaron para identificar/);
   await sincro(pg);
   const D = (await docs(C)).map(d => d.data);
   const i89 = D.find(d => d.t === "ing" && d.prod === 89 && (d.remito || "").includes(NRO));
-  assert.ok(i89, "ingreso del conocido"); assert.equal(i89.cant, 50); assert.equal(i89.precio, 484); assert.equal(i89.lote, "L-" + sfx); assert.equal(i89.venc, "2028-05-31"); assert.ok(i89.foto, "guarda la foto");
+  assert.ok(i89, "ingreso del conocido"); assert.equal(i89.cant, 50); assert.equal(i89.precio, 484); assert.equal(i89.lote, "L-" + sfx); assert.equal(i89.venc, "2028-05-31"); assert.ok(i89.foto, "guarda la foto"); assert.equal(i89.ctrl, 1, "queda controlado por quien recibió"); assert.equal(i89.por, "Brenda");
   const i94 = D.find(d => d.t === "ing" && d.prod === 94 && (d.remito || "").includes(NRO));
   assert.ok(i94); assert.equal(i94.cant, 200); assert.equal(i94.precio, 12.1);
   const al = D.find(d => d.t === "palias" && d.prod === 94 && (d.desc || "").includes(sfx));
