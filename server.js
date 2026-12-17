@@ -48,9 +48,9 @@ pool.on("error", e => console.error("base: conexión inactiva perdida:", e.messa
 
 const USUARIOS_INICIALES = [["Paula", "jefa"], ["Johana", "circ"], ["Brenda", "circ"], ["Otra circulante", "circ2"], ["Silvana García", "circ2"], ["Mariela Klug", "circ2"], ["María Turienzo", "circ2"], ["Agustina Piccoli", "adm"], ["Juan", "dir"], ["Directores (solo ver)", "dirv"]];
 const ROLES = new Set(["jefa", "circ", "circ2", "adm", "dir", "dirv"]);
-// Clave inicial común (pedido de Juan, 2026-12-17): circulantes, farmacia y administración entran la primera vez con
+// Clave inicial común (pedido de Juan, 2026-12-17): circulantes, farmacia, administración y jefa de quirófano entran la primera vez con
 // Golf2026 y la app las obliga a poner una propia antes de hacer cualquier cosa. Nunca se muestra en la pantalla de entrada.
-const CLAVE_INICIAL = "Golf2026", ROLES_CLAVE_INICIAL = ["circ", "circ2", "adm"];
+const CLAVE_INICIAL = "Golf2026", ROLES_CLAVE_INICIAL = ["circ", "circ2", "adm", "jefa"];
 let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
   await pool.query(`
@@ -101,13 +101,14 @@ async function migrate() {
   const cur = (await pool.query("SELECT last_value, is_called FROM oc_seq")).rows[0];
   const usado = cur.is_called ? Number(cur.last_value) : Number(cur.last_value) - 1;
   if (mx > usado) await pool.query("SELECT setval('oc_seq', $1, true)", [mx]);
-  // Una sola vez: a quien de esos perfiles todavía no puso su clave propia se le pone Golf2026 (queda en el historial).
-  const ya = await pool.query("SELECT 1 FROM ajustes WHERE k = 'clave_inicial_2026'");
-  if (!ya.rows.length) {
+  // Una sola vez por tanda: a quien de esos perfiles todavía no puso su clave propia se le pone Golf2026 (queda en el historial).
+  // 2026-12-17: primero circulantes y administración; después Juan sumó a Paula (jefa).
+  for (const [k, roles] of [["clave_inicial_2026", ["circ", "circ2", "adm"]], ["clave_inicial_2026_jefa", ["jefa"]]]) {
+    if ((await pool.query("SELECT 1 FROM ajustes WHERE k = $1", [k])).rows.length) continue;
     const r = await pool.query("UPDATE usuarios SET clave_hash = $1, clave_propia = false WHERE rol = ANY($2) AND activo AND NOT clave_propia RETURNING nombre",
-      [hashClave(normCode(CLAVE_INICIAL)), ROLES_CLAVE_INICIAL]);
+      [hashClave(normCode(CLAVE_INICIAL)), roles]);
     for (const u of r.rows) await pool.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ('usuario', $1, 'clave-inicial', '{}', 'sistema')", [u.nombre]);
-    await pool.query("INSERT INTO ajustes (k, v) VALUES ('clave_inicial_2026', $1) ON CONFLICT DO NOTHING", [JSON.stringify({ at: new Date().toISOString(), usuarios: r.rows.map(u => u.nombre) })]);
+    await pool.query("INSERT INTO ajustes (k, v) VALUES ($1, $2) ON CONFLICT DO NOTHING", [k, JSON.stringify({ at: new Date().toISOString(), usuarios: r.rows.map(u => u.nombre) })]);
     console.log("Clave inicial puesta a:", r.rows.map(u => u.nombre).join(", ") || "nadie");
   }
 }
