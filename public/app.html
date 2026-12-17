@@ -245,6 +245,16 @@ function anestNivel(t){ t=String(t||"").toLowerCase().normalize("NFD").replace(/
 /* si el módulo elegido no admite esa anestesia devuelve el módulo mínimo que corresponde; si está bien, null */
 function anestFalta(esp,modId,anest){ if(!esp||esp==="Oftalmología")return null; const mo=modById(modId), nv=anestNivel(anest); if(!mo||!mo.an||!nv||mo.an>=nv)return null;
   return (MODS[esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id))||null }
+/* Módulo automático en plástica (Juan, 2026-12-17): la circulante carga hora de inicio, de finalización y anestesia, y el módulo sale solo.
+   Cirugía: el mínimo que pide la anestesia (I, II o III); si pasa el tope de tiempo, la liquidación suma el tiempo excedido o pasa al módulo siguiente, como antes.
+   Cirugía menor: siempre ese valor. Implante capilar: local, o local + NLA/sedación. Sin anestesia cargada no hay módulo.
+   Los cirujanos con arreglo previo no usan este cálculo: el módulo lo carga administración (ver arregloDe). Administración puede ajustar todo después (shModAj). */
+const TIPO_PL=[["cx","Cirugía"],["pm","Cirugía menor"],["cap","Implante capilar"]];
+function tipoPl(mod){ return mod==="pm"?"pm":/^pc/.test(mod||"")?"cap":"cx" }
+function modAutoPl(tipo,anest){ const nv=anestNivel(anest); if(!nv)return "";
+  if(tipo==="pm")return "pm"; if(tipo==="cap")return nv>=2?"pc2":"pc1"; return ["","p1","p2","p3"][nv] }
+/* Cirujanos de plástica con arreglo previo (módulos a medida): los carga administración. Vale para cirugías desde "desde". */
+function arregloDe(m){ if(!m||m.esp!=="Plástica")return null; const n=canon(m.cirujano||""), k=Object.keys(C.arr||{}).find(x=>canon(x)===n), a=k?C.arr[k]:null; return a&&a.activo&&(!a.desde||(m.fecha||"")>=a.desde)?a:null }
 /* valor vigente de un módulo: el último que cargó Juan para esa especialidad o, si no hay, el del tarifario */
 function modBase(esp,id){ const v=C.modpr&&C.modpr[esp+":"+id]; return v>0?v:(modById(id)||{}).precio||0 }
 /* Plástica (Juan, 2026-12-10): el valor del módulo trae el IVA completo; se cobra el neto más el 21 % sobre una parte del neto. Esa parte la define Juan (100 = IVA completo). Devoto y oftalmología no cambian. */
@@ -316,19 +326,26 @@ function eqUsados(k){return [...new Set(S.mov.filter(m=>m.t==="cx"&&!m.anul&&m[k
 function matDe(nk,mk,v){ if(!v)return""; const m=S.mov.filter(x=>x.t==="cx"&&!x.anul&&x[nk]===v&&x[mk]).sort((a,b)=>a.ts<b.ts?1:-1)[0]; return m?m[mk]:"" }
 function vEquipo(d){ const nm=(k,l,ph,list)=>`<label class="f">${l}<input id="cx-${k}" data-cx="${k}" ${list?`list="dl-${k}"`:""} value="${esc(d[k]||"")}" placeholder="${ph}">${list?`<datalist id="dl-${k}">${list.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`:""}</label>`;
   /* Plegado (auditoría 2026-12-11): todo opcional, así el botón de guardar queda más cerca. Se abre solo si ya tiene datos o un aviso. */
-  const lleno=HDR2.some(k=>String(d[k]||"").trim())||!!anestFalta(d.esp,d.mod,d.anestTipo);
+  const lleno=HDR2.filter(k=>d.esp!=="Plástica"||!["hIni","hFin","anestTipo"].includes(k)).some(k=>String(d[k]||"").trim())||(d.esp!=="Plástica"&&!!anestFalta(d.esp,d.mod,d.anestTipo));
   return `<details class="fold" data-eq ${lleno||S.eqOpen?"open":""}><summary>Equipo médico y horarios <span class="s" style="font-weight:400;color:var(--muted);font-family:var(--font)">(opcional)</span></summary><div class="form">
     ${nm("cirMat","Matrícula cirujano","Nº")}
     ${nm("circ","Circuló","Nombre",[...new Set(["Johana","Brenda",...eqUsados("circ")])])}
     ${nm("ayud","Ayudante","Apellido",eqUsados("ayud"))}${nm("ayudMat","Matrícula ayudante","Nº")}
     ${nm("anest","Anestesiólogo","Apellido",eqUsados("anest"))}${nm("anestMat","Matrícula anestesiólogo","Nº")}
     ${nm("instr","Instrumentadora","Apellido",eqUsados("instr"))}${nm("instrMat","Matrícula instrumentadora","Nº")}
-    <label class="f">Hora de inicio<input type="time" id="cx-hIni" data-cx="hIni" value="${esc(d.hIni||"")}"></label>
+    ${d.esp==="Plástica"?"":`<label class="f">Hora de inicio<input type="time" id="cx-hIni" data-cx="hIni" value="${esc(d.hIni||"")}"></label>
     <label class="f">Hora de finalización<input type="time" id="cx-hFin" data-cx="hFin" value="${esc(d.hFin||"")}"></label>
-    <label class="f">Anestesia<input id="cx-anestTipo" data-cx="anestTipo" data-rr="4" list="dl-anestTipo" value="${esc(d.anestTipo||"")}" placeholder="Elegí o escribí"><datalist id="dl-anestTipo">${[...new Set([...ANEST,...eqUsados("anestTipo")])].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
-    ${(()=>{const f=anestFalta(d.esp,d.mod,d.anestTipo);return f?`<p class="note full"><span class="pill warn">Revisar módulo</span> Con anestesia ${ANEST_N[anestNivel(d.anestTipo)]} corresponde como mínimo ${esc(f.n)} (${money(modPrecio(d.esp,f.id))} ${f.iva}). Está cargado ${esc(modById(d.mod).n)}.</p>`:d.esp!=="Oftalmología"?`<p class="note full">En plástica la anestesia define el módulo mínimo: local sin apoyo, Módulo I; local con NLA o sedación asistida, Módulo II; peridural o general, Módulo III.</p>`:""})()}
+    <label class="f">Anestesia<input id="cx-anestTipo" data-cx="anestTipo" data-rr="4" list="dl-anestTipo" value="${esc(d.anestTipo||"")}" placeholder="Elegí o escribí"><datalist id="dl-anestTipo">${[...new Set([...ANEST,...eqUsados("anestTipo")])].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>`}
+    ${d.esp==="Plástica"?"":(()=>{const f=anestFalta(d.esp,d.mod,d.anestTipo);return f?`<p class="note full"><span class="pill warn">Revisar módulo</span> Con anestesia ${ANEST_N[anestNivel(d.anestTipo)]} corresponde como mínimo ${esc(f.n)} (${money(modPrecio(d.esp,f.id))} ${f.iva}). Está cargado ${esc(modById(d.mod).n)}.</p>`:d.esp!=="Oftalmología"?`<p class="note full">En plástica la anestesia define el módulo mínimo: local sin apoyo, Módulo I; local con NLA o sedación asistida, Módulo II; peridural o general, Módulo III.</p>`:""})()}
     <p class="note full">Como en la hoja de consumo en papel. Todo opcional. La matrícula se completa sola si esa persona ya se cargó antes.</p></div></details>` }
 document.addEventListener("toggle",e=>{ if(e.target.matches&&e.target.matches("details[data-eq]")) S.eqOpen=e.target.open },true);
+/* Plástica: hora de inicio, de finalización y anestesia a la vista (obligatorias al cargar lo usado) y el módulo que sale solo. */
+function vPlMod(d,ENT){ const mo=modById(d.mod), ob=ENT?"Si ya se sabe":"Obligatoria";
+  return `<div class="f full fgrp">Tipo de cirugía<div class="seg" role="group" aria-label="Tipo de cirugía">${TIPO_PL.map(t=>`<button data-a="cxtpl" data-v="${t[0]}" aria-pressed="${d.tipoPl===t[0]}">${t[1]}</button>`).join("")}</div></div>
+    <label class="f">Hora de inicio<input type="time" id="cx-hIni" data-cx="hIni" value="${esc(d.hIni||"")}" aria-label="Hora de inicio (${ob.toLowerCase()})"></label>
+    <label class="f">Hora de finalización<input type="time" id="cx-hFin" data-cx="hFin" value="${esc(d.hFin||"")}"></label>
+    <label class="f full">Anestesia<select id="cx-anestTipo" data-cx="anestTipo" data-rr="4"><option value="">${ENT?"Elegí si ya se sabe":"Elegí la anestesia"}</option>${[...new Set([...ANEST,...(d.anestTipo&&!ANEST.includes(d.anestTipo)?[d.anestTipo]:[])])].map(c=>`<option ${c===d.anestTipo?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+    <p class="note full">${mo?`<span class="pill">${esc(mo.n)}</span> El módulo sale solo por la anestesia${d.tipoPl==="cx"?". Si la cirugía pasa el tope de tiempo, se suma el tiempo excedido o pasa al módulo siguiente":""}. Administración lo revisa después.`:`El módulo sale solo cuando elegís la anestesia.`}${ENT?"":" Hora de inicio, de finalización y anestesia son obligatorias para guardar."}</p>` }
 function eqTxt(m){ const r=[]; const f=(n,mt)=>esc(n)+(mt?" (Mat. "+esc(mt)+")":"");
   if(m.cirMat)r.push("Cirujano "+f(m.cirujano,m.cirMat)); if(m.ayud)r.push("Ayudante "+f(m.ayud,m.ayudMat)); if(m.anest)r.push("Anestesiólogo "+f(m.anest,m.anestMat)); if(m.instr)r.push("Instrumentadora "+f(m.instr,m.instrMat)); if(m.circ)r.push("Circuló "+esc(m.circ));
   if(m.hIni||m.hFin)r.push("Horario "+esc(m.hIni||"?")+" a "+esc(m.hFin||"?")); if(m.anestTipo)r.push("Anestesia "+esc(m.anestTipo));
@@ -424,9 +441,10 @@ function computeRaw(){
   const crit={}; for(const m of ms){ if(!m.anul&&m.t==="crit") crit[m.prod]=!!m.v }
   for(const m of ms){ if(m.anul)continue; if(m.t==="ctrl"){ /* Juan 2026-12-16: la lista es fija (CTRL0); las marcas viejas quedan en Movimientos pero no cambian nada */ } else if(m.t==="libro"){ libro[m.prod]=m.hasta } else if(m.t==="min"){ for(const k in m.mins||{}){ if(m.mins[k]===""||m.mins[k]==null){delete mins[k];delete minBy[k]} else {mins[k]=+m.mins[k];minBy[k]=m} } } }
   const modpr={}; for(const m of [...S.mov].filter(m=>m.t==="modpr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) modpr[m.esp+":"+m.mod]=m.precio;
+  const arr={}; for(const m of [...S.mov].filter(m=>m.t==="arreglo"&&!m.anul&&m.med).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1)) arr[m.med]=m;
   const ivp=[...S.mov].filter(m=>m.t==="ivapl"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), vd=[...S.mov].filter(m=>m.t==="vencd"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), smg=[...S.mov].filter(m=>m.t==="saltomg"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop(), fus=[...S.mov].filter(m=>m.t==="fuspr"&&!m.anul).sort((a,b)=>(a.ts||"")<(b.ts||"")?-1:1).pop();
   for(const k in prH) prH[k].sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);
-  C={st,pr,prF,prH,lots,movs,crit,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0};
+  C={st,pr,prF,prH,lots,movs,crit,ctrl,libro,cod,codOf,iva,mins,minBy,modpr,ivaPl:ivp?ivp.pct:100,vencD:vd?vd.dias:7,saltoMg:smg?smg.mg:SALTO_MG0,fusP:fus?fus.precio:0,arr};
 }
 /* Mínimo vigente: el aprobado por Paula o Juan; si no hay, el automático de siempre (10 días hábiles de consumo). */
 function minAprob(id){return C.mins&&C.mins[id]!==undefined}
@@ -718,6 +736,7 @@ function movTxt(m){
   if(m.t==="repo") return ["Precio de reposición · "+(P[m.prod]?.n||"?"), m.antes!=null?"antes "+money(m.antes):"primer precio", money(m.precio)];
   if(m.t==="vencd") return ["Aviso de saldos vencidos · días de plazo", "antes "+num(m.antes), num(m.dias)+" días"];
   if(m.t==="mmail") return ["Liquidación enviada por mail · "+(m.med||""), (m.sem==="debe"?"lo que se debe":semTxt(m.sem||""))+" · a "+(m.to||""), money(m.saldo)];
+  if(m.t==="arreglo") return ["Arreglo previo de plástica · "+(m.med||""), m.activo?(m.desde?"desde "+fdate(m.desde):"todas las cirugías")+(m.nota?" · "+m.nota:""):"quitado"+(m.motivo?" · "+m.motivo:""), m.activo&&m.pr?MODS["Plástica"].filter(x=>m.pr[x.id]>0).map(x=>x.n.replace("Módulo ","")+" "+money(m.pr[x.id])).join(" · "):""];
   if(m.t==="modpr") return ["Valor de módulo · "+(m.esp||"")+" · "+((modById(m.mod)||{}).n||"?"), "antes "+money(m.antes)+(m.motivo?" · "+m.motivo:""), money(m.precio)];
   if(m.t==="mhist") return ["Cirugía anterior a la app · "+(m.med||""), (m.pac||"")+(m.proc?" · "+m.proc:"")+" · módulo "+money(m.mod)+(m.ext?" · horas extra "+money(m.ext):"")+" · insumos "+money(m.ins)+" · "+(m.origen||""), money((m.mod||0)+(m.ext||0)+(m.ins||0))];
   if(m.t==="mcargo") return [(CARGOS[m.tipo]||"Cargo")+" · "+(m.med||""), (m.pac||"")+(m.nota?" · "+m.nota:""), money(m.monto)];
@@ -818,6 +837,7 @@ function vCx(){
   const CCE=d.paso==="cce", CC=d.paso==="cc", ENT=d.paso==="ent"||CCE, CONS=d.paso==="cons";
   const can0=CC?S.mov.find(x=>x.id===d.cc):null;
   if(d.mod===undefined)d.mod=modDef(d.esp);
+  if(d.esp==="Plástica"&&!CCE){ d.tipoPl=d.tipoPl||tipoPl(d.mod); d.mod=modAutoPl(d.tipoPl,d.anestTipo) }
   const cm=calcMod(d.items.map(it=>({id:it.id,q:it.q,pr:C.pr[it.id]})),d.mod), tot=cm.tot, mo=modById(d.mod);
   const cir=nombresMed(), frec=cirFrec(d.esp), rec=prodRec(d);
   const G=cxG(), kits=kitsAll().filter(k=>(!k.esp||k.esp===d.esp)&&(!G||!GRP[k.g]||k.g===G));
@@ -837,11 +857,12 @@ function vCx(){
     <label class="f">Fecha<input type="date" id="cx-fecha" data-cx="fecha" value="${esc(d.fecha)}"></label>
     <div class="f full fgrp">Quirófano${String(d.qx)==="6"?' <span class="note">· 6 es el de implante capilar</span>':""}<div class="seg qx" role="group" aria-label="Quirófano">${["1","2","3","4","5","6"].map(q=>`<button data-a="cxqx" data-v="${q}" aria-pressed="${String(d.qx)===q}"${q==="6"?' title="Quirófano 6: implante capilar" aria-label="6, implante capilar"':""}>${q}</button>`).join("")}</div></div>
     <label class="f">Especialidad<select id="cx-esp" data-cx="esp" data-rr="1">${opts(ESPS,d.esp)}</select></label>
-    <label class="f">Módulo<select id="cx-mod" data-cx="mod" data-rr="2"><option value="">Sin módulo</option>${(MODS[d.esp]||[]).map(m=>`<option value="${m.id}" ${m.id===d.mod?"selected":""}>${esc(m.n)}</option>`).join("")}</select></label>
+    ${d.esp==="Plástica"?"":`<label class="f">Módulo<select id="cx-mod" data-cx="mod" data-rr="2"><option value="">Sin módulo</option>${(MODS[d.esp]||[]).map(m=>`<option value="${m.id}" ${m.id===d.mod?"selected":""}>${esc(m.n)}</option>`).join("")}</select></label>`}
     <label class="f full">Cirujano${frec.length?`<span class="seg chips" role="group" aria-label="Cirujanos frecuentes">${frec.map(c=>`<button data-a="cxcir" data-v="${esc(c)}" aria-pressed="${d.cirujano===c}">${esc(c)}</button>`).join("")}</span>`:""}<input id="cx-cir" data-cx="cirujano" list="dl-cir" value="${esc(d.cirujano)}" placeholder="Nombre y apellido" autocomplete="off"><datalist id="dl-cir">${cir.map(c=>`<option value="${esc(c)}">`).join("")}</datalist><span id="cx-cir-sim" aria-live="polite">${cirSim(d.cirujano)}</span></label>
     <label class="f">Procedimiento<input id="cx-proc" data-cx="proc" value="${esc(d.proc)}" placeholder="Ej.: blefaroplastia"></label>
     <label class="f">Paciente (nombre y apellido)<input id="cx-pac" data-cx="pac" value="${esc(d.pac)}" placeholder="${CC||d.items.some(it=>C.ctrl[it.id])?"Obligatorio":"Opcional"}"></label>
     <label class="f">DNI del paciente<input id="cx-dni" data-cx="dni" inputmode="numeric" value="${esc(d.dni||"")}" placeholder="Opcional"></label>
+    ${d.esp==="Plástica"?vPlMod(d,ENT):""}
   </div>${vEquipo(d)}</div>`}
   ${CC?`<div class="sec"><h3>Lo que hay en el canasto</h3>${(()=>{ if(!can0) return '<p class="note">No se encontró el canasto.</p>'; const e=cxMap(can0.ent), u=ccUsado(can0.id), ac=cxMap(d.items.map(it=>[it.id,it.q]));
       return `<div class="seg" style="flex-wrap:wrap">${Object.keys(e).filter(i=>P[i]).map(i=>{const r=Math.round(((e[i]||0)-(u[i]||0)-(ac[i]||0))*100)/100; const ou=u[i]||0, es=ac[i]||0; return `<button data-a="ccadd" data-id="${i}" aria-pressed="false"${r<0?' style="border-color:var(--warn);color:var(--warn)"':""}>${esc(P[i].n)} · entregados ${num(e[i]||0)}${ou?` · otras cirugías ${num(ou)}`:""}${es?` · esta ${num(es)}`:""} · ${r<0?`<b>se pasa por ${num(-r)}</b>`:`quedan ${num(r)}`}</button>`}).join("")}</div>` })()}
@@ -1336,7 +1357,7 @@ async function ifoIngreso(l,h){ if(l.como!=="conocido"){ if(!(await addDoc("mov"
   const precio=pr>0?(h.oc?Math.round(pr/(1+iva/100)*100)/100:pr):(h.oc?Math.round((C.pr[l.prod]||0)*100)/100:Math.round(cIva(l.prod)*100)/100);
   return addDoc("mov",{t:"ing",prov:h.prov,remito:String(h.remito||"").trim(),prod:l.prod,cant:q,lote:String(l.lote||"").trim(),venc:l.venc||"",precio,iva,...(pr>0?{}:{est:1}),...(h.oc?{oc:h.oc}:{}),...(h.foto?{foto:h.foto}:{}),desc:l.desc,origen:"foto"}) }
 function ifoCantMal(l,k){ if(pq(l.q)>0)return false; bad(`[data-ifo="q"][data-k="${k}"]`,"Falta la cantidad de "+P[l.prod].n+"."); return true }
-const TIPOS={prodn:"Productos nuevos",palias:"Nombres de factura vinculados",ingpend:"Renglones de factura sin identificar",cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",usop:"Pedidos de uso diario",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja",carro:"Carros de paro: cargados y renovados",carrox:"Carros de paro: sacados"};
+const TIPOS={prodn:"Productos nuevos",palias:"Nombres de factura vinculados",ingpend:"Renglones de factura sin identificar",cierre:"Cierres de liquidación",sueliq:"Planilla de sueldos del estudio",arqueo:"Arqueos",transf:"Pases entre cuentas",repo:"Precios de reposición",fuspr:"Valor del módulo de Fusavi",arreglo:"Arreglos previos de plástica",saltomg:"Margen de salto de módulo",ivapl:"IVA de plástica",vencd:"Plazo de saldos vencidos",mmail:"Liquidaciones enviadas por mail",modpr:"Valores de módulos",cx:"Cirugías",cxc:"Canastos compartidos",ing:"Ingresos",aj:"Ajustes y bajas",usop:"Pedidos de uso diario",ped:"Faltantes",oc:"Órdenes de compra",fac:"Facturas",pago:"Pagos",mhist:"Cirugías anteriores a la app",mcargo:"Cargos a médicos",mcobro:"Pagos de médicos",egr:"Salidas de caja",ingr:"Otras entradas de caja",carro:"Carros de paro: cargados y renovados",carrox:"Carros de paro: sacados"};
 /* Listas largas de a 80, con "Ver más" (antes se cortaban en 150 sin aviso). */
 function lim(k){ return (S.lim=S.lim||{})[k]||80 }
 function verMas(k,n){ const v=lim(k); return n>v?`<button class="row" data-a="vermas" data-k="${k}" style="justify-content:center"><span class="n">Ver ${Math.min(80,n-v)} más · quedan ${n-v}</span></button>`:"" }
@@ -1428,18 +1449,18 @@ function saltoHdr(esp,modId,its){ const i=SALTO_IDS.indexOf(modId); if(esp!=="Pl
   return {salto:{mg:saltoMg(),t},facS} }
 function tExc(dur,mo){ return dur!=null&&mo&&mo.min&&dur>mo.min?Math.ceil((dur-mo.min)/60)*T_EXC:0 }
 function cxDur(m){ if(!m.hIni||!m.hFin)return null; const f=x=>{const a=String(x).split(":").map(Number);return a[0]*60+a[1]}; const d=f(m.hFin)-f(m.hIni); return d>=0?d:null }
-function liqCx(m){ const mo=modById(m.mod), dur=cxDur(m), al=[]; let ext=0;
-  if(!mo) al.push("sin módulo");
-  if(m.esp!=="Oftalmología"&&mo&&mo.min){ if(dur==null) al.push("sin horario"); else if(dur>mo.min) ext=Math.ceil((dur-mo.min)/60)*T_EXC }
+function liqCx(m){ const mo=modById(m.mod), dur=cxDur(m), al=[], arr=m.modAj?null:arregloDe(m); let ext=0;
+  if(arr) al.push("arreglo previo: falta cargar el módulo"); else if(!mo) al.push("sin módulo");
+  if(m.esp!=="Oftalmología"&&mo&&mo.min&&!m.sinExt&&!arr){ if(dur==null) al.push("sin horario"); else if(dur>mo.min) ext=Math.ceil((dur-mo.min)/60)*T_EXC }
     if(mo&&mo.incPend) al.push("insumos sin calcular");
   if(m.rev&&m.rev.length) al.push("revisar valor");
   if(m.estado==="consumo") al.push("falta cerrar");
-  let mod=mo?(m.modP??mo.precio):0, ins=(m.fac??m.exc)||0, moE=mo, de=null;
-  if(m.esp==="Plástica"&&m.salto&&m.salto.t&&mo&&dur!=null&&ext>0){ let i=SALTO_IDS.indexOf(mo.id);
+  let mod=arr?0:mo?(m.modP??mo.precio):0, ins=m.sinIns||arr?0:(m.fac??m.exc)||0, moE=mo, de=null;
+  if(m.esp==="Plástica"&&!m.modAj&&!arr&&m.salto&&m.salto.t&&mo&&dur!=null&&ext>0){ let i=SALTO_IDS.indexOf(mo.id);
     while(i>=0&&i<SALTO_IDS.length-1&&ext>0){ const nid=SALTO_IDS[i+1], nx=m.salto.t[nid]; if(!(nx>0)||mod+ext<nx-(m.salto.mg||0))break;
       i++; moE=modById(nid); mod=nx; ext=tExc(dur,moE); if(m.facS&&m.facS[nid]!=null)ins=m.facS[nid] }
-    if(moE!==mo) de={mo,mod:m.modP??mo.precio,ext:tExc(dur,mo),ins:(m.fac??m.exc)||0} }
-  if(anestFalta(m.esp,moE?moE.id:m.mod,m.anestTipo)) al.push("la anestesia pide un módulo mayor");
+    if(moE!==mo) de={mo,mod:m.modP??mo.precio,ext:tExc(dur,mo),ins:m.sinIns?0:(m.fac??m.exc)||0}; if(m.sinIns)ins=0 }
+  if(!m.modAj&&!arr&&anestFalta(m.esp,moE?moE.id:m.mod,m.anestTipo)) al.push("la anestesia pide un módulo mayor");
   if(de) al.push("pasó a "+moE.n+" por tiempo");
   return {m,mo:moE,dur,mod,ext,ins,tot:mod+ext+ins,al,de} }
 function liqMeses(){ const s=new Set([today().slice(0,7)]); for(const m of S.mov) if(m.t==="cx"&&!m.anul&&m.fecha) s.add(m.fecha.slice(0,7)); return [...s].sort().reverse() }
@@ -1507,7 +1528,7 @@ function vLiq(){
    ${rows.length?`<div class="kpis">${Object.entries(e).map(r=>`<div class="kpi"><b>${money(r[1].tot)}</b><span>${esc(r[0])} · ${r[1].n} cirugías${ESP_BASE[r[0]]?" · "+ESP_BASE[r[0]]:""}</span></div>`).join("")}</div>`:`<div class="empty">No hay cirugías cargadas en ${perTxt(PK)}.</div>`}
    ${pend?`<p class="note">${pend} cirugía(s) de ${L.per==="mes"?"este mes":"esta semana"} tienen el canasto entregado pero falta cargar lo usado: todavía no entran en la liquidación.</p>`:""}</div>${cierreHtml}
    ${rows.length?liqTabla(rows,L):""}${rows.length?`<div class="sec"><h3>Por médico</h3><div class="list">${gl.map(r=>`<button class="row" data-a="liqmed" data-n="${esc(r[0])}"><span class="g"><span class="n">${esc(r[0])}</span><br><span class="s">${r[1].n} cirugías · módulos ${money(r[1].mod)}${r[1].ext?" · tiempo excedido "+money(r[1].ext):""} · insumos ${money(r[1].ins)}${ajM[r[0]]?" · ajuste "+(ajM[r[0]]>0?"+":"−")+money(Math.abs(ajM[r[0]])):""}</span>${r[1].al?`<br><span class="s"><span class="pill warn">${r[1].al} para revisar</span></span>`:""}</span><span class="q">${money(CI?((CI.tot||{})[r[0]]||0):r[1].tot+(ajM[r[0]]||0))}</span></button>`).join("")}</div>
-   <div class="btns"><button class="btn" data-a="liqcsv">Descargar para Excel</button></div></div>`:""}${vModPr()}${rows.length?`
+   <div class="btns"><button class="btn" data-a="liqcsv">Descargar para Excel</button></div></div>`:""}${vModPr()}${vArreglos()}${rows.length?`
    ${als.length?`<div class="sec"><h3>Para revisar antes de cobrar (${nal})</h3><div class="list">${als.map(x=>`<button class="row" data-a="mov" data-id="${x.m.id}"><span class="g"><span class="n">${esc(x.m.cirujano||"Sin dato")} · ${fdate(x.m.fecha)}${x.m.pac?" · "+esc(pacTxt(x.m)):""}</span><br><span class="s">${x.al.map(a=>`<span class="pill warn">${a}</span>`).join(" ")}</span></span><span class="q">›</span></button>`).join("")}</div></div>`:""}
    <div class="sec"><p class="note">Oftalmología: módulo ${money(modById("of").precio)} sin IVA e insumos fuera del módulo al costo más 26 %. Plástica: módulos de la tabla con IVA, ${money(T_EXC)} con IVA por cada 60 minutos o fracción sobre el tope del módulo (según la hora de inicio y fin; si el módulo más el tiempo excedido llega al valor del módulo siguiente, se cobra el módulo siguiente), la anestesia define el módulo mínimo (local sin apoyo, I; local con NLA o sedación, II; peridural o general, III) e insumos fuera del módulo al costo de la hoja de stock más 26 %. Oculoplástica (Devoto): igual que oftalmología, sin IVA; el IVA 21 % se le cobra después en el renglón mensual, como a los demás oftalmólogos que lo pagan (las cirugías de Devoto guardadas antes del 15/12/2026 con módulos de plástica conservan su valor). El costo más 26 % en plástica es provisorio: queda a revisar y definir con los directores. "Revisar valor" marca las cirugías donde se cobró un producto cuyo costo tiene más de 2 meses sin actualizarse. Los totales de cada especialidad no se suman entre sí porque unos llevan IVA y otros no.</p></div>`:""}`;
 }
@@ -1576,7 +1597,55 @@ function shLiqCx(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!m||m.t!
   ${nv?`<p class="note">Con esa anestesia corresponde como mínimo ${esc(nv.n)} (${money(modPrecio(m.esp,nv.id))}). El total de arriba está calculado con el módulo cargado.</p>`:""}
   ${det.length?`<h3>Insumos fuera del módulo</h3><div class="list">${det.map(d=>`<div class="row"><span class="g"><span class="n">${esc(d.l)}</span><br><span class="s">${d.fuera?esc(d.fuera.join(", ")):`${num(d.u)} usadas, ${d.q>=INF?"todas":num(d.q)} incluidas en el módulo`}</span></span><span class="q">${money(d.f$)}</span></div>`).join("")}</div>`:""}
   ${Math.abs(cm.fac-x.ins)>1&&det.length?`<p class="note">El detalle está calculado con los precios de hoy (${money(cm.fac)}). El total es el que quedó guardado al cargar la cirugía.</p>`:""}
+  ${modAjBloque(m)}
   <div class="btns"><button class="btn" data-a="mov" data-id="${m.id}">Ver todo lo usado en la cirugía</button>${can("admin")?`<button class="btn" data-a="ctamed" data-n="${esc(pagaDe(m))}" data-go="1">Ir a la cuenta para registrar el pago</button>`:""}</div>${cobraBloque(m)}` }}
+/* Ajuste del módulo de plástica por administración (Juan, 2026-12-17): Agustina corrige horario y anestesia, elige otro módulo o
+   cambia su valor (arreglos previos), y decide si se cobra el tiempo excedido y los insumos aparte. Cada cambio queda en m.modH con motivo. */
+const AJ_K=["mod","modP","modAj","hIni","hFin","anestTipo","sinExt","sinIns"];
+function puedeModAj(m){ return !!m&&m.t==="cx"&&!m.anul&&m.esp==="Plástica"&&m.estado!=="entregada"&&can("fact") }
+function modAjBloque(m){ const H=m.modH||[], arr=m.modAj?null:arregloDe(m);
+  return `${arr?`<p class="note"><span class="pill warn">Arreglo previo</span> ${esc(canon(m.cirujano))} tiene un arreglo previo: el módulo no se calcula solo. Cargalo con “Ajustar módulo”.</p>`:""}
+  ${m.modAj?`<p class="note">Módulo cargado por administración${m.sinExt?", sin tiempo excedido":""}${m.sinIns?", sin insumos aparte":""}.</p>`:m.sinExt||m.sinIns?`<p class="note">Ajustado por administración${m.sinExt?": sin tiempo excedido":""}${m.sinIns?(m.sinExt?" ni":":")+" sin insumos aparte":""}.</p>`:""}
+  ${H.length?`<p class="note">${H.map(h=>`${fdate(h.ts)} · ${esc(h.por||"")} ajustó: ${esc(modAjTxt(h.antes))} → ${esc(modAjTxt(h.despues))}. Motivo: ${esc(h.motivo||"")}`).join("<br>")}</p>`:""}
+  ${puedeModAj(m)?`<div class="btns"><button class="btn sm" data-a="modaj" data-id="${m.id}">Ajustar módulo, horario o anestesia</button></div>`:""}` }
+function modAjTxt(x){ x=x||{}; const mo=modById(x.mod); return (mo?mo.n:"sin módulo")+(x.modAj?" "+money(x.modP||0):"")+" · "+(x.hIni||"?")+" a "+(x.hFin||"?")+" · "+(x.anestTipo||"sin anestesia")+(x.sinExt?" · sin tiempo excedido":"")+(x.sinIns?" · sin insumos":"") }
+function ajValor(m,id){ const a=arregloDe(m); return a&&a.pr&&a.pr[id]>0?a.pr[id]:modPrecio("Plástica",id) }
+function shModAj(id){ return ()=>{ const m=S.mov.find(x=>x.id===id); if(!puedeModAj(m))return ""; const arr=m.modAj?null:arregloDe(m), a0=arregloDe(m);
+  const sel=m.modAj||arr?(m.modAj?m.mod:""):"auto", val=m.modAj?m.modP:sel&&sel!=="auto"?ajValor(m,sel):"";
+  const cExt=arr?!arr.incExt:!m.sinExt, cIns=arr?!arr.incIns:!m.sinIns;
+  return `<div class="hd"><h2>Ajustar módulo</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
+  <p class="note">${fdate(m.fecha)} · ${esc(m.cirujano||"Sin dato")}${m.pac?" · paciente "+esc(pacTxt(m)):""}${m.proc?" · "+esc(m.proc):""}</p>
+  ${a0?`<p class="note"><span class="pill">Arreglo previo</span> ${a0.pr&&Object.keys(a0.pr).some(k=>a0.pr[k]>0)?"Valores del arreglo: "+MODS["Plástica"].filter(x=>a0.pr[x.id]>0).map(x=>esc(x.n)+" "+money(a0.pr[x.id])).join(" · ")+".":"Sin valores cargados en el arreglo."}${a0.nota?" "+esc(a0.nota):""}</p>`:""}
+  <div class="card form">
+   <label class="f">Hora de inicio<input type="time" id="aj-hIni" value="${esc(m.hIni||"")}"></label>
+   <label class="f">Hora de finalización<input type="time" id="aj-hFin" value="${esc(m.hFin||"")}"></label>
+   <label class="f full">Anestesia<select id="aj-an"><option value="">Sin cargar</option>${[...new Set([...ANEST,...(m.anestTipo&&!ANEST.includes(m.anestTipo)?[m.anestTipo]:[])])].map(c=>`<option ${c===m.anestTipo?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+   <label class="f full">Módulo<select id="aj-mod" data-ajm="${m.id}">${a0?"":`<option value="auto" ${sel==="auto"?"selected":""}>Automático (según anestesia y tiempo)</option>`}${sel===""?`<option value="" selected>Elegí el módulo</option>`:""}${MODS["Plástica"].map(x=>`<option value="${x.id}" ${x.id===sel?"selected":""}>${esc(x.n)}</option>`).join("")}</select></label>
+   <label class="f full">Valor del módulo ($)<input id="aj-val" inputmode="decimal" data-m value="${val===""?"":Math.round(val)}" ${sel==="auto"?"disabled":""} placeholder="${sel==="auto"?"Se calcula solo":"Valor"}">${mh(val===""?"":String(Math.round(val)))}</label>
+   <label class="chk full"><input type="checkbox" id="aj-ext" ${cExt?"checked":""}> Cobrar tiempo excedido si pasa el tope del módulo</label>
+   <label class="chk full"><input type="checkbox" id="aj-ins" ${cIns?"checked":""}> Cobrar los insumos fuera del módulo</label>
+   <label class="f full">Motivo<input id="aj-mot" placeholder="Obligatorio. Por ejemplo: arreglo previo, se cargó mal la anestesia"></label>
+   <div class="full"><button class="btn pri" data-a="modajsave" data-id="${m.id}">Guardar el ajuste</button></div>
+   <p class="note full">“Automático” calcula como al cargar la cirugía: la anestesia define el módulo mínimo y el tiempo suma el excedido o pasa al módulo siguiente. Si elegís un módulo, se cobra ese valor tal cual. Queda registrado quién hizo el cambio, cuándo y por qué. Si la semana ya está cerrada, la diferencia aparece como ajuste en la próxima liquidación.</p></div>` }}
+/* Cirujanos de plástica con arreglo previo: sus cirugías no calculan el módulo solas; lo carga administración con “Ajustar módulo”.
+   Los valores de cada módulo sirven para completar el ajuste; si no están, se escribe el valor a mano. */
+const ARR_PL=["p1","p2","p3","p4"];
+function arrActivos(){ return Object.values(C.arr||{}).filter(a=>a.activo).sort((a,b)=>a.med<b.med?-1:1) }
+function vArreglos(){ if(!can("fact"))return ""; const l=arrActivos();
+  return `<div class="sec"><h3>Cirujanos de plástica con arreglo previo</h3><p class="note">A estos cirujanos el módulo no se les calcula solo: administración lo carga en cada cirugía con “Ajustar módulo”.</p>
+  <div class="list">${l.length?l.map(a=>`<div class="row"><span class="g"><span class="n">${esc(a.med)}</span><br><span class="s">${a.desde?"desde "+fdate(a.desde):"todas las cirugías"}${a.pr&&ARR_PL.some(k=>a.pr[k]>0)?" · "+ARR_PL.filter(k=>a.pr[k]>0).map(k=>modById(k).n.replace("Módulo ","")+" "+money(a.pr[k])).join(" · "):""}${a.incIns?" · incluye insumos":""}${a.incExt?" · incluye tiempo excedido":""}${a.nota?" · "+esc(a.nota):""}</span></span><span class="q"><button class="btn sm" data-a="arred" data-n="${esc(a.med)}">Cambiar</button></span></div>`).join(""):`<div class="empty">Ningún cirujano cargado.</div>`}</div>
+  <div class="btns"><button class="btn" data-a="arred">Agregar cirujano con arreglo previo</button></div></div>` }
+function shArr(n){ return ()=>{ const a=n?arrActivos().find(x=>x.med===n):null, pr=(a&&a.pr)||{};
+  return `<div class="hd"><h2>${a?"Arreglo de "+esc(a.med):"Cirujano con arreglo previo"}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div>
+  <div class="card form">
+   <label class="f full">Cirujano<input id="ar-med" list="ar-l" value="${esc(a?a.med:"")}" ${a?"disabled":""} placeholder="Nombre como figura en las cirugías" autocomplete="off"><datalist id="ar-l">${nombresMed().map(x=>`<option value="${esc(x)}">`).join("")}</datalist></label>
+   <label class="f">Desde (fecha de cirugía)<input type="date" id="ar-desde" value="${esc(a&&a.desde||"")}"></label>
+   ${ARR_PL.map(k=>`<label class="f">${esc(modById(k).n)} ($)<input id="ar-${k}" inputmode="decimal" data-m value="${pr[k]>0?Math.round(pr[k]):""}" placeholder="Opcional">${mh(pr[k]>0?String(Math.round(pr[k])):"")}</label>`).join("")}
+   <label class="chk full"><input type="checkbox" id="ar-ins" ${a&&a.incIns?"checked":""}> El valor incluye los insumos (no se cobran aparte)</label>
+   <label class="chk full"><input type="checkbox" id="ar-ext" ${a&&a.incExt?"checked":""}> El valor incluye el tiempo excedido</label>
+   <label class="f full">Nota<input id="ar-nota" value="${esc(a&&a.nota||"")}" placeholder="Opcional. Por ejemplo: objetivo mensual, local sin apoyo"></label>
+   <div class="full"><button class="btn pri" data-a="arrsave" data-n="${esc(a?a.med:"")}">Guardar</button>${a?` <button class="btn" data-a="arrquit" data-n="${esc(a.med)}">Quitar el arreglo</button>`:""}</div>
+   <p class="note full">Sin fecha vale para todas las cirugías abiertas de ese cirujano. Los valores y las dos casillas solo completan el ajuste de cada cirugía: se pueden cambiar ahí.</p></div>` }}
 /* valores de los módulos de plástica: los cambia Juan; cada cambio queda registrado y vale para las cirugías nuevas */
 const ESP_MODPR=[["Plástica","Plástica"]]; // Devoto paga el módulo de oftalmología (Juan, 2026-12-15): no tiene tabla propia
 function vModPr(){ if(S.user!=="Juan")return "";
@@ -2198,6 +2267,7 @@ const A={
     for(const x of out) rows.push([x.n,ROLES[rolDe(x.n)]||"",x.min,x.diasUso,x.franja?x.franja[0]+" a "+x.franja[1]+" h":"",x.reg,x.ncx,x.cxEnt,x.cxCons,x.cxCierre,x.cierreProm!=null?Math.round(x.cierreProm*10)/10:"",x.dif.length,x.corr.length,x.anulPropia.length,x.cntDif.length,x.val,x.rech,x.err,x.reg?Math.round(Math.min(1,x.err/x.reg)*1000)/10:"",x.abiertas.length,x.anulOtro.length]);
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download="uso-de-la-app-"+desde+"-a-"+hasta+".csv"; document.body.appendChild(a); a.click(); a.remove() },
   cxqx(b){ S.cx.qx=b.dataset.v; saveCx(); render() },
+  cxtpl(b){ const c=S.cx; c.tipoPl=b.dataset.v; c.mod=modAutoPl(c.tipoPl,c.anestTipo); saveCx(); render() },
   cxcir(b){ S.cx.cirujano=b.dataset.v; const v=matDe("cirujano","cirMat",S.cx.cirujano); if(v&&!S.cx.cirMat)S.cx.cirMat=v; saveCx(); render() },
   kit(b){const k=kitsAll().find(x=>x.id===b.dataset.id); if(!k)return; const its=k.items.filter(it=>P[it[0]]).map(it=>({id:it[0],q:it[1],k:it[1]}));
     const g=cxG(); if(g){ const gg=GRP[k.g]?k.g:g; S.cx.g=gg; S.cx.kits={...(S.cx.kits||{}),[gg]:k.id}; S.cx.items=S.cx.items.filter(it=>it.g!==gg).concat(its.map(it=>({...it,g:gg}))) }
@@ -2230,7 +2300,7 @@ const A={
   cxent(){S.cx={...nuevoCx(),paso:"ent"};S.view="cx";S.sub=null;saveCx();render();window.scrollTo(0,0)},
   cxdir(){S.cx={...nuevoCx(),paso:"dir"};saveCx();render();window.scrollTo(0,0)},
   cxcons(b){const m=S.mov.find(x=>x.id===b.dataset.id); if(!m)return;
-    S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",dni:m.dni||"",...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1],...(GRP[x[2]]?{g:x[2]}:{})}))};saveCx();render();window.scrollTo(0,0)},
+    S.cx={paso:"cons",eid:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",dni:m.dni||"",tipoPl:m.tipoPl||tipoPl(m.mod),...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1],...(GRP[x[2]]?{g:x[2]}:{})}))};saveCx();render();window.scrollTo(0,0)},
   cxcerrar(b){openSheet(shCierre(b.dataset.id))},
   ccent(){S.cx={...nuevoCx(),paso:"cce",nota:""};saveCx();render();window.scrollTo(0,0)},
   ccver(b){openSheet(shCC(b.dataset.id))},
@@ -2292,7 +2362,10 @@ const A={
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha||"")){bad("#cx-fecha","Falta la fecha de la cirugía.");return}
     if(!d.cirujano.trim()){bad("#cx-cir","Falta el cirujano.");return}
     if(!medNuevoOk(d.cirujano,"#cx-cir"))return;
+    if(d.esp==="Plástica"){ d.tipoPl=d.tipoPl||tipoPl(d.mod); d.mod=modAutoPl(d.tipoPl,d.anestTipo);
+      if(paso!=="ent"){ if(!d.hIni){bad("#cx-hIni","Falta la hora de inicio.");return} if(!d.hFin){bad("#cx-hFin","Falta la hora de finalización.");return} if(!anestNivel(d.anestTipo)){bad("#cx-anestTipo","Falta el tipo de anestesia.");return} } }
     const hdr={fecha:d.fecha,qx:d.qx,esp:d.esp,cirujano:d.cirujano.trim(),proc:d.proc.trim(),pac:d.pac.trim(),dni:String(d.dni||"").replace(/\D/g,""),mod:d.mod||""};
+    if(d.esp==="Plástica")hdr.tipoPl=d.tipoPl||"cx";
     const moS=modById(d.mod); if(moS){hdr.modP=modPrecio(d.esp,moS.id); if(d.esp==="Plástica")hdr.ivaPl=ivaPlPct()}
     const hdrSalto=its=>saltoHdr(d.esp,d.mod,its);
     for(const k of HDR2) hdr[k]=String(d[k]||"").trim();
@@ -2465,6 +2538,29 @@ const A={
     const j=await r.json(); if(quitar){toast("Acceso quitado.");return}
     openSheet(()=>`<div class="hd"><h2>Código de ${esc(med)}</h2><button class="xbtn" data-a="close" aria-label="Volver sin guardar" title="Volver sin guardar">✕</button></div><div class="card"><div class="total"><span>Código</span><span style="font-family:monospace;font-size:20px">${esc(j.codigo)}</span></div><p class="note">Entra en <b>${esc(location.origin)}/medico</b> y escribe este código. Anotalo ahora: no se vuelve a mostrar. Si se pierde, generá uno nuevo.</p></div>`) },
   cobraed(b){ openSheet(shCobra(b.dataset.id)) },
+  modaj(b){ openSheet(shModAj(b.dataset.id)) },
+  arred(b){ if(can("fact"))openSheet(shArr(b.dataset.n||null)) },
+  async arrsave(b){ if(needUser()||!can("fact"))return; const med=(b.dataset.n||($("#ar-med").value||"").trim().replace(/\s+/g," "));
+    if(!med){bad("#ar-med","Escribí el cirujano.");return}
+    if(!b.dataset.n&&arrActivos().some(x=>canon(x.med)===canon(med))){bad("#ar-med","Ese cirujano ya tiene un arreglo cargado: tocá Cambiar.");return}
+    const pr={}; for(const k of ARR_PL){ const t=($("#ar-"+k).value||"").trim(); if(!t)continue; const v=pm(t); if(!(v>0)){bad("#ar-"+k,"Revisá el valor.");return} pr[k]=Math.round(v) }
+    const ex=b.dataset.n?null:nombresMed().find(x=>x.toLowerCase()===med.toLowerCase());
+    if(await addDoc("mov",{t:"arreglo",med:ex||med,activo:true,desde:$("#ar-desde").value||"",pr,incIns:$("#ar-ins").checked,incExt:$("#ar-ext").checked,nota:($("#ar-nota").value||"").trim()})){ toast("Arreglo guardado."); closeSheet(); render() } },
+  async arrquit(b){ if(needUser()||!can("fact"))return; if(await addDoc("mov",{t:"arreglo",med:b.dataset.n,activo:false,motivo:"quitado"})){ toast("Arreglo quitado: sus cirugías vuelven al módulo automático."); closeSheet(); render() } },
+  async modajsave(b){ if(needUser())return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!puedeModAj(m))return;
+    const hIni=$("#aj-hIni").value||"", hFin=$("#aj-hFin").value||"", an=$("#aj-an").value||"", sel=$("#aj-mod").value, mot=($("#aj-mot").value||"").trim();
+    if(hIni&&hFin&&hFin<hIni){bad("#aj-hFin","La hora de finalización es anterior a la de inicio.");return}
+    if(!sel){bad("#aj-mod","Elegí el módulo.");return}
+    if(!mot){bad("#aj-mot","Escribí el motivo del ajuste.");return}
+    const its=(m.items||[]).map(it=>({id:it[0],q:it[1],pr:it[2]||0})), p={hIni,hFin,anestTipo:an,sinExt:!$("#aj-ext").checked,sinIns:!$("#aj-ins").checked};
+    if(sel==="auto"){ const tp=m.tipoPl||tipoPl(m.mod), id=modAutoPl(tp,an); if(!id){bad("#aj-an","Para el módulo automático hace falta la anestesia.");return}
+      Object.assign(p,{mod:id,modP:id===m.mod&&!m.modAj&&m.modP!=null?m.modP:modPrecio("Plástica",id),modAj:false,salto:null,facS:null,...saltoHdr("Plástica",id,its)}) }
+    else { const v=pm($("#aj-val").value); if(!(v>=0)){bad("#aj-val","Revisá el valor del módulo.");return} Object.assign(p,{mod:sel,modP:Math.round(v),modAj:true}) }
+    const c=calcMod(its,p.mod); Object.assign(p,{inc:Math.round(c.inc),exc:Math.round(c.exc),fac:Math.round(c.fac)});
+    const fx=x=>Object.fromEntries(AJ_K.map(k=>[k,/^(sinExt|sinIns|modAj)$/.test(k)?!!x[k]:x[k]??""])), antes=fx(m), despues=fx({...m,...p});
+    if(JSON.stringify(antes)===JSON.stringify(despues)&&m.fac===p.fac){toast("No cambiaste nada.");return}
+    p.modH=[...(m.modH||[]),{por:S.user,ts:new Date().toISOString(),motivo:mot,antes,despues}];
+    if(await updDoc("mov",m.id,p)){ toast("Ajuste guardado."); openSheet(shLiqCx(m.id)); render() } },
   async cobrasave(b){ if(needUser()||!can("admin"))return; const m=S.mov.find(x=>x.id===b.dataset.id); if(!m||m.anul)return;
     const a=($("#cb-a").value||"").trim().replace(/\s+/g," "), mot=($("#cb-mot").value||"").trim(), de=pagaDe(m);
     if(!a){toast("Elegí a quién se le cobra.");return} if(a===de){toast("Ya se le cobra a "+de+".");return} if(!mot){toast("Escribí el motivo del cambio.");return}
@@ -3100,7 +3196,10 @@ document.addEventListener("input",e=>{
   else if(d.usoqty!=null){ const it=usoS().items[+d.usoqty], n=pq(t.value); if(it&&n>0)it.q=n }
   else if(d.cxqty!=null){ const it=S.cx.items[+d.cxqty], n=pq(t.value); if(it&&(n>0||(n===0&&it.k))){it.q=n;saveCx();dirty=true} }
 });
-document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.kits={};S.cx.mod=modDef(S.cx.esp);saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
+document.addEventListener("change",e=>{ const id=e.target.dataset&&e.target.dataset.ajm; if(!id)return; const m=S.mov.find(x=>x.id===id), v=e.target.value, i=$("#aj-val"); if(!m||!i)return;
+  i.disabled=v==="auto"; i.placeholder=v==="auto"?"Se calcula solo":"Valor"; i.value=v==="auto"||!v?"":Math.round(ajValor(m,v)); i.dispatchEvent(new Event("input",{bubbles:true})) });
+document.addEventListener("change",e=>{ const r=e.target.dataset.rr; if(r==="1"){S.cx.kit="";S.cx.kits={};S.cx.mod=modDef(S.cx.esp);saveCx();render()} else if(r==="2"){render()} else if(r==="4"){ const c=S.cx, nv=anestNivel(c.anestTipo); if(c.esp==="Plástica"){ const a=c.mod; c.tipoPl=c.tipoPl||tipoPl(a); c.mod=modAutoPl(c.tipoPl,c.anestTipo); saveCx(); if(c.mod&&c.mod!==a)toast("Módulo: "+modById(c.mod).n+"."); render(); return }
+    if(c.esp!=="Oftalmología"&&!c.mod&&nv){ const mo=(MODS[c.esp]||[]).find(x=>x.an>=nv&&/^p\d$/.test(x.id)); if(mo){c.mod=mo.id;saveCx();toast("Por la anestesia se eligió "+mo.n+".")} } render() } else if(r==="3"){S.fac.oc="";render()}
   const iv=e.target.dataset.ivaset; if(iv){ if(!can("admin"))return; const pid=+iv; addDoc("mov",{t:"iva",prod:pid,v:e.target.value}).then(()=>{openSheet(shProd(pid));render()}) }
   const ur=e.target.dataset.usor; if(ur){ S.usoR[ur]=e.target.value; render() }
   const lq=e.target.dataset.liq; if(lq){ S.liq[lq]=e.target.value; S.liq.med=null; render() }
