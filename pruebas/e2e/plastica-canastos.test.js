@@ -41,11 +41,14 @@ test("Plástica: entrega en dos canastos, carga de lo usado y reporte separado",
   await pg.evaluate(i => { A.cxcons({ dataset: { id: i } }) }, id);
   const idx = await pg.evaluate(f => S.cx.items.findIndex(it => it.id === f && it.g === "in"), FISIO);
   await pg.click(`[data-a=cxq][data-i="${idx}"][data-d="-1"]`);
+  // Desde el 17/12 en plástica hora de inicio, de finalización y anestesia son obligatorias al cargar lo usado
+  await pg.fill("#cx-hIni", "10:00"); await pg.fill("#cx-hFin", "11:30"); await pg.selectOption("#cx-anestTipo", "General");
   await pg.click('.actbar [data-a=cxsave]');
   await pg.waitForFunction(() => JSON.parse(localStorage.getItem("fqs_pend") || "[]").length === 0, null, { timeout: 15000 });
   d = (await docs(C)).find(x => x.id === id).data;
   const g = d.items.map(it => [it[0], it[1], it[7]]);
   assert.deepEqual(g, [[JER, 2, "in"], [FISIO, 2, "in"], [FISIO, 1, "an"]]);
+  assert.equal(d.mod, "p3", "anestesia general: módulo III automático");
   // Reporte separado
   await pg.waitForFunction(i => S.mov.find(m => m.id === i)?.estado === "consumo", id);
   const html = await pg.evaluate(() => repGrp(S.mov.filter(m => m.t === "cx" && !m.anul && m.estado !== "entregada")));

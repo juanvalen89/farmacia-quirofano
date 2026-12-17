@@ -129,6 +129,25 @@ test("liqCx(): salto de módulo en plástica (módulo + tiempo llega al siguient
   assert.ok(r.al.some(a => /pasó a Módulo III/.test(a)));
 });
 
+test("Plástica: el módulo sale solo por la anestesia y el tipo de cirugía (Juan, 17/12/2026)", async () => {
+  const r = await ev(() => [["cx", "Local sin apoyo"], ["cx", "Local + NLA"], ["cx", "Sedación asistida"], ["cx", "Peridural"], ["cx", "General"], ["cx", ""],
+    ["pm", "General"], ["cap", "Local sin apoyo"], ["cap", "Local + NLA"]].map(([t, a]) => modAutoPl(t, a)));
+  assert.deepEqual(r, ["p1", "p2", "p2", "p3", "p3", "", "pm", "pc1", "pc2"]);
+  assert.deepEqual(await ev(() => ["p2", "pm", "pc1", "of", ""].map(tipoPl)), ["cx", "pm", "cap", "cx", "cx"]);
+});
+
+test("Plástica con arreglo previo: no calcula el módulo hasta que administración lo carga; el ajuste se respeta", async () => {
+  await conMov([{ id: "a1", t: "arreglo", med: "Dr. Arreglo U", activo: true, desde: "2026-11-01", pr: { p1: 600000 }, incIns: true, ts: "2026-12-01T10:00:00Z" }]);
+  const base = { t: "cx", esp: "Plástica", cirujano: "Dr. Arreglo U", mod: "p1", modP: 598000, fac: 5000, hIni: "10:00", hFin: "11:30", anestTipo: "Local sin apoyo" };
+  const r = await ev(b => ({ sin: liqCx({ ...b, fecha: "2026-12-10" }), antes: liqCx({ ...b, fecha: "2026-10-10" }),
+    aj: liqCx({ ...b, fecha: "2026-12-10", mod: "p1", modP: 600000, modAj: true, sinExt: true, sinIns: true }),
+    otro: liqCx({ ...b, cirujano: "Dra. Otra U", fecha: "2026-12-10", sinExt: true }) }), base);
+  assert.equal(r.sin.mod, 0); assert.equal(r.sin.tot, 0); assert.ok(r.sin.al.some(a => /arreglo previo/.test(a)));
+  assert.equal(r.antes.mod, 598000, "antes de la fecha del arreglo calcula normal"); assert.equal(r.antes.ext, 350000);
+  assert.equal(r.aj.tot, 600000); assert.deepEqual(r.aj.al, []);
+  assert.equal(r.otro.ext, 0, "sin tiempo excedido por ajuste"); assert.equal(r.otro.tot, 603000);
+});
+
 test("TST-15: una cirugía que cruza la medianoche debería calcular su duración", { todo: "HALLAZGO TST-15: cxDur da null (\"sin horario\") y no se cobra el tiempo excedido" }, async () => {
   const r = await ev(() => liqCx({ esp: "Plástica", mod: "p1", hIni: "22:00", hFin: "01:00", modP: 598000, fac: 0 }));
   console.log("# 22:00 a 01:00 → duración", r.dur, "| extra", r.ext, "| avisos", r.al.join(", "));
