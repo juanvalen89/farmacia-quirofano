@@ -125,8 +125,10 @@ test("clave inicial Golf2026: circulantes y administración la reciben al crears
     assert.equal((await req("/api/docs", { cookie: V })).status, 403);
   }
   const j = "Prueba " + uid("g").slice(2);
-  assert.equal((await adm({ accion: "crear", nombre: j, rol: "jefa" })).data.claveInicial, null, "la jefa no recibe la clave inicial");
-  assert.equal((await entrar(j, "Golf2026")).status, 401);
+  assert.equal((await adm({ accion: "crear", nombre: j, rol: "jefa" })).data.claveInicial, "Golf2026", "la jefa también (Juan 2026-12-17)");
+  const d = "Prueba " + uid("g").slice(2);
+  assert.equal((await adm({ accion: "crear", nombre: d, rol: "dirv" })).data.claveInicial, null, "directores no");
+  assert.equal((await entrar(d, "Golf2026")).status, 401);
 });
 
 test("al arrancar, las circulantes, farmacia y administración de siempre ya tienen Golf2026 (una sola vez)", async () => {
@@ -134,4 +136,7 @@ test("al arrancar, las circulantes, farmacia y administración de siempre ya tie
   assert.ok(a.rows.length);
   for (const n of ["Johana", "Brenda", "Otra circulante", "Silvana García", "Mariela Klug", "María Turienzo", "Agustina Piccoli"]) assert.ok(a.rows[0].v.usuarios.includes(n), n);
   for (const n of ["Paula", "Juan", "Directores (solo ver)"]) assert.ok(!a.rows[0].v.usuarios.includes(n), n);
+  const j = await db().query("SELECT v FROM ajustes WHERE k = 'clave_inicial_2026_jefa'");
+  assert.deepEqual(j.rows[0].v.usuarios, ["Paula"]);
+  assert.equal((await entrar("Paula", "Golf2026")).status, 303);
 });
