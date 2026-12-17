@@ -1357,10 +1357,10 @@ function vVenc(){
    Cada medicamento del carro es un registro t:"carro" {carro, nom, prod (si coincide con el catálogo), cant, lote, venc}.
    Renovarlo carga uno nuevo con de=<id del anterior>: el anterior queda en el historial como renovado. Sacarlo sin reponer: t:"carrox"
    {ref, motivo}. Nada se borra; un error de carga se anula con motivo, como cualquier registro.
-   Aviso en Inicio cuando un medicamento está vencido o vence en CARRO_AVISO días o menos (30 días, Juan 2026-12-16).
+   Aviso en Inicio cuando un medicamento está vencido o vence en CARRO_AVISO días o menos (15 días: Brenda vía Juan, 2026-12-17).
    Renovar NO descuenta del stock de farmacia: lo del carro se encarga específico para el carro (Juan 2026-12-16).
    Lo controlan las circulantes (permiso "carro"), Paula y Juan. */
-const CARROS=["1","2"], CARRO_AVISO=30;
+const CARROS=["1","2"], CARRO_AVISO=15;
 function carroItems(c){ const reemp=new Set(), fuera=new Set();
   for(const m of S.mov){ if(m.anul)continue; if(m.t==="carro"&&m.de)reemp.add(m.de); else if(m.t==="carrox")fuera.add(m.ref) }
   return S.mov.filter(m=>m.t==="carro"&&!m.anul&&!reemp.has(m.id)&&!fuera.has(m.id)&&(!c||m.carro===c)).sort((a,b)=>(a.venc||"9")<(b.venc||"9")?-1:(a.venc||"9")>(b.venc||"9")?1:String(a.nom).localeCompare(String(b.nom))) }
