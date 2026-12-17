@@ -1,5 +1,5 @@
 // E2E: carros de paro (pedido de Juan, 2026-12-16). Stock aparte del de farmacia, con aviso en Inicio cuando un medicamento
-// vence en 30 días o menos; renovar deja el anterior en el historial; sacar pide motivo. Solo escriben quienes tienen "carro".
+// vence en 15 días o menos; renovar deja el anterior en el historial; sacar pide motivo. Solo escriben quienes tienen "carro".
 "use strict";
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -22,7 +22,7 @@ test("Carro de paro: cargar, avisar, renovar y sacar, sin tocar el stock de farm
   const st0 = await pg.evaluate(() => JSON.stringify(C.st));
   await pg.click('nav [data-a=go][data-v=mas]'); await pg.click('[data-a=go][data-s=carros]');
   await pg.click('[data-a=carrosel][data-c="2"]');
-  await pg.fill("#ca-nom", nom); await pg.fill("#ca-cant", "3"); await pg.fill("#ca-lote", "L1"); await pg.fill("#ca-venc", enDias(20));
+  await pg.fill("#ca-nom", nom); await pg.fill("#ca-cant", "3"); await pg.fill("#ca-lote", "L1"); await pg.fill("#ca-venc", enDias(10));
   await pg.click("[data-a=carroadd]");
   await pg.waitForFunction(n => carroItems("2").some(m => m.nom === n), nom);
   assert.equal(await pg.inputValue("#ca-nom"), "", "limpia el formulario para cargar otro");
