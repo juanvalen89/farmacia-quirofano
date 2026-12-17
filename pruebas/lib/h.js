@@ -60,8 +60,11 @@ async function entrar(usuario, clave) {
 async function usuario(rol = "circ", nombre) {
   const CD = await cookieDir(); nombre = nombre || "Prueba " + uid("u").slice(2);
   await req("/api/dir/usuario", { method: "POST", cookie: CD, body: { accion: "crear", nombre, rol } });
-  const { clave } = (await req("/api/dir/usuario", { method: "POST", cookie: CD, body: { accion: "clave", nombre } })).data;
-  return { nombre, clave, cookie: (await entrar(nombre, clave)).cookie };
+  const gen = (await req("/api/dir/usuario", { method: "POST", cookie: CD, body: { accion: "clave", nombre } })).data.clave;
+  // Con la clave generada solo se puede poner una propia (Juan 2026-12-17): se pone una y se sigue con esa sesión.
+  const cookie = (await entrar(nombre, gen)).cookie, clave = "PROPIA" + gen.replace("-", "");
+  await req("/api/mi-clave", { method: "POST", cookie, body: { nueva: clave } });
+  return { nombre, clave, cookie };
 }
 
 module.exports = { usuario, entrar, cookieDir, BASE, APP_PASSWORD, DIR_PASSWORD, REPO, ip, uid, req, login, dirLogin, write, docs, doc, db, closeDb, cookieFrom };

@@ -337,7 +337,7 @@ let db=null, C={}, assetsApi=null;
 
 async function init(){
   renderTabs(); render();
-  if(YO&&YO.temp) setTimeout(()=>{ if($("#sheet").hidden) openSheet(shClave) },600);
+  if(YO&&YO.temp){ openSheet(shClave); return } // obligatorio (Juan 2026-12-17): hasta que no ponga su clave no se lee nada
   let d=null; try{ d = await window.claude?.use?.("db") }catch(e){}
   if(d){
     db=d; S.mode="db"; window.claude.use("assets").then(a=>{assetsApi=a;render()}).catch(()=>{}); const t=setTimeout(()=>{S.stale=true;render()},10000);
@@ -524,8 +524,8 @@ function vUsrAdm(){
   if(UADM.st==="error") return `<div class="sec"><div class="card"><p class="note">No se pudieron leer los usuarios.</p><button class="btn sm" data-a="usrcarga">Reintentar</button></div></div>`;
   const sinClave=UADM.list.filter(u=>u.activo&&!u.clave).length;
   return `<div class="sec"><h3>Usuarios y claves</h3><p class="note">Cada persona entra con su nombre y su propia clave. La clave se muestra una sola vez al generarla: pasala en persona.${sinClave?` Faltan claves para ${sinClave} usuario(s).`:""}</p>
-  <div class="list">${UADM.list.map(u=>`<div style="display:block;padding:12px 16px;border-bottom:1px solid var(--line)"><span class="g" style="display:block"><span class="n" style="font-weight:700">${esc(u.nombre)}${u.activo?"":" · desactivado"}</span><br><span class="s" style="color:var(--muted)">${esc(ROLES[u.rol]||u.rol)} · ${u.clave?(u.propia?"con clave propia":"con clave generada, falta que la cambie"):"sin clave"}${u.sesiones?" · "+u.sesiones+" celular(es) con sesión":""}</span></span>
-    <span class="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${u.activo?`<button class="btn sm${u.clave?"":" pri"}" data-a="usrop" data-acc="clave" data-n="${esc(u.nombre)}">${u.clave?"Clave nueva":"Generar clave"}</button>${u.sesiones?`<button class="btn sm" data-a="usrop" data-acc="cerrar" data-n="${esc(u.nombre)}">Cerrar sesiones</button>`:""}${u.nombre!=="Juan"?`<select data-urol="${esc(u.nombre)}" aria-label="Perfil de ${esc(u.nombre)}" style="width:auto">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===u.rol?" selected":""}>${esc(v)}</option>`).join("")}</select><button class="btn sm" data-a="usrop" data-acc="rol" data-n="${esc(u.nombre)}">Cambiar perfil</button><button class="btn sm danger" data-a="usrop" data-acc="desactivar" data-n="${esc(u.nombre)}">Desactivar</button>`:""}`:`<button class="btn sm" data-a="usrop" data-acc="activar" data-n="${esc(u.nombre)}">Activar</button>`}</span></div>`).join("")}</div>
+  <div class="list">${UADM.list.map(u=>`<div style="display:block;padding:12px 16px;border-bottom:1px solid var(--line)"><span class="g" style="display:block"><span class="n" style="font-weight:700">${esc(u.nombre)}${u.activo?"":" · desactivado"}</span><br><span class="s" style="color:var(--muted)">${esc(ROLES[u.rol]||u.rol)} · ${u.clave?(u.propia?"con clave propia":"con clave inicial o generada, falta que la cambie"):"sin clave"}${u.sesiones?" · "+u.sesiones+" celular(es) con sesión":""}</span></span>
+    <span class="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${u.activo?`<button class="btn sm${u.clave?"":" pri"}" data-a="usrop" data-acc="clave" data-n="${esc(u.nombre)}">${u.clave?"Clave nueva":"Generar clave"}</button><button class="btn sm" data-a="usrop" data-acc="inicial" data-n="${esc(u.nombre)}" title="Entra con Golf2026 y tiene que elegir una clave propia">Volver a Golf2026</button>${u.sesiones?`<button class="btn sm" data-a="usrop" data-acc="cerrar" data-n="${esc(u.nombre)}">Cerrar sesiones</button>`:""}${u.nombre!=="Juan"?`<select data-urol="${esc(u.nombre)}" aria-label="Perfil de ${esc(u.nombre)}" style="width:auto">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===u.rol?" selected":""}>${esc(v)}</option>`).join("")}</select><button class="btn sm" data-a="usrop" data-acc="rol" data-n="${esc(u.nombre)}">Cambiar perfil</button><button class="btn sm danger" data-a="usrop" data-acc="desactivar" data-n="${esc(u.nombre)}">Desactivar</button>`:""}`:`<button class="btn sm" data-a="usrop" data-acc="activar" data-n="${esc(u.nombre)}">Activar</button>`}</span></div>`).join("")}</div>
   <div class="card form"><label class="f">Nombre<input id="u-nom" placeholder="Ej.: Laura Gómez" maxlength="60"></label><label class="f">Perfil<select id="u-rol">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k==="circ2"?" selected":""}>${esc(v)}</option>`).join("")}</select></label><div class="full"><button class="btn" data-a="usrop" data-acc="crear">Agregar usuario</button></div></div>
   <div class="card"><p class="note">${UADM.comun?"La clave del equipo todavía sirve para entrar (eligiendo el usuario de la lista). Apagala cuando todos tengan su clave.":"La clave del equipo está apagada: solo se entra con usuario y clave propios."}</p>${UADM.comun?`<button class="btn danger" data-a="usrop" data-acc="clave-comun" data-v="0">Apagar la clave del equipo</button>`:`<button class="btn" data-a="usrop" data-acc="clave-comun" data-v="1">Volver a encender la clave del equipo</button>`}</div></div>`;
 }
@@ -1922,7 +1922,7 @@ function openSheet(fn,keep){ const s=$("#sheet"), was=!s.hidden; if(!was) sheetR
   s.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-labelledby="sheet-t" tabindex="-1">${fn()}</div>`; s.hidden=false; s.firstElementChild.scrollTop=sc;
   const h=s.querySelector(".hd h2"); if(h) h.id="sheet-t"; if(!was) s.firstElementChild.focus({preventScroll:true}) }
 function closeSheet(){ sheetFn=null; $("#sheet").hidden=true; $("#sheet").innerHTML=""; const r=sheetRet; sheetRet=null; if(r&&r.isConnected&&r.focus) r.focus({preventScroll:true}) }
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#sheet").hidden){ e.preventDefault(); closeSheet() } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#sheet").hidden&&!(YO&&YO.temp&&sheetFn===shClave)){ e.preventDefault(); closeSheet() } });
 function shProd(id){ return ()=>{
   const p=P[id], e=estado(p), s=C.st[id], mv=(C.movs[id]||[]).slice().reverse();
   const cob=p.cd>0?Math.round(s/p.cd):null;
@@ -2057,12 +2057,12 @@ function shYo(){ return `<div class="hd"><h2>${esc(S.user)}</h2><button class="x
   <div class="card"><p class="note">Entraste con tu usuario y tu clave. Todo lo que cargás queda a tu nombre. Si este celular no es tuyo, cerrá la sesión al terminar.</p>${salirPend()}<div class="btns"><button class="btn" data-a="miclave">Cambiar mi clave</button><button class="btn danger" data-a="cerrarses">Cerrar sesión</button></div></div>` }
 /* Clave propia (pedido de Juan 2026-12-16): quien entra con la clave que generó Juan ve este pedido al abrir la app,
    hasta que ponga una suya. Juan puede volver a generar una clave si alguien se la olvida, y el pedido vuelve a aparecer. */
-function shClave(){ const temp=!!(YO&&YO.temp); return `<div class="hd"><h2>${temp?"Poné tu propia clave":"Cambiar mi clave"}</h2><button class="xbtn" data-a="close" aria-label="${temp?"Ahora no":"Cerrar"}" title="${temp?"Ahora no":"Cerrar"}">✕</button></div>
-  <div class="card form">${temp?`<p class="note full">Entraste con la clave que te dieron. Elegí una tuya, que sea fácil de recordar para vos y que no sepa nadie más.</p>`:`<label class="f full">Clave actual<input id="mc-act" type="password" autocomplete="current-password"></label>`}
+function shClave(){ const temp=!!(YO&&YO.temp); return `<div class="hd"><h2>${temp?"Poné tu propia clave":"Cambiar mi clave"}</h2>${temp?"":`<button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button>`}</div>
+  <div class="card form">${temp?`<p class="note full">Hola ${esc(YO.nombre)}. Entraste con la clave inicial, que conoce todo el equipo. Para usar la aplicación tenés que elegir una clave tuya, fácil de recordar para vos y que no sepa nadie más.</p>`:`<label class="f full">Clave actual<input id="mc-act" type="password" autocomplete="current-password"></label>`}
   <label class="f full">Clave nueva<input id="mc-n1" type="password" autocomplete="new-password" placeholder="Al menos 6 letras o números"></label>
   <label class="f full">Repetí la clave nueva<input id="mc-n2" type="password" autocomplete="new-password"></label>
   <p class="note full">Solo cuentan letras y números, y no importa si van en mayúscula o minúscula.</p>
-  <div class="full btns"><button class="btn pri" data-a="miclaveok">Guardar mi clave</button>${temp?`<button class="btn" data-a="close">Ahora no</button>`:""}</div></div>` }
+  <div class="full btns"><button class="btn pri" data-a="miclaveok">Guardar mi clave</button>${temp?`<button class="btn" data-a="cerrarses">No soy ${esc(YO.nombre)}: salir</button>`:""}</div></div>` }
 /* Cerrar sesión (pedido de Juan 2026-12-16): al tocar el nombre arriba, tanto con usuario propio como con la clave común.
    Borra la cookie en el servidor (/salir) y el usuario elegido en este dispositivo. Avisa si quedan cambios sin enviar. */
 function pendSalir(){ try{ const x=JSON.parse(localStorage.getItem("fqs_pend")||"[]"); return Array.isArray(x)?x.length:0 }catch(e){ return 0 } }
@@ -2138,10 +2138,12 @@ const A={
     if(a==="clave-comun"){ body.activa=b.dataset.v==="1"; if(!body.activa&&!confirmar("¿Apagar la clave del equipo? Desde ese momento solo se entra con usuario y clave propios, y quien siga con la clave del equipo queda afuera.",b))return }
     if(a==="clave"&&UADM.list.find(u=>u.nombre===n&&u.clave)&&!confirmar("¿Generar una clave nueva para "+n+"? La anterior deja de servir y se cierra su sesión en todos los celulares.",b))return;
     if(a==="rol"){ body.rol=document.querySelector(`[data-urol="${CSS.escape(n)}"]`)?.value||""; const u=UADM.list.find(x=>x.nombre===n); if(u&&u.rol===body.rol){toast("Ya tiene ese perfil.");return} if(!confirmar("¿Pasar a "+n+" a "+(ROLES[body.rol]||body.rol)+"? Se cierra su sesión y entra de nuevo con los permisos nuevos.",b))return }
+    if(a==="inicial"&&!confirmar("¿Volver la clave de "+n+" a Golf2026? La suya deja de servir, se cierra su sesión y al entrar tiene que elegir una nueva.",b))return;
     if(a==="desactivar"&&!confirmar("¿Desactivar a "+n+"? No va a poder entrar. Lo que cargó queda igual.",b))return;
     const r=await fetch("/api/dir/usuario",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).catch(()=>null);
     const j=r?await r.json().catch(()=>({})):{}; if(!r||!r.ok){toast(j.error||"No se pudo. Revisá la conexión.");return}
     if(j.clave) openSheet(()=>`<div class="hd"><h2>Clave de ${esc(body.nombre)}</h2><button class="xbtn" data-a="close" aria-label="Cerrar" title="Cerrar">✕</button></div><div class="card"><p class="note">Anotala y pasásela a ${esc(body.nombre)} en persona. No se vuelve a mostrar: si se pierde, se genera otra.</p><p style="font-size:28px;font-weight:700;letter-spacing:2px;margin:12px 0">${esc(j.clave)}</p><p class="note">Entra en ${esc(location.origin)} con el usuario <b>${esc(body.nombre)}</b> y esta clave.</p></div>`);
+    else if(j.claveInicial) toast(body.nombre+" entra con la clave "+j.claveInicial+" y la tiene que cambiar la primera vez.",5000);
     else toast("Listo.");
     A.usrcarga() },
   miclave(){ openSheet(shClave) },
@@ -2153,7 +2155,8 @@ const A={
     try{ const r=await fetch("/api/mi-clave",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({actual:v("mc-act"),nueva:n1})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok){ b.disabled=false; toast(j.error||"No se pudo cambiar la clave."); return }
-      if(YO) YO.temp=false; closeSheet(); toast("Listo. Desde ahora entrás con tu clave nueva.",4000);
+      if(YO&&YO.temp){ YO.temp=false; closeSheet(); toast("Listo. Desde ahora entrás con tu clave nueva.",4000); setTimeout(()=>location.reload(),1200); return } // recién ahora puede leer los datos
+      closeSheet(); toast("Listo. Desde ahora entrás con tu clave nueva.",4000);
     }catch(e){ b.disabled=false; toast("Sin conexión. Probá de nuevo cuando haya wifi.") } },
   cerrarses(){ try{localStorage.removeItem("fq_user")}catch(e){} location.href="/salir" }, // si hay cambios sin enviar, el navegador pregunta antes de salir (shim.js)
   userpick(b){S.user=b.dataset.n;ls("fq_user",S.user);closeSheet();S.view="inicio";S.sub=null;S.pedTab="lista";S.cta={med:null};render();toast("Entraste como "+S.user+".")},
