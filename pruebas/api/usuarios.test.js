@@ -16,7 +16,10 @@ async function nuevo(rol = "circ") {
   assert.equal((await adm({ accion: "crear", nombre, rol })).status, 200);
   const { clave } = (await adm({ accion: "clave", nombre })).data;
   assert.match(clave, /^[A-Z0-9]{5}-[A-Z0-9]{5}$/);
-  return { nombre, clave };
+  // Con la clave generada solo se puede poner una propia (Juan 2026-12-17): se pone una y se devuelve esa.
+  const propia = "PROPIA" + clave.replace("-", "");
+  assert.equal((await req("/api/mi-clave", { method: "POST", cookie: (await entrar(nombre, clave)).cookie, body: { nueva: propia } })).status, 200);
+  return { nombre, clave: propia, generada: clave };
 }
 
 test("los usuarios de siempre ya existen, sin clave; sin Dirección no se pueden administrar", async () => {
@@ -30,7 +33,7 @@ test("los usuarios de siempre ya existen, sin clave; sin Dirección no se pueden
 test("cada persona entra con su usuario y su clave; la app abre con su nombre", async () => {
   const u = await nuevo("circ");
   assert.equal((await entrar(u.nombre, "MALA-CLAVE")).status, 401);
-  const ok = await entrar(u.nombre.toLowerCase(), u.clave.toLowerCase().replace("-", "")); // sin guion y en minúsculas también entra
+  const ok = await entrar(u.nombre.toLowerCase(), u.clave.toLowerCase()); // en minúsculas también entra
   assert.equal(ok.status, 303); assert.ok(ok.cookie);
   const app = await req("/", { cookie: ok.cookie, json: false });
   assert.equal(app.status, 200); assert.match(app.text, new RegExp("FQ_YO=.*" + u.nombre));
@@ -99,4 +102,36 @@ test("cambiar el perfil de un usuario: queda guardado, cierra su sesión y no se
   assert.equal(l.rol, "circ"); assert.equal(l.sesiones, 0);
   assert.equal((await adm({ accion: "rol", nombre: u.nombre, rol: "xx" })).status, 400);
   assert.equal((await adm({ accion: "rol", nombre: "Juan", rol: "circ" })).status, 400);
+});
+
+test("clave inicial Golf2026: circulantes y administración la reciben al crearse y no pueden hacer nada hasta cambiarla (Juan 2026-12-17)", async () => {
+  for (const rol of ["circ", "circ2", "adm"]) {
+    const nombre = "Prueba " + uid("g").slice(2);
+    const c = await adm({ accion: "crear", nombre, rol });
+    assert.equal(c.status, 200); assert.equal(c.data.claveInicial, "Golf2026");
+    const e = await entrar(nombre, "golf 2026"); assert.equal(e.status, 303, rol);
+    const U = e.cookie;
+    assert.match((await req("/", { cookie: U, json: false })).text, /"temp":true/);
+    assert.equal((await req("/api/docs", { cookie: U })).status, 403, "no lee nada");
+    assert.equal((await write(U, [{ id: uid("g"), data: { t: "ped", prod: 56, cant: 1, estado: "pendiente" } }])).status, 403, "no graba nada");
+    assert.equal((await req("/api/mi-clave", { method: "POST", cookie: U, body: { nueva: "Golf2026" } })).status, 400, "no puede quedarse con la misma");
+    assert.equal((await req("/api/mi-clave", { method: "POST", cookie: U, body: { nueva: "MiClave" + rol } })).status, 200);
+    assert.equal((await req("/api/docs", { cookie: U })).status, 200, "con su clave ya usa la app");
+    assert.equal((await entrar(nombre, "Golf2026")).status, 401, "Golf2026 ya no sirve para ella");
+    // Si se la olvida, Juan la vuelve a Golf2026 y tiene que cambiarla otra vez.
+    assert.equal((await adm({ accion: "inicial", nombre })).status, 200);
+    assert.equal((await req("/api/docs", { cookie: U })).status, 401, "se cerró su sesión");
+    const V = (await entrar(nombre, "Golf2026")).cookie;
+    assert.equal((await req("/api/docs", { cookie: V })).status, 403);
+  }
+  const j = "Prueba " + uid("g").slice(2);
+  assert.equal((await adm({ accion: "crear", nombre: j, rol: "jefa" })).data.claveInicial, null, "la jefa no recibe la clave inicial");
+  assert.equal((await entrar(j, "Golf2026")).status, 401);
+});
+
+test("al arrancar, las circulantes, farmacia y administración de siempre ya tienen Golf2026 (una sola vez)", async () => {
+  const a = await db().query("SELECT v FROM ajustes WHERE k = 'clave_inicial_2026'");
+  assert.ok(a.rows.length);
+  for (const n of ["Johana", "Brenda", "Otra circulante", "Silvana García", "Mariela Klug", "María Turienzo", "Agustina Piccoli"]) assert.ok(a.rows[0].v.usuarios.includes(n), n);
+  for (const n of ["Paula", "Juan", "Directores (solo ver)"]) assert.ok(!a.rows[0].v.usuarios.includes(n), n);
 });

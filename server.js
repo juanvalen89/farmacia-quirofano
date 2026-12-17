@@ -48,6 +48,9 @@ pool.on("error", e => console.error("base: conexión inactiva perdida:", e.messa
 
 const USUARIOS_INICIALES = [["Paula", "jefa"], ["Johana", "circ"], ["Brenda", "circ"], ["Otra circulante", "circ2"], ["Silvana García", "circ2"], ["Mariela Klug", "circ2"], ["María Turienzo", "circ2"], ["Agustina Piccoli", "adm"], ["Juan", "dir"], ["Directores (solo ver)", "dirv"]];
 const ROLES = new Set(["jefa", "circ", "circ2", "adm", "dir", "dirv"]);
+// Clave inicial común (pedido de Juan, 2026-12-17): circulantes, farmacia y administración entran la primera vez con
+// Golf2026 y la app las obliga a poner una propia antes de hacer cualquier cosa. Nunca se muestra en la pantalla de entrada.
+const CLAVE_INICIAL = "Golf2026", ROLES_CLAVE_INICIAL = ["circ", "circ2", "adm"];
 let TL; // lectura de la agenda de Treelan (se arma cuando está la base)
 async function migrate() {
   await pool.query(`
@@ -98,6 +101,15 @@ async function migrate() {
   const cur = (await pool.query("SELECT last_value, is_called FROM oc_seq")).rows[0];
   const usado = cur.is_called ? Number(cur.last_value) : Number(cur.last_value) - 1;
   if (mx > usado) await pool.query("SELECT setval('oc_seq', $1, true)", [mx]);
+  // Una sola vez: a quien de esos perfiles todavía no puso su clave propia se le pone Golf2026 (queda en el historial).
+  const ya = await pool.query("SELECT 1 FROM ajustes WHERE k = 'clave_inicial_2026'");
+  if (!ya.rows.length) {
+    const r = await pool.query("UPDATE usuarios SET clave_hash = $1, clave_propia = false WHERE rol = ANY($2) AND activo AND NOT clave_propia RETURNING nombre",
+      [hashClave(normCode(CLAVE_INICIAL)), ROLES_CLAVE_INICIAL]);
+    for (const u of r.rows) await pool.query("INSERT INTO doc_history (col, id, op, body, usuario) VALUES ('usuario', $1, 'clave-inicial', '{}', 'sistema')", [u.nombre]);
+    await pool.query("INSERT INTO ajustes (k, v) VALUES ('clave_inicial_2026', $1) ON CONFLICT DO NOTHING", [JSON.stringify({ at: new Date().toISOString(), usuarios: r.rows.map(u => u.nombre) })]);
+    console.log("Clave inicial puesta a:", r.rows.map(u => u.nombre).join(", ") || "nadie");
+  }
 }
 
 const sha = v => crypto.createHash("sha256").update(v).digest("hex");
@@ -485,6 +497,9 @@ async function handle(req, res) {
     res.writeHead(303, { Location: "/login" }); return res.end();
   }
 
+  // Con la clave inicial o generada (clave_propia = false) solo se puede abrir la app y poner la clave propia: nada más.
+  if (yo.nombre && !yo.clave_propia && (p.startsWith("/api/") || p.startsWith("/_blob/")) && p !== "/api/mi-clave")
+    return send(res, 403, { error: "Primero tenés que poner tu propia clave.", cambiarClave: true });
   if (p === "/" && req.method === "GET") return send(res, 200, yo.nombre ? appYo(yo) : APP, "text/html; charset=utf-8", PAGE_HDR);
   if (p === "/shim.js") return send(res, 200, SHIM, "text/javascript; charset=utf-8");
 
@@ -799,9 +814,10 @@ async function handle(req, res) {
     if (!nombre || nombre.length > 60 || /[<>"]/.test(nombre)) return send(res, 400, { error: "Nombre inválido." });
     if (acc === "crear") {
       if (!ROLES.has(b.rol)) return send(res, 400, { error: "Perfil inválido." });
-      const r = await pool.query("INSERT INTO usuarios (nombre, rol) VALUES ($1,$2) ON CONFLICT DO NOTHING", [nombre, b.rol]);
+      const ini = ROLES_CLAVE_INICIAL.includes(b.rol);
+      const r = await pool.query("INSERT INTO usuarios (nombre, rol, clave_hash) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [nombre, b.rol, ini ? hashClave(normCode(CLAVE_INICIAL)) : null]);
       if (!r.rowCount) return send(res, 409, { error: "Ya existe un usuario con ese nombre." });
-      await log("crear", { rol: b.rol }); return send(res, 200, { ok: true });
+      await log("crear", { rol: b.rol, claveInicial: ini }); return send(res, 200, { ok: true, claveInicial: ini ? CLAVE_INICIAL : null });
     }
     const ex = await pool.query("SELECT rol FROM usuarios WHERE nombre = $1", [nombre]);
     if (!ex.rows.length) return send(res, 404, { error: "No existe ese usuario." });
@@ -810,6 +826,12 @@ async function handle(req, res) {
       await pool.query("UPDATE usuarios SET clave_hash = $2, clave_propia = false, activo = true WHERE nombre = $1", [nombre, hashClave(normCode(txt))]);
       await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
       await log("nueva-clave"); return send(res, 200, { clave: txt });
+    }
+    // Volver a la clave inicial (para quien se olvidó la suya): entra con Golf2026 y tiene que elegir otra.
+    if (acc === "inicial") {
+      await pool.query("UPDATE usuarios SET clave_hash = $2, clave_propia = false, activo = true WHERE nombre = $1", [nombre, hashClave(normCode(CLAVE_INICIAL))]);
+      await pool.query("DELETE FROM sesiones WHERE nombre = $1", [nombre]);
+      await log("clave-inicial"); return send(res, 200, { ok: true, claveInicial: CLAVE_INICIAL });
     }
     if (acc === "desactivar" || acc === "activar") {
       await pool.query("UPDATE usuarios SET activo = $2 WHERE nombre = $1", [nombre, acc === "activar"]);
