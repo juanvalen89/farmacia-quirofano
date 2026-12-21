@@ -425,18 +425,19 @@ const EST_CX={entregada:["warn","Canasto entregado"],consumo:["warn","Falta cerr
 /* Cancelar y modificar (pedido de Juan, 2026-12-21). Solo con el canasto entregado y antes de cargar lo usado, y solo farmacia.
    - Cancelar la cirugía (se suspendió o pasa a otro día): se marca como anulada con anul.canc ("susp" | "pasa" | "otro"),
      así sale de todo (stock, liquidación, reportes) como cualquier anulación, pero se ve como "Cancelada" y no cuenta como error.
-     Lo que no volvió a farmacia queda como baja (t:"aj", tipo AJ_CANC) con el motivo.
+     Lo que se abrió y no vuelve se le cobra al médico (Juan, 2026-12-21): ver cancok.
    - Cancelar un canasto (plástica: el de anestesia cuando hacen solo local) y modificar el canasto (algo de último momento):
      se cambia ent y queda la historia en entH [{por, ts, motivo, antes, despues, canc?:g}]. El servidor guarda además cómo estaba. */
-const CANC={susp:"Se suspendió",pasa:"Pasa a otro día",otro:"Otro motivo"}, AJ_CANC="Abierto en cirugía o canasto cancelado";
+const CANC={susp:"Se suspendió",pasa:"Pasa a otro día",otro:"Otro motivo"};
 const CAB_N={fecha:"fecha",qx:"quirófano",esp:"especialidad",cirujano:"cirujano",proc:"procedimiento",pac:"paciente",dni:"DNI",mod:"módulo",anest:"anestesiólogo",instr:"instrumentadora",circ:"circulante",ayud:"ayudante",anestTipo:"anestesia",hIni:"hora de inicio",hFin:"hora de fin"};
+const REC_CANC=0.26; /* recargo de lo abierto en una cirugía cancelada: el de lo que queda fuera del módulo (supuesto, 2026-12-21) */
 const esCanc=m=>!!(m&&m.anul&&m.anul.canc);
 function cxModPuede(m){ return !!m&&m.t==="cx"&&!m.anul&&m.estado==="entregada"&&can("farm") }
 function anulTxt(m){ return esCanc(m)?"CANCELADA: "+CANC[m.anul.canc]+(m.anul.fechaN?" ("+fdate(m.anul.fechaN)+")":"")+(m.anul.motivo&&m.anul.motivo!==CANC[m.anul.canc]?" · "+m.anul.motivo:""):"ANULADO: "+(m.anul.motivo||"") }
 function entHTxt(m){ if(!m.entH||!m.entH.length) return "";
   return `<div class="list">${m.entH.map(h=>{ const a=cxMap(h.antes),d=cxMap(h.despues), ch=[...new Set([...Object.keys(a),...Object.keys(d)])].filter(i=>(a[i]||0)!==(d[i]||0));
     const tx=ch.map(i=>esc(P[i]?.n||"?")+" "+((d[i]||0)>(a[i]||0)?"+":"−")+num(Math.abs((d[i]||0)-(a[i]||0)))).join("; ");
-    return `<div class="row"><span class="g"><span class="n">${h.canc?esc(GRP[h.canc]||"Canasto")+" cancelado":"Canasto modificado"} por ${esc(h.por)} el ${fdate(h.ts)} ${hora(h.ts)}</span>${h.motivo?`<br><span class="s">Motivo: ${esc(h.motivo)}</span>`:""}${tx?`<br><span class="s">${tx}</span>`:""}${h.baja&&h.baja.length?`<br><span class="s">No volvió (baja): ${h.baja.map(x=>esc(P[x[0]]?.n||"?")+" "+num(x[1])).join("; ")}</span>`:""}${h.cab?`<br><span class="s">${esc(h.cab)}</span>`:""}</span></div>` }).join("")}</div>` }
+    return `<div class="row"><span class="g"><span class="n">${h.canc?esc(GRP[h.canc]||"Canasto")+" cancelado":"Canasto modificado"} por ${esc(h.por)} el ${fdate(h.ts)} ${hora(h.ts)}</span>${h.motivo?`<br><span class="s">Motivo: ${esc(h.motivo)}</span>`:""}${tx?`<br><span class="s">${tx}</span>`:""}${h.baja&&h.baja.length?`<br><span class="s">Abierto, queda en la cirugía y se cobra: ${h.baja.map(x=>esc(P[x[0]]?.n||"?")+" "+num(x[1])).join("; ")}</span>`:""}${h.cab?`<br><span class="s">${esc(h.cab)}</span>`:""}</span></div>` }).join("")}</div>` }
 function cxModBtns(m){ if(!cxModPuede(m)) return "";
   const gs=[...new Set((m.ent||[]).map(x=>x[2]).filter(g=>GRP[g]))];
   return `<div class="btns"><button class="btn sm" data-a="cxmod" data-id="${m.id}">Modificar el canasto</button>${gs.length>1?gs.map(g=>`<button class="btn sm" data-a="cgcanc" data-id="${m.id}" data-g="${g}">Cancelar ${GRP[g].toLowerCase()}</button>`).join(""):""}<button class="btn sm danger" data-a="cxcanc" data-id="${m.id}">Cancelar la cirugía</button></div>` }
@@ -1516,7 +1517,7 @@ function saltoHdr(esp,modId,its){ const i=SALTO_IDS.indexOf(modId); if(esp!=="Pl
 function tExc(dur,mo){ return dur!=null&&mo&&mo.min&&dur>mo.min?Math.ceil((dur-mo.min)/60)*T_EXC:0 }
 function cxDur(m){ if(!m.hIni||!m.hFin)return null; const f=x=>{const a=String(x).split(":").map(Number);return a[0]*60+a[1]}; const d=f(m.hFin)-f(m.hIni); return d>=0?d:null }
 function liqCx(m){ const mo=modById(m.mod), dur=cxDur(m), al=[], arr=m.modAj?null:arregloDe(m); let ext=0;
-  if(arr) al.push("arreglo previo: falta cargar el módulo"); else if(!mo) al.push("sin módulo");
+  if(arr) al.push("arreglo previo: falta cargar el módulo"); else if(!mo&&!m.canc) al.push("sin módulo");
   if(m.esp!=="Oftalmología"&&mo&&mo.min&&!m.sinExt&&!arr){ if(dur==null) al.push("sin horario"); else if(dur>mo.min) ext=Math.ceil((dur-mo.min)/60)*T_EXC }
     if(mo&&mo.incPend) al.push("insumos sin calcular");
   if(m.rev&&m.rev.length) al.push("revisar valor");
@@ -2113,7 +2114,7 @@ function shMov(id){ return ()=>{
   ${m.t==="cx"&&m.cc?`<div class="btns"><button class="btn sm" data-a="ccver" data-id="${m.cc}">Ver el canasto compartido</button></div>`:""}${repPuede(m)?`<div class="btns"><button class="btn sm" data-a="repcx" data-id="${m.id}">Repartir un insumo con otras cirugías</button></div>`:""}${m.t==="cxc"?`<div class="btns"><button class="btn sm" data-a="ccver" data-id="${m.id}">Ver el canasto compartido</button></div>`:""}
   ${m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&can("fact")?`<div class="btns"><button class="btn sm" data-a="liqcx" data-id="${m.id}">Ver la liquidación de esta cirugía</button></div>`:""}${m.t==="cx"?eqTxt(m):""}${m.t==="cx"&&m.estado?`<p class="note"><span class="pill ${EST_CX[m.estado][0]}">${EST_CX[m.estado][1]}</span> Entregó ${esc(m.por)}${m.cons?" · cargó lo usado "+esc(m.cons.por):""}${m.cierre?" · cerró "+esc(m.cierre.por):""}</p>${m.estado==="entregada"?`<div class="list">${m.ent.map(x=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n)}</span>${GRP[x[2]]?'<br><span class="s">'+GRPC[x[2]]+'</span>':""}</span><span class="q">${num(x[1])}</span></div>`).join("")}</div>${cxModBtns(m)}`:""}${entHTxt(m)}${cxDif(m).length?`<div class="banner">Diferencias al cerrar: ${cxDif(m).map(x=>esc(P[x.id]?.n)+" "+(x.f>0?"faltan ":"sobran ")+num(Math.abs(x.f))).join("; ")}</div>`:""}${corrTxt(m)}${m.estado==="cerrada"&&!m.anul&&can("farm")?`<div class="btns"><button class="btn" data-a="cxcorr" data-id="${m.id}">Corregir lo que volvió</button></div>`:""}`:""}
   ${m.t==="cx"?`<div class="list">${m.items.map(it=>`<div class="row"><span class="g"><span class="n">${esc(P[it[0]]?.n)}</span><br><span class="s">${num(it[1])}${verPr()?" × "+money(it[2]):""}${GRP[it[7]]?' · <span class="pill">'+GRPC[it[7]]+'</span>':""}${it[3]?' · <span class="pill warn">abierto sin usar</span>':""}${it[4]?' · devuelto sin usar: '+num(it[4]):""}${it[5]?' · <span class="pill">compartido entre '+it[5]+' cirugías</span>':""}${it[6]?(o=>' · abierto en '+(o?esc(o.cirujano||"otra cirugía")+(o.pac?" ("+esc(pacTxt(o))+")":"")+(o.anul?" (anulada)":""):"otra cirugía"))(S.mov.find(x=>x.id===it[6])):""}</span></span><span class="q">${verPr()?money(it[1]*it[2]):""}</span></div>`).join("")}</div>${repTxt(m)}${verPr()?`<div class="total"><span>Total</span><span>${money(cxTotal(m))}</span></div>`:""}${m.mod&&verPr()?`<div class="total" style="color:var(--warn)"><span>A facturar sobre ${esc(modById(m.mod)?.n||"módulo")}</span><span>${money(m.fac??m.exc)}</span></div>`:""}`:""}
-  ${esCanc(m)?`<div class="banner">Cirugía cancelada por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}: ${esc(CANC[m.anul.canc]||"")}${m.anul.fechaN?" al "+fdate(m.anul.fechaN):""}.${m.anul.motivo&&m.anul.motivo!==CANC[m.anul.canc]?" "+esc(m.anul.motivo)+".":""} El canasto volvió a farmacia${m.anul.baja&&m.anul.baja.length?"; no volvió (quedó como baja): "+m.anul.baja.map(x=>esc(P[x[0]]?.n||"?")+" "+num(x[1])).join(", "):""}.</div>`:m.anul?`<div class="banner">Anulado por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}. Motivo: ${esc(m.anul.motivo)}</div>`:
+  ${esCanc(m)?`<div class="banner">Cirugía cancelada por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}: ${esc(CANC[m.anul.canc]||"")}${m.anul.fechaN?" al "+fdate(m.anul.fechaN):""}.${m.anul.motivo&&m.anul.motivo!==CANC[m.anul.canc]?" "+esc(m.anul.motivo)+".":""} El canasto volvió a farmacia${m.anul.baja&&m.anul.baja.length?"; lo que se abrió se le cobra al médico: "+m.anul.baja.map(x=>esc(P[x[0]]?.n||"?")+" "+num(x[1])).join(", "):""}.</div>`:m.anul?`<div class="banner">Anulado por ${esc(m.anul.por)} el ${fdate(m.anul.ts)}. Motivo: ${esc(m.anul.motivo)}</div>`:
   !(can("anultodo")||m.por===S.user)||(["oc","fac","pago","mcargo","mcobro","egr","ingr"].includes(m.t)&&!can("admin"))?`<p class="note">Este registro lo cargó ${esc(m.por||"otra persona")}. Solo quien lo cargó o Paula pueden anularlo.</p>`:
   `<div class="card form"><label class="f full">Motivo de la anulación<input id="an-mot" placeholder="Obligatorio"></label><div class="full"><button class="btn danger" data-a="anular" data-id="${m.id}">Anular este registro</button></div><p class="note full">El registro no se borra: queda tachado, con quién lo anuló y por qué, y el stock se recalcula.</p></div>`}`;
 }}
@@ -2130,7 +2131,7 @@ function shCanc(id,g){ return ()=>{
   <h3>Lo que vuelve a farmacia</h3>
   <div class="list">${rows.map(([x,i])=>`<div class="row"><span class="g"><span class="n">${esc(P[x[0]]?.n||"?")}</span><br><span class="s">Entregado ${num(x[1])}${GRP[x[2]]&&!g?" · "+GRPC[x[2]]:""}</span></span><span class="step"><label class="s" style="margin-right:6px" for="cdv-${i}">Volvió</label><input id="cdv-${i}" data-cdv="${i}" inputmode="decimal" value="${num(x[1])}" aria-label="Cantidad que volvió" style="width:64px"></span></div>`).join("")}</div>
   <button class="btn danger" data-a="cancok" data-id="${m.id}" data-g="${g||""}">${g?"Cancelar "+esc(GRP[g].toLowerCase()):"Cancelar la cirugía"}</button>
-  <p class="note">Cada casillero ya trae todo lo entregado. Si algo se abrió y no vuelve, bajá la cantidad: lo que falta queda como baja con este motivo.${g?"":" Si pasa a otro día, al cancelar te queda el canasto preparado para entregarlo con la nueva fecha."}</p>`;
+  <p class="note">Cada casillero ya trae todo lo entregado. Si algo se abrió y no vuelve, bajá la cantidad: lo abierto se le cobra al médico${g?" (queda en la cirugía como usado)":" al costo más 26 %, aunque no se opere"}.${g?"":" Si pasa a otro día, al cancelar te queda el canasto preparado para entregarlo con la nueva fecha."}</p>`;
 }}
 function cxDesdeEnt(m,paso){ return {paso,eid:m.id,ent0:JSON.stringify(m.ent||[]),fecha:m.fecha,qx:m.qx,esp:m.esp,mod:m.mod||"",cirujano:m.cirujano,proc:m.proc||"",pac:m.pac||"",dni:m.dni||"",tipoPl:m.tipoPl||tipoPl(m.mod),...Object.fromEntries(HDR2.map(k=>[k,m[k]||""])),kit:"",items:(m.ent||[]).filter(x=>P[x[0]]).map(x=>({id:x[0],q:x[1],k:x[1],...(GRP[x[2]]?{g:x[2]}:{})}))} }
 /* Si farmacia cambió el canasto mientras la circulante cargaba lo usado, se suman los cambios a la pantalla en vez de perderlos. */
@@ -2403,14 +2404,17 @@ const A={
       const f=Math.round((x[1]-c)*10000)/10000; if(f>0)baja.push(GRP[x[2]]?[x[0],f,x[2]]:[x[0],f]) }
     const det=($("#canc-det")?.value||"").trim(), ts=new Date().toISOString(), c=$("#canc-mot")?.value||"susp", fn=$("#canc-fecha")?.value||""; let mot, ok;
     if(g){ if(!det){bad("#canc-det","Escribí el motivo.");return} mot=det;
-      const nent=(m.ent||[]).filter(x=>x[2]!==g); if(!nent.length){toast("Es el único canasto de la cirugía: si no se opera, cancelá la cirugía.");return}
+      const nent=[...(m.ent||[]).filter(x=>x[2]!==g),...baja]; if(!(m.ent||[]).some(x=>x[2]!==g)){toast("Es el único canasto de la cirugía: si no se opera, cancelá la cirugía.");return}
       ok=await updDoc("mov",m.id,{ent:nent,entH:[...(m.entH||[]),{por:S.user,ts,motivo:mot,antes:m.ent||[],despues:nent,canc:g,...(baja.length?{baja}:{})}]}) }
     else {
       if(c==="pasa"&&!/^\d{4}-\d{2}-\d{2}$/.test(fn)){bad("#canc-fecha","Poné la nueva fecha.");return}
       if(c==="otro"&&!det){bad("#canc-det","Escribí qué pasó.");return}
       mot=det||CANC[c]; ok=await updDoc("mov",m.id,{anul:{por:S.user,ts,motivo:mot,canc:c,...(c==="pasa"?{fechaN:fn}:{}),...(baja.length?{baja}:{})}}) }
     if(!ok)return;
-    for(const x of baja) await addDoc("mov",{t:"aj",prod:x[0],cant:x[1],delta:-x[1],tipo:AJ_CANC,motivo:(g?GRP[g]+" cancelado":"Cirugía cancelada")+" ("+(m.cirujano||"")+", "+fdate(m.fecha)+"): "+mot,cx:m.id});
+    /* Juan 2026-12-21: lo que se abrió se le cobra al médico aunque se cancele. En un canasto cancelado queda en la cirugía (se carga como usado);
+       en una cirugía cancelada va a un registro aparte (t:"cx", canc = id de la cancelada, sin módulo) con el recargo de lo que queda fuera del módulo. */
+    if(!g&&baja.length){ const G=cxGrp(m.esp), its=baja.map(x=>itG([x[0],x[1],C.pr[x[0]]||0,0,0],G&&x[2])), tot=its.reduce((a,it)=>a+it[1]*it[2],0);
+      await addDoc("mov",{t:"cx",canc:m.id,fecha:m.fecha,qx:m.qx,esp:m.esp,cirujano:m.cirujano,proc:"Cirugía cancelada: insumos abiertos"+(m.proc?" · "+m.proc:""),pac:m.pac||"",dni:m.dni||"",mod:"",sinExt:1,inc:0,exc:Math.round(tot),fac:Math.round(tot*(1+REC_CANC)),items:its,...(m.cobra?{cobra:m.cobra}:{})}) }
     closeSheet();
     if(!g&&c==="pasa"){ const n=cxDesdeEnt(m,"ent"); delete n.eid; delete n.ent0; n.items=n.items.map(({k,...it})=>it); S.cx={...n,fecha:fn}; S.view="cx"; S.sub=null; saveCx();
       toast("Cirugía pasada al "+fdate(fn)+". Te quedó el canasto preparado: entregalo ese día, o volvé a la lista.",7000); window.scrollTo(0,0) }
@@ -3498,7 +3502,7 @@ function dMesMas(m,k){let [y,mm]=m.split("-").map(Number); mm+=k; while(mm>12){m
 function dHoyMes(){return today().slice(0,7)}
 function pct(x){return (Math.round(x*1000)/10).toLocaleString("es-AR")+" %"}
 /* material promedio por cirugía según lo cargado en la app (precios actuales de insumos) */
-function dMatApp(g){ const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&m.estado!=="consumo").filter(m=>{const dev=/devoto/i.test(m.cirujano||""); return g==="dev"?dev:g==="of"?(!dev&&m.esp==="Oftalmología"):(!dev&&m.esp==="Plástica")});
+function dMatApp(g){ const cx=S.mov.filter(m=>m.t==="cx"&&!m.anul&&!m.canc&&m.estado!=="entregada"&&m.estado!=="consumo").filter(m=>{const dev=/devoto/i.test(m.cirujano||""); return g==="dev"?dev:g==="of"?(!dev&&m.esp==="Oftalmología"):(!dev&&m.esp==="Plástica")});
   if(!cx.length)return null; const t=cx.reduce((a,m)=>{const o=cxSale(m);let s=0;for(const id in o)s+=(o[id]||0)*(costoAl(id,m.fecha)||0);return a+s},0); return {n:cx.length,v:t/cx.length} }
 /* ---------- pantallas ---------- */
 function dIn(k,ph,extra){const v=dv(k);return `<input inputmode="decimal" data-dk="${k}" value="${v==null?"":esc(String(v))}" placeholder="${ph||""}" ${extra||""}>`}
@@ -3632,7 +3636,7 @@ function vDirDat(){
    Los porcentajes de los socios, la lista de no socios y los montos se cargan en la app (o por archivo): no van en el código. */
 function dLista(pre){ const o=[]; for(const k in DIR.cfg){ if(!k.startsWith(pre+":"))continue; const id=k.slice(pre.length+1), v=DIR.cfg[k]; if(!id.includes(":")&&v&&v.n)o.push({id,...v}) } return o.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0) }
 function dGr(m){ return /devoto/i.test(m.cirujano||"")?"dev":m.esp==="Oftalmología"?"of":"pl" }
-function dCx(mes){ return S.mov.filter(m=>m.t==="cx"&&!m.anul&&m.estado!=="entregada"&&(!mes||(m.fecha||"").slice(0,7)===mes)) }
+function dCx(mes){ return S.mov.filter(m=>m.t==="cx"&&!m.anul&&!m.canc&&m.estado!=="entregada"&&(!mes||(m.fecha||"").slice(0,7)===mes)) }
 // Una cirugía es de un médico si todas las palabras del nombre cargado aparecen en el cirujano de la hoja (sin acentos ni mayúsculas).
 /* Aportes (auditoría BI-04, B-15): antes alcanzaba con que las palabras aparecieran dentro del nombre ("Dr. Gómez" contaba
    las cirugías de "Alejandro Gómez Pérez"). Ahora tiene que ser el mismo nombre (sin "Dr."/"Dra."), o estar unido con un alias. */

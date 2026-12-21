@@ -68,15 +68,15 @@ test("Modificar el canasto entregado y cancelar el de anestesia", async () => {
   await pg.click("#sheet [data-a=cancok]"); await guardado(pg);
   const all = await docs(C);
   d = all.find(x => x.id === id).data;
-  assert.deepEqual(d.ent, [[JER, 3, "in"], [FISIO, 3, "in"]]);
+  // Lo abierto queda en la cirugía para cobrarse (Juan, 2026-12-21)
+  assert.deepEqual(d.ent, [[JER, 3, "in"], [FISIO, 3, "in"], [FISIO, 1, "an"]]);
   assert.equal(d.entH.length, 2); assert.equal(d.entH[1].canc, "an"); assert.deepEqual(d.entH[1].baja, [[FISIO, 1, "an"]]);
-  const aj = all.find(x => x.data.t === "aj" && x.data.cx === id)?.data;
-  assert.ok(aj, "lo que no volvió queda como baja"); assert.equal(aj.delta, -1);
+  assert.ok(!all.some(x => x.data.t === "aj" && x.data.cx === id), "no queda como baja");
   // Stock: entregado al principio 5 fisio; ahora 3 en el canasto + 1 de baja = 4 afuera → vuelve 1
   await pg.waitForFunction(([f, v]) => C.st[f] === v, [FISIO, st0 + 1], { timeout: 10000 });
   // La circulante carga lo usado desde el canasto que quedó
   await pg.evaluate(i => A.cxcons({ dataset: { id: i } }), id);
-  assert.equal(await pg.evaluate(() => S.cx.items.length), 2);
+  assert.equal(await pg.evaluate(() => S.cx.items.length), 3);
   assert.deepEqual([...B.pg.err, ...pg.err], []);
   await B.ctx.close(); await J.ctx.close();
 });
@@ -95,8 +95,19 @@ test("Cancelar la cirugía (pasa a otro día) aunque la haya entregado otra pers
   await pg.click("#sheet [data-a=cancok]");
   assert.equal(await pg.evaluate(() => S.cx.paso || ""), "", "sin la nueva fecha no se cancela");
   await pg.fill("#canc-fecha", "2027-01-05");
+  // De instrumentación se abrió 1 fisiológica: se le cobra al médico
+  const i3 = await pg.evaluate(([i, f]) => S.mov.find(m => m.id === i).ent.findIndex(x => x[0] === f && x[2] === "in"), [id, FISIO]);
+  await pg.fill("#cdv-" + i3, "2");
   await pg.click("#sheet [data-a=cancok]"); await guardado(pg);
-  const d = (await docs(C)).find(x => x.id === id).data;
+  let all = await docs(C);
+  for (let k = 0; k < 20 && !all.some(x => x.data.canc === id); k++) { await pg.waitForTimeout(250); all = await docs(C); }
+  const d = all.find(x => x.id === id).data;
+  const cob = all.find(x => x.data.canc === id)?.data;
+  assert.ok(cob, "lo abierto queda para cobrar"); assert.equal(cob.t, "cx"); assert.equal(cob.cirujano, cir);
+  assert.deepEqual(cob.items.map(it => [it[0], it[1], it[7]]), [[FISIO, 1, "in"]]); assert.equal(cob.fac, Math.round(cob.exc * 1.26));
+  await pg.waitForFunction(i => S.mov.some(m => m.canc === i), id);
+  const lq = await pg.evaluate(i => { const m = S.mov.find(x => x.canc === i); const x = liqData(m.fecha.slice(0, 7)).find(y => y.m.id === m.id); return x && { mod: x.mod, ins: x.ins, al: x.al }; }, id);
+  assert.ok(lq, "aparece en la liquidación"); assert.equal(lq.mod, 0); assert.equal(lq.ins, cob.fac); assert.deepEqual(lq.al, []);
   assert.equal(d.anul.canc, "pasa"); assert.equal(d.anul.fechaN, "2027-01-05"); assert.equal(d.anul.por, "Johana");
   // Queda el canasto preparado con la nueva fecha
   assert.equal(await pg.evaluate(() => S.cx.paso), "ent");
@@ -104,7 +115,7 @@ test("Cancelar la cirugía (pasa a otro día) aunque la haya entregado otra pers
   assert.equal(await pg.evaluate(() => S.cx.items.length), 3);
   await pg.screenshot({ path: path.join(OUT, "e2e-cancelar-cirugia.png"), fullPage: true });
   // Todo volvió al stock y la cirugía no aparece como abierta ni se liquida
-  await pg.waitForFunction(([f, v]) => C.st[f] === v, [FISIO, st0 + 5], { timeout: 10000 });
+  await pg.waitForFunction(([f, v]) => C.st[f] === v, [FISIO, st0 + 4], { timeout: 10000 });
   assert.equal(await pg.evaluate(i => cxAbiertas().some(m => m.id === i), id), false);
   assert.match(await pg.evaluate(i => movRow(S.mov.find(m => m.id === i)), id), /CANCELADA: Pasa a otro día/);
   // La que tenía abierta Brenda no se guarda
