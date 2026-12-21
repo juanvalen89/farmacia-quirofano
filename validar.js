@@ -31,6 +31,7 @@ const R = {
   prodn: [["pid", v => num(v) && v > 0, "número de producto"], ["n", txt, "nombre del producto"]],
   palias: [["prod", num, "producto"], ["de", txt, "texto de la factura"]],
   ingpend: [["desc", txt, "texto de la factura"]],
+  faltent: [["desc", txt, "texto de la factura"], ["cant", v => num(v) && v > 0, "cantidad mayor que 0"]],
 };
 
 // Devuelve la lista de problemas (vacía si está bien). completo = registro entero (set/create); si no, solo los campos que vienen.

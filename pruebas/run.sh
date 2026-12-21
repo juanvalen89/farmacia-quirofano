@@ -21,7 +21,7 @@ if [ "${NO_SERVER:-0}" != 1 ]; then
 fi
 G=${1:-all}
 FILES=()
-[[ $G == all || $G == unit ]] && FILES+=(unit/calculos.test.js)
+[[ $G == all || $G == unit ]] && FILES+=(unit/calculos.test.js unit/factura-foto.test.js)
 [[ $G == all || $G == api ]] && FILES+=(api/servidor.test.js api/usuarios.test.js api/auth.test.js api/write.test.js api/dir.test.js api/blob.test.js api/mail.test.js api/uso.test.js)
 [[ $G == all || $G == e2e ]] && FILES+=(e2e/flujos.test.js)
 [[ $G == all || $G == api ]] && FILES+=(api/medico.test.js)
