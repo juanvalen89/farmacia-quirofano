@@ -578,7 +578,7 @@ async function handle(req, res) {
           // Una anulación no se quita ni se cambia, y anular lo de otra persona necesita permiso.
           if (antes.anul) { if (igual(antes.anul, o.data.anul) || (yo.nombre && igual(antes.anul, { ...o.data.anul, por: yo.nombre }))) { done.push(o.k); continue; } throw Object.assign(new Error("El registro ya está anulado."), { code: 409 }); }
           if (!o.data.anul || typeof o.data.anul !== "object") throw Object.assign(new Error("Anulación inválida."), { code: 400 });
-          if (o.col === "mov") { const e2 = PERMS.puedeAnular(yo, antes); if (e2) throw Object.assign(new Error(e2), { code: 403 }); }
+          if (o.col === "mov") { const e2 = PERMS.puedeAnular(yo, antes, o.data.anul); if (e2) throw Object.assign(new Error(e2), { code: 403 }); }
           if (yo.nombre) o.data.anul = { ...o.data.anul, por: yo.nombre };
         }
         if (antes && o.op === "update" && o.prev && typeof o.prev === "object") {

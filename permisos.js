@@ -58,9 +58,11 @@ function puedeEscribir(yo, col, t) {
 }
 // Anular un registro de otra persona necesita "anular registros de otros" (como en la app).
 // Los faltantes de la lista y las órdenes las anulan quienes arman las órdenes; lo de plata, quien tiene permiso de escribirlo.
-function puedeAnular(yo, antes) {
+function puedeAnular(yo, antes, anul) {
   if (!yo || !yo.nombre) return "";
   const t = antes.t, por = antes.por;
+  // Cancelar una cirugía con el canasto entregado y sin lo usado cargado (Juan, 2026-12-21): cualquiera de farmacia, aunque la haya entregado otra.
+  if (t === "cx" && anul && anul.canc && antes.estado === "entregada" && can(yo.rol, "farm")) return "";
   // Lo de plata lo anula solo quien puede cargarlo, aunque tenga "anular registros de otros" (la jefa no anula lo de administración).
   if (GRUPO_DE[t] && por !== yo.nombre) return puedeEscribir(yo, "mov", t);
   if (can(yo.rol, "anultodo")) return "";
