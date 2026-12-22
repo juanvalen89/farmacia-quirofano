@@ -110,7 +110,8 @@ test("E2E 3 · Cobro a un médico: Administración registra un pago y baja el sa
   await pg.click(`[data-a=ctamed][data-n="${MED}"]`);
   const cx = (await docs(C)).find(d => d.data.t === "cx" && d.data.cirujano === MED);
   assert.ok(cx, "necesita la cirugía del E2E 1");
-  const deuda0 = cx.data.modP + (cx.data.fac || 0);
+  // lo que calcula la app (desde el 22/12/2026 un oftalmólogo externo paga $ 718.000 aunque modP diga 598.000)
+  const deuda0 = await pg.evaluate(i => liqCx(S.mov.find(m => m.id === i)).tot, cx.id);
   const fmt = n => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
   assert.ok((await pg.textContent("body")).includes(fmt(deuda0)), "la cirugía aparece en la cuenta con $ " + fmt(deuda0));
   await pg.fill("#cp-monto", "150.000,50");

@@ -27,7 +27,7 @@ const GRUPOS = {
   precios: { tipos: ["modpr", "ivapl", "fuspr", "saltomg"], leer: null, escribir: ["rol:dir"] },
   vencidos: { tipos: ["vencd"], leer: null, escribir: ["admin"] },
   // Cirujanos de plástica con arreglo previo (Juan, 2026-12-17): los carga administración; los lee quien liquida.
-  arreglos: { tipos: ["arreglo"], leer: ["fact", "caja", "cajaver"], escribir: ["admin"] },
+  arreglos: { tipos: ["arreglo", "ofsoc"], leer: ["fact", "caja", "cajaver"], escribir: ["admin"] },
   // Padrón de proveedores (CUIT y otros nombres): lo leen todos (eligen proveedor en las órdenes); lo cargan Administración y Compras.
   padron: { tipos: ["prov"], leer: null, escribir: ["admin", "compra"] },
   // A quién le toca el recuento al azar y qué medicamento es crítico: lo cambian Paula o Juan.
