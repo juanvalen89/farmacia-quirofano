@@ -59,3 +59,37 @@ test("Canasto de oftalmo con 2 pacientes del mismo médico", async () => {
   await b.waitForFunction(i => ccPend(S.mov.find(m => m.id === i)).length === 0, cc.id);
   assert.deepEqual([...J.pg.err, ...b.err], []);
 });
+
+test("Canasto ya entregado con un paciente: al cargar lo usado se suman otros pacientes", async () => {
+  const cir = nombre();
+  const J = await entrar("Johana"), pg = J.pg;
+  await pg.evaluate(() => A.cxent());
+  await pg.fill("#cx-cir", cir); await pg.fill("#cx-proc", "Facoemulsificación");
+  await pg.fill("#cx-pac", "Paciente Prueba 201");
+  await pg.evaluate(([j, f]) => { cxAdd(j, 4); cxAdd(f, 2); render() }, [JER, FISIO]);
+  await pg.click(".actbar [data-a=cxsave]"); await guardado(pg);
+  let m; for (let i = 0; i < 40 && !m; i++) { m = (await docs(C)).find(x => x.data.t === "cx" && x.data.cirujano === cir); if (!m) await pg.waitForTimeout(250); }
+  assert.ok(m, "se entregó como canasto de un paciente");
+  // Mariela (circulante sin permisos de farmacia) carga lo usado y agrega el segundo paciente
+  const M = await entrar("Mariela Klug"), b = M.pg;
+  await b.waitForFunction(i => S.mov.some(x => x.id === i), m.id);
+  await b.evaluate(i => { S.view = "cx"; S.sub = null; A.cxcons({ dataset: { id: i } }) }, m.id);
+  await b.click("[data-a=cxpadd]");
+  await b.fill("#cx-pac0", "Paciente Prueba 202");
+  const ij = await b.evaluate(j => S.cx.items.findIndex(it => it.id === j), JER);
+  await b.click(`[data-a=cxq][data-i="${ij}"][data-d="-1"]`); await b.click(`[data-a=cxq][data-i="${ij}"][data-d="-1"]`);
+  await b.screenshot({ path: path.join(OUT, "e2e-varios-pacientes-cons.png"), fullPage: true });
+  await b.click(".actbar [data-a=cxsave]"); await guardado(b);
+  const all = await docs(C);
+  const viejo = all.find(x => x.id === m.id).data;
+  assert.ok(viejo.anul && viejo.anul.acc, "la cirugía de un paciente quedó anulada con pase al canasto nuevo");
+  const cc = all.find(x => x.id === viejo.anul.acc);
+  assert.equal(cc.data.t, "cxc"); assert.equal(cc.data.de, m.id);
+  assert.deepEqual(cc.data.ent, [[JER, 4], [FISIO, 2]]);
+  assert.deepEqual(cc.data.pend.map(p => p.pac), ["Paciente Prueba 201", "Paciente Prueba 202"]);
+  const h = all.filter(x => x.data.t === "cx" && x.data.cc === cc.id);
+  assert.equal(h.length, 1); assert.equal(h[0].data.ccp, 0); assert.equal(h[0].data.pac, "Paciente Prueba 201");
+  assert.deepEqual(h[0].data.items.map(it => [it[0], it[1]]), [[JER, 2], [FISIO, 2]]);
+  await b.waitForFunction(i => { const c = S.mov.find(x => x.id === i); return c && ccPend(c).length === 1 }, cc.id);
+  assert.deepEqual([...J.pg.err, ...b.err], []);
+});
