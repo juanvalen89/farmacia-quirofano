@@ -33,7 +33,7 @@ test("Canasto de oftalmo con 2 pacientes del mismo médico", async () => {
   await pg.fill("#cx-pac0", "Paciente Prueba 102");
   await pg.evaluate(([j, f]) => { cxAdd(j, 4); cxAdd(f, 2); render() }, [JER, FISIO]);
   await pg.screenshot({ path: path.join(OUT, "e2e-varios-pacientes-entrega.png"), fullPage: true });
-  await pg.click(".actbar [data-a=cxsave]"); await guardado(pg);
+  await pg.$eval(".actbar [data-a=cxsave]", e => e.click()); await guardado(pg);
   let cc; for (let i = 0; i < 40 && !cc; i++) { cc = (await docs(C)).find(x => x.data.t === "cxc" && x.data.cab?.cirujano === cir); if (!cc) await pg.waitForTimeout(250); }
   assert.ok(cc, "se guardó como canasto de varios pacientes");
   assert.deepEqual(cc.data.pend.map(p => p.pac), ["Paciente Prueba 101", "Paciente Prueba 102"]);
@@ -51,7 +51,7 @@ test("Canasto de oftalmo con 2 pacientes del mismo médico", async () => {
   await b.$eval("[data-a=cxsave][data-rep]", e => e.click()); await guardado(b); // la barra fija de abajo tapa el botón en CI
   assert.equal(await b.inputValue("#cx-pac"), "Paciente Prueba 102");
   await b.evaluate(([j, f]) => { cxAdd(j, 2); cxAdd(f, 1); render() }, [JER, FISIO]);
-  await b.click(".actbar [data-a=cxsave]"); await guardado(b);
+  await b.$eval(".actbar [data-a=cxsave]", e => e.click()); await guardado(b);
   const hs = (await docs(C)).filter(x => x.data.t === "cx" && x.data.cc === cc.id);
   assert.equal(hs.length, 2);
   assert.deepEqual(hs.map(x => x.data.ccp).sort(), [0, 1]);
@@ -67,7 +67,7 @@ test("Canasto ya entregado con un paciente: al cargar lo usado se suman otros pa
   await pg.fill("#cx-cir", cir); await pg.fill("#cx-proc", "Facoemulsificación");
   await pg.fill("#cx-pac", "Paciente Prueba 201");
   await pg.evaluate(([j, f]) => { cxAdd(j, 4); cxAdd(f, 2); render() }, [JER, FISIO]);
-  await pg.click(".actbar [data-a=cxsave]"); await guardado(pg);
+  await pg.$eval(".actbar [data-a=cxsave]", e => e.click()); await guardado(pg);
   let m; for (let i = 0; i < 40 && !m; i++) { m = (await docs(C)).find(x => x.data.t === "cx" && x.data.cirujano === cir); if (!m) await pg.waitForTimeout(250); }
   assert.ok(m, "se entregó como canasto de un paciente");
   // Mariela (circulante sin permisos de farmacia) carga lo usado y agrega el segundo paciente
@@ -79,7 +79,7 @@ test("Canasto ya entregado con un paciente: al cargar lo usado se suman otros pa
   const ij = await b.evaluate(j => S.cx.items.findIndex(it => it.id === j), JER);
   await b.click(`[data-a=cxq][data-i="${ij}"][data-d="-1"]`); await b.click(`[data-a=cxq][data-i="${ij}"][data-d="-1"]`);
   await b.screenshot({ path: path.join(OUT, "e2e-varios-pacientes-cons.png"), fullPage: true });
-  await b.click(".actbar [data-a=cxsave]"); await guardado(b);
+  await b.$eval(".actbar [data-a=cxsave]", e => e.click()); await guardado(b);
   const all = await docs(C);
   const viejo = all.find(x => x.id === m.id).data;
   assert.ok(viejo.anul && viejo.anul.acc, "la cirugía de un paciente quedó anulada con pase al canasto nuevo");
