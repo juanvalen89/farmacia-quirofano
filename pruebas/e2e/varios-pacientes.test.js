@@ -48,7 +48,7 @@ test("Canasto de oftalmo con 2 pacientes del mismo médico", async () => {
   assert.equal(await b.inputValue("#cx-pac"), "Paciente Prueba 101");
   assert.equal(await b.inputValue("#cx-cir"), cir);
   await b.evaluate(([j, f]) => { cxAdd(j, 2); cxAdd(f, 1); render() }, [JER, FISIO]);
-  await b.$eval("[data-a=cxsave][data-rep]", e => e.click()); // la barra fija de abajo lo tapa en pantallas chicas await guardado(b);
+  await b.$eval("[data-a=cxsave][data-rep]", e => e.click()); await guardado(b); // la barra fija de abajo tapa el botón en CI
   assert.equal(await b.inputValue("#cx-pac"), "Paciente Prueba 102");
   await b.evaluate(([j, f]) => { cxAdd(j, 2); cxAdd(f, 1); render() }, [JER, FISIO]);
   await b.click(".actbar [data-a=cxsave]"); await guardado(b);
