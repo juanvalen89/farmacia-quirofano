@@ -5,7 +5,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const { chromium } = require("playwright");
-const { BASE, APP_PASSWORD, login, docs, uid } = require("../lib/h");
+const { BASE, APP_PASSWORD, login, docs, nombreMed } = require("../lib/h");
 const OUT = path.join(__dirname, "..", "salida");
 let br, C;
 const JER = 89;
@@ -23,7 +23,7 @@ async function abrir(quien) {
 const sinPend = pg => pg.waitForFunction(() => JSON.parse(localStorage.getItem("fqs_pend") || "[]").length === 0, null, { timeout: 15000 });
 
 test("Plástica: módulo automático, obligatorios al guardar y ajuste de administración", async () => {
-  const s = uid("pa"), cir = "Dr. Auto " + s;
+  const cir = nombreMed();
   const { ctx, pg, err } = await abrir("Brenda");
   await pg.evaluate(() => { S.view = "cx"; S.sub = null; A.cxdir() });
   await pg.selectOption("#cx-esp", "Plástica");

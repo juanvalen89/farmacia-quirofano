@@ -5,13 +5,11 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const { chromium } = require("playwright");
-const { BASE, APP_PASSWORD, login, docs } = require("../lib/h");
+const { BASE, APP_PASSWORD, login, docs, nombreMed } = require("../lib/h");
 const OUT = path.join(__dirname, "..", "salida");
 let br, C;
 const FISIO = 284, JER = 89;
 // Nombres sin palabras de 4 letras o más: si no, la app pregunta si es el mismo médico que otro parecido de otra prueba.
-const tri = () => Array.from({ length: 3 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("");
-const nombre = () => "Dr " + tri() + " " + tri() + " " + tri();
 before(async () => { br = await chromium.launch(); C = (await login()).cookie; });
 after(async () => { await br?.close(); });
 
@@ -39,7 +37,7 @@ async function entregarPlastica(pg, cir) {
 }
 
 test("Modificar el canasto entregado y cancelar el de anestesia", async () => {
-  const cir = nombre();
+  const cir = nombreMed();
   const B = await entrar("Brenda"); const id = await entregarPlastica(B.pg, cir);
   const J = await entrar("Johana"); const pg = J.pg;
   await pg.waitForFunction(i => S.mov.some(m => m.id === i), id);
@@ -82,7 +80,7 @@ test("Modificar el canasto entregado y cancelar el de anestesia", async () => {
 });
 
 test("Cancelar la cirugía (pasa a otro día) aunque la haya entregado otra persona", async () => {
-  const cir = nombre();
+  const cir = nombreMed();
   const B = await entrar("Brenda"); const id = await entregarPlastica(B.pg, cir);
   const J = await entrar("Johana"); const pg = J.pg;
   await pg.waitForFunction(i => S.mov.some(m => m.id === i), id);
@@ -128,7 +126,7 @@ test("Cancelar la cirugía (pasa a otro día) aunque la haya entregado otra pers
 });
 
 test("Si farmacia cambia el canasto mientras se carga lo usado, se suma a la pantalla", async () => {
-  const cir = nombre();
+  const cir = nombreMed();
   const B = await entrar("Brenda"); const id = await entregarPlastica(B.pg, cir);
   const J = await entrar("Johana");
   await J.pg.waitForFunction(i => S.mov.some(m => m.id === i), id);
