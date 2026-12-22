@@ -336,8 +336,15 @@ function vPacsExtra(d){ const l=d.pacs||[];
       <button class="btn sm" data-a="cxpdel" data-i="${i}" aria-label="Quitar paciente ${i+2}">Quitar</button>
       <label class="f full">Procedimiento del paciente ${i+2}<input data-cxp="${i}.proc" value="${esc(p.proc||"")}" placeholder="Si es distinto. Opcional"></label></div>`).join("")}
     <div class="f full" style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" data-a="cxpadd" style="align-self:flex-start">+ Otro paciente con este mismo canasto</button>
-    <span class="note">${l.length?`Son ${l.length+1} cirugías con un solo canasto: después la circulante carga lo usado de cada paciente por separado y cada una se cobra con su módulo.`:"Si el mismo médico opera a varios pacientes con este canasto, agregalos acá."}</span></div>` }
+    <span class="note">${l.length&&d.paso==="cons"?`Al guardar, lo cargado ahora queda como lo usado de ${esc(d.pac||"el primer paciente")} y el canasto pasa a ser de ${l.length+1} pacientes: después se carga lo usado de cada uno de los otros.`:l.length&&d.paso==="mod"?`Al guardar, el canasto pasa a ser de ${l.length+1} pacientes: después se carga lo usado de cada uno por separado y cada una se cobra con su módulo.`:l.length?`Son ${l.length+1} cirugías con un solo canasto: después la circulante carga lo usado de cada paciente por separado y cada una se cobra con su módulo.`:"Si el mismo médico opera a varios pacientes con este canasto, agregalos acá."}</span></div>` }
 function ccPend(m){ if(!Array.isArray(m.pend))return []; const h=ccHijas(m.id); return m.pend.map((p,i)=>({...p,i})).filter(p=>!h.some(c=>c.ccp===p.i)) }
+/* Arma el canasto de varios pacientes (t:"cxc") a partir del encabezado de la pantalla. Devuelve null si falta un nombre. */
+function ccArmar(d,hdr,ent){ const px=(d.pacs||[]).map(p=>({pac:String(p.pac||"").trim(),dni:String(p.dni||"").replace(/\D/g,""),proc:String(p.proc||"").trim()}));
+  if(!hdr.pac){bad("#cx-pac","Falta el primer paciente.");return null} const v=px.findIndex(p=>!p.pac); if(v>=0){bad("#cx-pac"+v,"Falta el nombre del paciente "+(v+2)+", o quitalo.");return null}
+  const pend=[{pac:hdr.pac,dni:hdr.dni,proc:hdr.proc},...px.map(p=>({...p,proc:p.proc||hdr.proc}))], cab={...hdr}; for(const k of ["pac","dni","proc","fecha","esp"]) delete cab[k];
+  return {t:"cxc",fecha:hdr.fecha,esp:hdr.esp,nota:hdr.cirujano+" · quirófano "+hdr.qx+" · "+pend.length+" pacientes",estado:"entregada",ent,pend,cab} }
+async function ccDesdeCx(m,doc){ const id=newId(); if(!await addDoc("mov",{...doc,de:m.id},id)) return null;
+  if(!await updDoc("mov",m.id,{anul:{por:S.user,ts:new Date().toISOString(),motivo:"Pasó a canasto de varios pacientes",acc:id}})) return null; return id }
 function ccSig(d){ const m=S.mov.find(x=>x.id===d.cc), b={...d,pac:"",dni:"",items:[]}; delete b.ccp; if(!m)return b; const p=ccPend(m).find(x=>x.i!==d.ccp);
   return p?{...b,pac:p.pac||"",dni:p.dni||"",proc:p.proc||"",ccp:p.i}:b }
 function ccTit(m){ return m.cab?"Canasto de "+(m.cab.cirujano||"?")+" · "+(m.pend||[]).length+" pacientes":"Canasto compartido"+(m.nota?" · "+m.nota:"") }
@@ -447,6 +454,8 @@ const CANC={susp:"Se suspendió",pasa:"Pasa a otro día",otro:"Otro motivo"};
 const CAB_N={fecha:"fecha",qx:"quirófano",esp:"especialidad",cirujano:"cirujano",proc:"procedimiento",pac:"paciente",dni:"DNI",mod:"módulo",anest:"anestesiólogo",instr:"instrumentadora",circ:"circulante",ayud:"ayudante",anestTipo:"anestesia",hIni:"hora de inicio",hFin:"hora de fin"};
 const REC_CANC=0.26; /* recargo de lo abierto en una cirugía cancelada: el de lo que queda fuera del módulo (supuesto, 2026-12-21) */
 const esCanc=m=>!!(m&&m.anul&&m.anul.canc);
+/* Cirugía entregada con un paciente que después pasó a canasto de varios pacientes (anul.acc = id del canasto nuevo). No es un error. */
+const esAcc=m=>!!(m&&m.anul&&m.anul.acc);
 function cxModPuede(m){ return !!m&&m.t==="cx"&&!m.anul&&m.estado==="entregada"&&can("farm") }
 function anulTxt(m){ return esCanc(m)?"CANCELADA: "+CANC[m.anul.canc]+(m.anul.fechaN?" ("+fdate(m.anul.fechaN)+")":"")+(m.anul.motivo&&m.anul.motivo!==CANC[m.anul.canc]?" · "+m.anul.motivo:""):"ANULADO: "+(m.anul.motivo||"") }
 function entHTxt(m){ if(!m.entH||!m.entH.length) return "";
@@ -905,7 +914,7 @@ function vCx(){
     <label class="f">Procedimiento<input id="cx-proc" data-cx="proc" value="${esc(d.proc)}" placeholder="Ej.: blefaroplastia"></label>
     <label class="f">Paciente (nombre y apellido)<input id="cx-pac" data-cx="pac" value="${esc(d.pac)}" placeholder="${CC||d.items.some(it=>C.ctrl[it.id])?"Obligatorio":"Opcional"}"></label>
     <label class="f">DNI del paciente<input id="cx-dni" data-cx="dni" inputmode="numeric" value="${esc(d.dni||"")}" placeholder="Opcional"></label>
-    ${d.paso==="ent"&&!cxG()?vPacsExtra(d):""}
+    ${["ent","mod","cons"].includes(d.paso)&&!cxG()?vPacsExtra(d):""}
     ${d.esp==="Plástica"?vPlMod(d,ENT):""}
   </div>${vEquipo(d)}</div>`}
   ${CC?`<div class="sec"><h3>Lo que hay en el canasto</h3>${(()=>{ if(!can0) return '<p class="note">No se encontró el canasto.</p>'; const e=cxMap(can0.ent), u=ccUsado(can0.id), ac=cxMap(d.items.map(it=>[it.id,it.q]));
@@ -1228,7 +1237,7 @@ function usoCalc(desde,hasta){
   for(const m of S.mov){
     const d=diaL(m.ts);
     if(m.por&&inR(d)){ const x=p(m.por); if(x){ x.reg++; x.tipos[m.t]=(x.tipos[m.t]||0)+1; x.dias.add(d); x.horas[new Date(m.ts).getHours()]++ } }
-    if(m.anul&&!esCanc(m)&&inR(diaL(m.anul.ts)||d)){ const x=p(m.por); if(x)(m.anul.por&&m.anul.por!==m.por?x.anulOtro:x.anulPropia).push(m) }
+    if(m.anul&&!esCanc(m)&&!esAcc(m)&&inR(diaL(m.anul.ts)||d)){ const x=p(m.por); if(x)(m.anul.por&&m.anul.por!==m.por?x.anulOtro:x.anulPropia).push(m) }
     if(m.anul) continue;
     if(m.t==="cx"&&inR(m.fecha||d)){
       const who=[[m.por,"cxEnt"],[m.cons&&m.cons.por,"cxCons"],[m.cierre&&m.cierre.por,"cxCierre"],[circDe(m.circ),null]];
@@ -2555,6 +2564,8 @@ const A={
     if(paso==="mod"){ const m=S.mov.find(x=>x.id===d.eid); if(!cxModPuede(m)){toast("Ya se cargó lo usado o se canceló: el canasto no se puede modificar.");return}
       const ent=d.items.filter(it=>it.q>0).map(it=>G?[it.id,it.q,it.g]:[it.id,it.q]); if(!ent.length){toast("El canasto quedó vacío. Si no se opera, cancelá la cirugía.");return}
       if(d.ent0&&JSON.stringify(m.ent||[])!==d.ent0){toast("Otra persona cambió este canasto recién. Volvé a la lista y abrilo de nuevo.",6000);return}
+      if(!G&&(d.pacs||[]).length){ const doc=ccArmar(d,hdr,ent); if(!doc)return; const id=await ccDesdeCx(m,doc);
+        if(id){ S.cx=nuevoCx(); saveCx(); toast("Listo: el canasto quedó para "+doc.pend.length+" pacientes. Después se carga lo usado de cada uno.",6000); render(); window.scrollTo(0,0); openSheet(shCC(id)) } return }
       const KS=["fecha","qx","esp","cirujano","proc","pac","dni","mod",...HDR2], cab=KS.filter(k=>String(m[k]??"")!==String(hdr[k]??"")), igualEnt=JSON.stringify(m.ent||[])===JSON.stringify(ent);
       if(igualEnt&&!cab.length){toast("No cambiaste nada.");return}
       const h={por:S.user,ts:new Date().toISOString(),motivo:String(d.modmot||"").trim(),antes:m.ent||[],despues:ent,...(cab.length?{cab:"Datos cambiados: "+cab.map(k=>(CAB_N[k]||k)+" "+(m[k]||"—")+" → "+(hdr[k]||"—")).join("; ")}:{})};
@@ -2562,10 +2573,8 @@ const A={
       return }
     if(paso==="ent"){
       const ent=d.items.filter(it=>it.q>0).map(it=>G?[it.id,it.q,it.g]:[it.id,it.q]); if(!ent.length){toast("El canasto está vacío.");return}
-      const px=G?[]:(d.pacs||[]).map(p=>({pac:String(p.pac||"").trim(),dni:String(p.dni||"").replace(/\D/g,""),proc:String(p.proc||"").trim()}));
-      if(px.length){ if(!hdr.pac){bad("#cx-pac","Falta el primer paciente.");return} const v=px.findIndex(p=>!p.pac); if(v>=0){bad("#cx-pac"+v,"Falta el nombre del paciente "+(v+2)+", o quitalo.");return}
-        const pend=[{pac:hdr.pac,dni:hdr.dni,proc:hdr.proc},...px.map(p=>({...p,proc:p.proc||hdr.proc}))], cab={...hdr}; delete cab.pac; delete cab.dni; delete cab.proc; delete cab.fecha; delete cab.esp;
-        if(await addDoc("mov",{t:"cxc",fecha:d.fecha,esp:d.esp,nota:hdr.cirujano+" · quirófano "+hdr.qx+" · "+pend.length+" pacientes",estado:"entregada",ent,pend,cab})){ S.cx=nuevoCx(); saveCx(); toast("Canasto entregado para "+pend.length+" pacientes. Después se carga lo usado de cada uno.",6000); render(); window.scrollTo(0,0) }
+      if(!G&&(d.pacs||[]).length){ const doc=ccArmar(d,hdr,ent); if(!doc)return; const pend=doc.pend;
+        if(await addDoc("mov",doc)){ S.cx=nuevoCx(); saveCx(); toast("Canasto entregado para "+pend.length+" pacientes. Después se carga lo usado de cada uno.",6000); render(); window.scrollTo(0,0) }
         return }
       if(await addDoc("mov",{t:"cx",...hdr,estado:"entregada",ent,items:[]})){ S.cx=repetir?{...d,pac:"",dni:"",pacs:[]}:nuevoCx(); saveCx(); toast("Canasto entregado. Falta cargar lo usado."); render(); window.scrollTo(0,0) }
       return }
@@ -2575,6 +2584,11 @@ const A={
     if(paso==="cons"){ const m0=S.mov.find(x=>x.id===d.eid);
       if(!m0||m0.anul||m0.estado!=="entregada"){toast(esCanc(m0)?"Esta cirugía se canceló: no se carga lo usado.":"Esta cirugía ya no está esperando lo usado.",6000);return}
       if(d.ent0&&JSON.stringify(m0.ent||[])!==d.ent0){ const ch=cxMergeEnt(d,m0); saveCx(); render(); toast("Farmacia cambió el canasto mientras cargabas ("+ch.join("; ")+"). Ya lo sumé a la pantalla: revisá y guardá de nuevo.",9000); return }
+      if(!G&&(d.pacs||[]).length){ const ent=(m0.ent||[]).map(x=>[x[0],x[1]]), doc=ccArmar(d,hdr,ent); if(!doc)return;
+        const items=body.items.filter(it=>it[1]>0).map(it=>{const r=[...it]; r[4]=0; return r}); if(!items.length){toast("No cargaste nada usado del primer paciente.");return}
+        const id=await ccDesdeCx(m0,doc); if(!id)return;
+        if(await addDoc("mov",{t:"cx",...body,items,cc:id,ccp:0})){ S.cx=nuevoCx(); saveCx(); toast("Guardado lo de "+hdr.pac+". Ahora cargá lo usado de los otros pacientes.",6000); render(); window.scrollTo(0,0); openSheet(shCC(id)) }
+        return }
       if(await updDoc("mov",d.eid,{...body,estado:"consumo",cons:{por:S.user,ts:new Date().toISOString()}})){ S.cx=nuevoCx(); saveCx(); toast("Consumo guardado. Falta que farmacia cierre con la devolución."); render(); window.scrollTo(0,0) }
       return }
     if(paso==="cc"){ body.cc=d.cc; if(d.ccp!=null)body.ccp=d.ccp; body.items=body.items.filter(it=>it[1]>0); if(!body.items.length){toast("No hay insumos cargados.");return}

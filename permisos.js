@@ -63,6 +63,8 @@ function puedeAnular(yo, antes, anul) {
   const t = antes.t, por = antes.por;
   // Cancelar una cirugía con el canasto entregado y sin lo usado cargado (Juan, 2026-12-21): cualquiera de farmacia, aunque la haya entregado otra.
   if (t === "cx" && anul && anul.canc && antes.estado === "entregada" && can(yo.rol, "farm")) return "";
+  // Pasar una cirugía entregada a canasto de varios pacientes (pedido de Johana, 2026-12-22): quien carga cirugías, antes de cargar lo usado.
+  if (t === "cx" && anul && anul.acc && antes.estado === "entregada" && can(yo.rol, "cx", "farm")) return "";
   // Lo de plata lo anula solo quien puede cargarlo, aunque tenga "anular registros de otros" (la jefa no anula lo de administración).
   if (GRUPO_DE[t] && por !== yo.nombre) return puedeEscribir(yo, "mov", t);
   if (can(yo.rol, "anultodo")) return "";
