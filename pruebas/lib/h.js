@@ -15,6 +15,11 @@ const DATABASE_URL = process.env.DATABASE_URL || "postgres://postgres@127.0.0.1:
 const ip = () => "10." + [1, 2, 3].map(() => crypto.randomInt(1, 254)).join(".");
 const uid = (p = "t") => p + "-" + Date.now().toString(36) + "-" + crypto.randomBytes(3).toString("hex");
 
+// Nombre de médico que la app no confunde con otro. Con uid() (hora en base 36) dos médicos creados en la misma corrida pueden
+// quedar con una palabra igual o casi igual ("mxyo"); la app avisa "se parece a…" y pide tocar Guardar otra vez, y la prueba
+// falla según la hora en que corra. Palabras de 3 letras: el control de parecidos solo compara palabras de 4 o más.
+const nombreMed = () => { const tri = () => Array.from({ length: 3 }, () => String.fromCharCode(97 + crypto.randomInt(26))).join(""); return "Dr " + tri() + " " + tri() + " " + tri(); };
+
 async function req(p, { method = "GET", cookie = "", body, headers = {}, xff = ip(), json = true, redirect = "manual" } = {}) {
   const h = { "X-Forwarded-For": xff, ...headers };
   if (cookie) h.Cookie = cookie;
@@ -67,4 +72,4 @@ async function usuario(rol = "circ", nombre) {
   return { nombre, clave, cookie };
 }
 
-module.exports = { usuario, entrar, cookieDir, BASE, APP_PASSWORD, DIR_PASSWORD, REPO, ip, uid, req, login, dirLogin, write, docs, doc, db, closeDb, cookieFrom };
+module.exports = { nombreMed, usuario, entrar, cookieDir, BASE, APP_PASSWORD, DIR_PASSWORD, REPO, ip, uid, req, login, dirLogin, write, docs, doc, db, closeDb, cookieFrom };

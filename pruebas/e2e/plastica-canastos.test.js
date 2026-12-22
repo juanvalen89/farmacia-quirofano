@@ -5,7 +5,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const { chromium } = require("playwright");
-const { BASE, APP_PASSWORD, login, docs, uid } = require("../lib/h");
+const { BASE, APP_PASSWORD, login, docs, uid, nombreMed } = require("../lib/h");
 const OUT = path.join(__dirname, "..", "salida");
 let br, C;
 const FISIO = 284, JER = 89;
@@ -13,7 +13,7 @@ before(async () => { br = await chromium.launch(); C = (await login()).cookie; }
 after(async () => { await br?.close(); });
 
 test("Plástica: entrega en dos canastos, carga de lo usado y reporte separado", async () => {
-  const s = uid("p"), cir = "Dra. Plástica " + s, an = "Dr. Anestesia " + s;
+  const s = uid("p"), cir = nombreMed(), an = "Dr. Anestesia " + s;
   const ctx = await br.newContext({ viewport: { width: 420, height: 900 }, isMobile: true, hasTouch: true });
   const pg = await ctx.newPage(); const err = []; pg.on("pageerror", e => err.push(e.message));
   await pg.goto(BASE + "/"); await pg.fill("input[name=clave]", APP_PASSWORD); await pg.click("form button"); await pg.waitForURL(BASE + "/");

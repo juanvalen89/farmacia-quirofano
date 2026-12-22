@@ -5,12 +5,10 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const { chromium } = require("playwright");
-const { BASE, APP_PASSWORD, login, docs } = require("../lib/h");
+const { BASE, APP_PASSWORD, login, docs, nombreMed } = require("../lib/h");
 const OUT = path.join(__dirname, "..", "salida");
 let br, C;
 const FISIO = 284, JER = 89;
-const tri = () => Array.from({ length: 3 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("");
-const nombre = () => "Dr " + tri() + " " + tri() + " " + tri();
 before(async () => { br = await chromium.launch(); C = (await login()).cookie; });
 after(async () => { await br?.close(); });
 async function entrar(n) {
@@ -24,7 +22,7 @@ async function entrar(n) {
 const guardado = pg => pg.waitForFunction(() => JSON.parse(localStorage.getItem("fqs_pend") || "[]").length === 0, null, { timeout: 15000 });
 
 test("Canasto de oftalmo con 2 pacientes del mismo médico", async () => {
-  const cir = nombre();
+  const cir = nombreMed();
   const J = await entrar("Johana"), pg = J.pg;
   await pg.evaluate(() => A.cxent());
   await pg.fill("#cx-cir", cir); await pg.fill("#cx-proc", "Facoemulsificación");
@@ -61,7 +59,7 @@ test("Canasto de oftalmo con 2 pacientes del mismo médico", async () => {
 });
 
 test("Canasto ya entregado con un paciente: al cargar lo usado se suman otros pacientes", async () => {
-  const cir = nombre();
+  const cir = nombreMed();
   const J = await entrar("Johana"), pg = J.pg;
   await pg.evaluate(() => A.cxent());
   await pg.fill("#cx-cir", cir); await pg.fill("#cx-proc", "Facoemulsificación");
