@@ -148,6 +148,14 @@ test("Plástica con arreglo previo: no calcula el módulo hasta que administraci
   assert.equal(r.otro.ext, 0, "sin tiempo excedido por ajuste"); assert.equal(r.otro.tot, 603000);
 });
 
+test("Oftalmología: externos pagan $ 718.000 desde el 22/12/2026; socios $ 598.000; la lista se cambia a mano", async () => {
+  await conMov([{ id: "o1", t: "ofsoc", med: "Valenzuela Juan", socio: false, ts: "2026-12-22T10:00:00Z" }]);
+  const b = { t: "cx", esp: "Oftalmología", mod: "of", modP: 598000, fac: 0, fecha: "2026-12-22" };
+  const r = await ev(x => [liqCx({ ...x, cirujano: "Grippo" }), liqCx({ ...x, cirujano: "Dodds Emilio" }), liqCx({ ...x, cirujano: "Zunino" }),
+    liqCx({ ...x, cirujano: "Grippo", fecha: "2026-12-21" }), liqCx({ ...x, cirujano: "Valenzuela Juan" }), liqCx({ ...x, cirujano: "Grippo", cobra: "Fusavi" })].map(y => [y.mod, y.ofx]), b);
+  assert.deepEqual(r, [[718000, true], [598000, false], [598000, false], [598000, false], [718000, true], [598000, false]]);
+});
+
 test("TST-15: una cirugía que cruza la medianoche debería calcular su duración", { todo: "HALLAZGO TST-15: cxDur da null (\"sin horario\") y no se cobra el tiempo excedido" }, async () => {
   const r = await ev(() => liqCx({ esp: "Plástica", mod: "p1", hIni: "22:00", hFin: "01:00", modP: 598000, fac: 0 }));
   console.log("# 22:00 a 01:00 → duración", r.dur, "| extra", r.ext, "| avisos", r.al.join(", "));
