@@ -156,6 +156,14 @@ test("Oftalmología: externos pagan $ 718.000 desde el 22/12/2026; socios $ 598.
   assert.deepEqual(r, [[718000, true], [598000, false], [598000, false], [598000, false], [718000, true], [598000, false]]);
 });
 
+test("Recuento al azar: por ronda le toca una vez a cada circulante y nunca dos seguidas a la misma (Juan, 28/12/2026)", async () => {
+  const r = await ev(() => { const out = [], seen = new Set(); let t = new Date("2026-12-14T12:00:00Z").getTime();
+    for (let i = 0; i < 7 * 60; i++, t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); for (const x of cntDias(d)) if (!seen.has(x)) { seen.add(x); out.push(cntSorteada(x)) } }
+    return { out, n: cntCircs().length } });
+  for (let i = 0; i + r.n <= r.out.length; i += r.n) assert.equal(new Set(r.out.slice(i, i + r.n)).size, r.n, "ronda " + i / r.n + " completa");
+  for (let i = 1; i < r.out.length; i++) assert.notEqual(r.out[i], r.out[i - 1], "dos seguidas en el recuento " + i);
+});
+
 test("TST-15: una cirugía que cruza la medianoche debería calcular su duración", { todo: "HALLAZGO TST-15: cxDur da null (\"sin horario\") y no se cobra el tiempo excedido" }, async () => {
   const r = await ev(() => liqCx({ esp: "Plástica", mod: "p1", hIni: "22:00", hFin: "01:00", modP: 598000, fac: 0 }));
   console.log("# 22:00 a 01:00 → duración", r.dur, "| extra", r.ext, "| avisos", r.al.join(", "));

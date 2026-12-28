@@ -2047,7 +2047,15 @@ function conteoHoy(){
 /* A quién le toca contar: sorteo diario entre las circulantes (Juan 2026-12-16). Paula o Juan lo pueden pasar a otra (registro t:"cntq"). */
 function cntCircs(){return USERS.filter(u=>(u.rol==="circ"||u.rol==="circ2")&&u.n!=="Otra circulante").map(u=>u.n)}
 function cntCambio(d){return vivos("cntq").filter(m=>m.fecha===d).sort((a,b)=>a.ts<b.ts?-1:1).pop()}
-function cntSorteada(d){const l=cntCircs();return l[Math.floor(rnd("circ|"+d)()*l.length)]}
+/* Antes se sorteaba cada día por separado y salían rachas (Brenda 3 de 4 recuentos, Juan 2026-12-28). Ahora es por ronda: en cada ronda de
+   recuentos le toca una vez a cada circulante, en orden al azar, y la primera de una ronda nunca es la última de la anterior. */
+const CNT_EPOCA="2026-12-14";
+function cntRonda(r,l){ const o=[...l], g=rnd("ronda|"+r+"|"+l.join(",")); for(let i=o.length-1;i>0;i--){const j=Math.floor(g()*(i+1));[o[i],o[j]]=[o[j],o[i]]} return o }
+function cntSorteada(d){const l=cntCircs(); if(!l.length)return ""; const ds=cntDias(d), p=ds.indexOf(d);
+  if(p<0||d<CNT_EPOCA) return l[Math.floor(rnd("circ|"+d)()*l.length)];
+  const sem=Math.round((new Date(ds[0]+"T12:00:00Z")-new Date(CNT_EPOCA+"T12:00:00Z"))/864e5/7), k=sem*CNT_POR_SEM+p, n=l.length, r=Math.floor(k/n);
+  const ord=r=>{ const o=cntRonda(r,l); if(r>0){ const prev=cntRonda(r-1,l); if(o[0]===prev[n-1]&&n>1)[o[0],o[1]]=[o[1],o[0]] } return o };
+  return ord(r)[k%n] }
 function cntA(d){d=d||cntDia()||today();return cntCambio(d)?.a||cntSorteada(d)}
 function cntPuede(){return CONTEO_CIEGO&&((cntDia()&&cntA()===S.user)||can("control"))}
 function difPend(){return !CONTEO_CIEGO?[]:vivos("cnt").filter(m=>m.cont!==m.sis&&!m.res)}
