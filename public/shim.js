@@ -139,6 +139,8 @@
           online = false; break;
         }
         const done = new Set(r.done);
+        // Lo enviado pasa a la copia local en el momento: si no, hasta la próxima lectura se vería (y se compararía) lo viejo.
+        for (const o of batch) if (done.has(o.k)) { const key = o.col + "/" + o.id; cache[key] = o.op === "set" ? o.data : o.op === "create" ? (cache[key] || o.data) : { ...(cache[key] || {}), ...o.data }; }
         pend = pend.filter(o => !done.has(o.k)); put(LS_PEND, pend);
         online = true;
       }
@@ -149,7 +151,7 @@
   function queue(op, col, id, data) {
     data = JSON.parse(JSON.stringify(data).replace(/\\u0000/g, "")); // fechas a texto, igual que el servidor; sin caracteres nulos (FIN-02)
     const o = { k: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), op, col, id, data };
-    if (op === "update") {
+    if (op === "update" && data.t !== "cxb") { // el borrador de lo usado (cxb) se junta campo por campo: no hay conflicto que avisar
       // Cómo se veía cada campo antes del cambio (lo guardado más lo pendiente): si otra persona lo cambió mientras tanto,
       // el servidor avisa en vez de pisar; si los dos agregaron a una lista, suma los dos (E1-5).
       let base = cache[col + "/" + id];
@@ -208,6 +210,7 @@
     el.className = cls; el.textContent = t; el.hidden = !t;
   }
   window.FQ_BADGE = badge;
+  window.FQ_PULL = pull; // al abrir una cirugía se lee en el momento lo que cargó otro celular
   window.addEventListener("beforeunload", e => { if (pend.length) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("online", () => { pull(); flush(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { pull(); flush(); } });
