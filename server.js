@@ -215,7 +215,7 @@ async function datosUso(desde, hasta) {
     q(`SELECT nombre AS n, bool_or(comun) AS c, to_char(${loc("min")}, 'YYYY-MM-DD') AS d, extract(hour FROM ${loc("min")})::int AS h, count(*)::int AS m
        FROM uso WHERE ${rango("min")} GROUP BY 1, 3, 4`),
     q(`SELECT ${QUIEN_HIST} AS n, to_char(${loc("at")}, 'YYYY-MM-DD') AS d, extract(hour FROM ${loc("at")})::int AS h, count(*)::int AS e
-       FROM doc_history WHERE col IN ('mov', 'kits') AND ${rango("at")} GROUP BY 1, 2, 3`),
+       FROM doc_history WHERE col IN ('mov', 'kits') AND id NOT LIKE 'cxb-%' AND ${rango("at")} GROUP BY 1, 2, 3`),
     q(`SELECT id AS n, count(*)::int AS e FROM doc_history WHERE col = 'usuario' AND op = 'entrada' AND ${rango("at")} GROUP BY 1`),
     q(`SELECT ${QUIEN_HIST.replace("body->'data'->>'por'", "(SELECT d.data->>'por' FROM docs d WHERE d.col = 'mov' AND d.id = doc_history.id)")} AS n, count(*)::int AS e FROM doc_history WHERE col = 'validacion' AND ${rango("at")} GROUP BY 1`),
     q(`SELECT ${QUIEN_HIST} AS n, count(*)::int AS e FROM doc_history WHERE col = 'rechazo' AND ${rango("at")} GROUP BY 1`),

@@ -116,10 +116,9 @@ test("Cancelar la cirugía (pasa a otro día) aunque la haya entregado otra pers
   await pg.waitForFunction(([f, v]) => C.st[f] === v, [FISIO, st0 + 4], { timeout: 10000 });
   assert.equal(await pg.evaluate(i => cxAbiertas().some(m => m.id === i), id), false);
   assert.match(await pg.evaluate(i => movRow(S.mov.find(m => m.id === i)), id), /CANCELADA: Pasa a otro día/);
-  // La que tenía abierta Brenda no se guarda
+  // A Brenda, que la tenía abierta, se le cierra sola (Juan, 2026-12-29) y no se guarda nada
   await B.pg.waitForFunction(i => S.mov.find(m => m.id === i)?.anul, id);
-  await B.pg.fill("#cx-hIni", "10:00"); await B.pg.fill("#cx-hFin", "11:00"); await B.pg.selectOption("#cx-anestTipo", "General");
-  await B.pg.click(".actbar [data-a=cxsave]");
+  await B.pg.waitForFunction(() => !S.cx.paso);
   assert.equal((await docs(C)).find(x => x.id === id).data.estado, "entregada");
   assert.deepEqual([...B.pg.err, ...pg.err], []);
   await B.ctx.close(); await J.ctx.close();
